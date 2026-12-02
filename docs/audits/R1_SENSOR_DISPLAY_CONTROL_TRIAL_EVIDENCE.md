@@ -179,3 +179,38 @@ weiteren Adapter, der Test wurde vom Owner abgebrochen.
 Nicht ausgefuehrt: Partitionstabelle lesen, Vorher-/Nachher-Hashes, `write-flash`, `verify-flash`, Bootbeobachtung, Display-/Sensorpruefung.
 **`FLASH=NOT_RUN`, `C0=BLOCKED` (Hardware/Adapter), C1=NOT_RUN, C2=BLOCKED.** Auf dem Geraet wurde nichts geschrieben. Hashgebundene Freigabe fuer
 `bbaaa764…` bleibt bestehen, solange Image und Aufbau unveraendert sind; nach Adapterersatz zuerst Loopback, dann Verbindung zum ESP32, dann Ablauf aus dem Gatepaket.
+
+## C0-Lauf 2026-12-02: NOT_PASS (App geflasht, Anzeige nicht bestanden)
+
+Image `bbaaa7643fc60786eeeb9b44daa3ffddcae8643d6bf88b06dd5c844f86004cec` (Source `307c382`), G-T/G-C0 wie am 2026-11-21 erteilt; Owner bestätigte am
+2026-12-02 erneut den getrennten Peltier-Leistungspfad. Fix-Review R221-4 ist im PR dokumentiert (`FIX_VERIFICATION=PASS`, `CODE_REVIEW=PASS_FOR_C0`);
+der Statuskopf von `R1_C0_GATE_PACKAGE.md` ist veraltet. Neuer FT232 (Serie `A05B06CL`, ersetzt `A5069RR4`).
+
+| Prüfung | Ergebnis |
+|---|---|
+| Partitionstabelle vorher | `d7f180e4…ccd9d`, entspricht Build |
+| App-only `write-flash` 0x10000, `verify-flash` | `Hash of data verified`, `digest matched` |
+| `nvs` vorher/nachher | `700c4391244be19e812c5f07389f3c84796e8ba86ad00144ec7a1a6802e81486`, unverändert |
+| `state_store` vorher/nachher | `8c89180d3358d9f0d049818eb02d5b3a5c57e18b3ac3822df5b8a8549e47a772`, unverändert |
+| Boot 1 (730 s) und Boot 2 (420 s) | Banner, Sampler, UART-RX PASS; keine Panic/WDT/`E`-Zeile; Ausgänge inaktiv, `run_active=0`, `fault_code=0x0000`; max. Heartbeat-Lücke 2510 ms |
+| Produktfühler abgezogen (Owner) | UART `MissingSample` nur für Produkt, nach Wiederanstecken `Ok`; `--` am Display nicht berichtet |
+| Rollenzuordnung durch Einzelerwärmen | NOT_RUN (nicht berichtet) |
+
+Befunde:
+
+1. **Anzeige `gueltig` statt `roh`** (Ownerfotos): `selectedSensorQualityConfigs()` lädt im Trial-Build Qualitätsgrenzen je Rolle, damit nimmt
+   `addTemperature()` den Pfad `Qualified`. Widerspruch zu Gatepaket §3; Ownerentscheid offen. Home-Kacheln zeigen nur `Status`.
+2. **Whitescreen** ca. 30 s nach Abziehen des Produktfühlers (Ownerangabe), Firmware lief laut UART weiter. Rund 26 s vor dem Abziehen
+   Zeichensalat auf UART und die 2510-ms-Lücke. Nach Neustart (Zeitpunkt der Rückkehr bzw. zusätzliches Stromtrennen nicht erfasst) Anzeige wieder da
+   (Foto 18:52). Ursache nicht belegt.
+3. **Bedienung/Touch sehr träge** (Owner). Heartbeat-Median 1200/1180 ms, p95 1420/1430 ms; frühere Firmwarestände (Logs PR #203/#206/#209):
+   Median 1000 ms, p95 meist 1010 ms. Hypothese, nicht gemessen: `lastAcceptedSampleAgeMs` ändert sich je Schleife und geht in den Vergleich
+   `fermentation_ui_models.cpp:67` ein, wodurch laufend neu gezeichnet würde.
+4. Schrankluft 36,6–39 °C bei ca. 21 °C der anderen Fühler: laut Owner liegt der Fühler beim Router und misst deshalb mehr. Ein `state_store`-Lesevorgang brach einmal mit
+   `serial noise or corruption` ab; Wiederholung bei 115200 Baud erfolgreich.
+
+Ownerentscheid 2026-12-02 zu Befund 1: Bei nicht freigegebenen Trial-Grenzwerten soll das Display `roh` zeigen (wie Gatepaket §3); Korrektur noch
+zu planen.
+
+Abweichungen vom Ablauf: Verbindungs-/Partitionstabellenlesen statt Loopback; Port zwischen esptool und Logger neu geöffnet; zweiter Neustart für den
+Nachher-Vergleich. Logs und Fotos lokal: `../hw-evidence-pr221/c0/`. **`C0=NOT_PASS`, C1=NOT_RUN, C2=BLOCKED, `ACTUATOR_RELEASE=NO`.**
