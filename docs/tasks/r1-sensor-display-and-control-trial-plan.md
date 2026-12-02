@@ -1,11 +1,9 @@
-# R1 – Temperaturanzeige, Firmware-Temperaturschutz und erster integrierter Regelversuch (Plan, Revision 2)
+# R1 – Temperaturanzeige, Firmware-Temperaturschutz und erster integrierter Regelversuch (Plan, Revision 3)
 
-Status: **Revision 2 (Ownerentscheidungen D2/D3/D4/D5/D7 und Review-Korrekturen eingearbeitet) zur Ownerfreigabe
-der exakten Plan-SHA (D1 offen).** Rev. 1 (`710f918`) ist **nicht** freigegeben und
-ersetzt; diese Fassung ist eigenstaendig ausfuehrbar. Bis zur Freigabe: keine
-Implementierung, keine Builds, kein Flash, keine Hardwareaktion.
-`IMPLEMENTATION=NOT_STARTED`, `FLASH=NO`, `ACTUATOR_RELEASE=NO`,
-`REAL_PELTIER_TEST=NOT_RUN`, `C2_PHYSICAL_PRECONDITIONS=NOT_VERIFIED`.
+Status: **Revision 3 (Nachbesserung nach C0 `NOT_PASS` vom 2026-12-02) zur Ownerfreigabe der exakten Plan-SHA (D8 offen).**
+S1–S6 sind nach Rev. 2 (`ae68a14`, D1) umgesetzt und reviewt; offen sind ausschliesslich S8 und S9 (§10). Bis zur Freigabe: keine
+Implementierung, kein Build eines neuen Images, kein Flash. `C0=NOT_PASS`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`,
+`C2_PHYSICAL_PRECONDITIONS=NOT_VERIFIED`. Befunde: `docs/audits/R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md`.
 
 Basis: `origin/main` `124418acfbe61b364c416261d476e3b80b5f4840` (Merge PR #220;
 Issue #190 `CLOSED`). Betroffene bestehende Issues: #32, #33, #34, #35; spaetere
@@ -23,6 +21,7 @@ Review `5993022626`.
 | **D2** | Service-Writer fuer Planner-Parameter **mit validiertem Clear**. |
 | **D3** | Frische Rohwerte ≤ 5 s nur lokal; qualifizierter Web-Vertrag unveraendert. |
 | **D4** | Erstes Trial ueber ein Benutzerprogramm (kein manueller Halt-Lauf). |
+| **Anzeige bei Trial-Grenzwerten (2026-12-02)** | Solange die Sensor-Qualitaetsgrenzen nicht freigegeben sind, zeigt das lokale Display `roh` statt `gueltig` (§5). Regelbereitschaft und Evidenz bleiben unveraendert. |
 | **D6** | Numerische Trialparameter und C2-Thermik-/Sicherheitsgrenzen werden **nicht erfunden und nicht jetzt freigegeben**, sondern an getrennten Gates anhand tatsaechlicher Parameter/Aufbau (§7). |
 | P-1 (Review) | `Ki = 0` verworfen: `validDirectionParameters` fordert `Ki > 0` fuer alle vier PI-Saetze. |
 | P-2 (Review) | `S-A ODER S-B` entfernt: C2 braucht **beide** Ebenen (Firmware-Cutoff **und** unabhaengige Schutzebene), nicht gegeneinander aufgerechnet. |
@@ -148,6 +147,34 @@ Entwurf (kleinster Pfad, keine zweite Pipeline, keine Veraenderung der Evidenz):
   `SensorQualitySnapshot.quality = Stale` (nie `Valid`), `rawCelsius`,
   `lastAcceptedSampleAgeMs`, `identity` werden gesetzt. **Kein** neuer
   `SensorQuality`-Wert (Enum haengt in Persistenz-/Web-Codec und Renderer).
+- **Nicht freigegebene Grenzwerte (S8b, rein anzeigend):** Der Composition Root
+  meldet der Application im Trial-Build einmalig, dass die Qualitaetsgrenzen nicht
+  freigegeben sind (Produktbuilds: Standard „freigegeben“, ohne Wirkung).
+  `TemperatureView` erhaelt dafuer ein eigenes Kennzeichen `limitsUnapproved`
+  (Standard `false`), das in den semantischen Vergleich eingeht.
+  `temperatureQualityTextKey` liefert bei gesetztem Kennzeichen und Qualitaet
+  `Valid` den Schluessel `quality-unqualified` im Warnton; `Stale`/`Failed` behalten
+  ihre Warnung. Wert, Basis `Qualified`, `SensorQualitySnapshot`, Rohwert/korrigiert/
+  gefiltert, Alter, Evidenz, `validSensor`, G4 und Interlock bleiben unveraendert; die
+  Trial-Qualitaetskonfiguration bleibt (fuer C1 noetig). Web bleibt unveraendert
+  (D3) und meldet im Trial-Build weiterhin `valid` – siehe Ownerfrage D9 (§11).
+  Die Home-Kacheln zeigen schon auf `main` nur `Status` ohne Qualitaetslabel:
+  `FOLLOW-UP`, nicht Teil von S8; das Label wird auf Status- und Diagnoseseite
+  geprueft.
+- **Neuzeichnen (S8a):** Befund: `equalQuality` vergleicht
+  `lastAcceptedSampleAgeMs`/`lastValidSampleAgeMs` millisekundengenau, dadurch
+  entsteht in jeder Schleife eine neue `refreshRevision` und ein vollstaendiger
+  Neuaufbau des Bildschirms (nativ bestaetigt fuer Roh- und qualifizierte Basis).
+  Korrektur: beide Alter entfallen aus `equalFermentationUiSemanticSnapshot`.
+  Sichtbar ist nur `lastValidSampleAgeMs` in ganzen Sekunden auf der Diagnoseseite;
+  `ScreenRenderKey` erhaelt deshalb **nur fuer diese Seite** die ganzen Sekunden je
+  Rolle. Folge: ohne sichtbare Aenderung kein Neuzeichnen; auf der Diagnoseseite
+  hoechstens eines je sichtbarem Sekundenwechsel. Neue Messwerte loesen wie bisher
+  ein Neuzeichnen aus. Der Ablauf eines Rohwerts bleibt erfasst, weil
+  `valueCelsius` bei `kRawDisplayMaxAgeMs` leer wird. Vor der Aenderung wird
+  geprueft, dass kein weiterer Verbraucher die Alter ueber `refreshRevision`
+  benoetigt (Stand der Analyse: nur Renderer/`ScreenRenderKey`; Web-Codec nutzt
+  keine Alter).
 - **Renderer/Text:** Rohbasis zeigt den neuen Textschluessel `quality-unqualified`
   (Warnton) statt `quality-stale`; eine gemeinsame Hilfsfunktion in
   `fermentation_ui_text` ersetzt die zwei Direktaufrufe in Status- und
@@ -167,6 +194,14 @@ Proben (virtuelle Zeit 5 s); Rolle folgt der gespeicherten ROM-Bindung (Quelle
 liefert die Rolle); Vorrang qualifizierter Evidenz; **Isolation:**
 `resolveRuntimeEvidence`/`validSensor`/Start-Admission/Interlock/Persistenz bleiben
 bitgleich ohne/mit Rohanzeige; Renderer-Text (Status/Diagnose); Web-JSON unveraendert.
+
+Regressionstests S8: unveraenderte Werte ueber viele Schleifen mit fortschreitender
+Zeit ergeben eine stabile `refreshRevision` und ausserhalb der Diagnoseseite einen
+stabilen `ScreenRenderKey` (Roh- und qualifizierte Basis); Ablauf des Rohwerts ergibt
+genau eine neue Revision; auf der Diagnoseseite ergibt ein sichtbarer
+Sekundenwechsel genau eine Schluesselaenderung; `limitsUnapproved` zeigt `roh` nur
+bei `Valid`, laesst Stale/Failed, Evidenz, G4 und Web-JSON unveraendert; Produktbuild
+ohne Kennzeichen unveraendert.
 
 ## 6. Teil B – Regelbereitschaft, Parameterquellen, Planner-Writer
 
@@ -330,6 +365,18 @@ und nicht als Safety-PASS. (d) Aussenluefter zuvor funktionsgeprueft (`HW-32-05`
 BTS7960-Adapterinterlock auf Command-/GPIO-Ebene bestanden. Fehlt etwas oder ist es
 unklar ⇒ `C2=BLOCKED`, Owner-Entscheid zum pruefbaren Aufbau anfordern.
 
+**Wiederholung C0 (nach S8):** neues Image mit neuem Hash und neuem G-T/G-C0; die
+Freigabe fuer `bbaaa764…` gilt dafuer nicht. C0 wird vollstaendig wiederholt, mit:
+`roh` auf Status- und Diagnoseseite; Heartbeat-Median und p95 aus dem UART-Log gegen
+die fruehere Basis (Median 1000 ms, p95 meist 1010 ms; `NOT_PASS`-Image 1180–1200 /
+1420–1430 ms), Median wieder bei ca. 1000 ms, p95 wird berichtet und vom Owner
+bewertet; Bedienung/Touch nach Ownerurteil; Abziehen eines Fuehlers mit am Display
+beobachtetem `--` und Rueckkehr; Erwaermen jeder Sonde einzeln zur Rollenpruefung
+(Luftfuehler liegt laut Owner beim Router und liest hoeher); Whitescreen beobachten.
+Das staendige Neuzeichnen und der Whitescreen traten zusammen auf; eine Ursache ist
+nicht belegt. Tritt er erneut auf, ist C0 `NOT_PASS` und der Aufbau (Versorgung,
+GND, Display-Reset, Loetstellen) wird stromlos geprueft.
+
 Beobachtungskriterien je Stufe: echte Werte erreichen Software/Display; Heiz-/
 Kuehlanforderung korrekt; Planner steuert BTS7960; Innen-/Aussenluefter in den
 vorgesehenen Zustaenden; Sollwert erreicht/gehalten (C2); Stop, Sicherheits-
@@ -370,16 +417,25 @@ legitim zugeordnet ist; keine Umetikettierung elektrischer Fehler-/Boot-Reset-Be
   erhalten, mit R1-Vorbehalt markiert; Meldungen bleiben sichtbar, Sicherheits-
   abschaltung bleibt Pflicht. Der vorhandene lokale „Stummschalten“-Code bleibt
   unveraendert (kein Produktcodeumbau fuer D7).
+- **S8 Nachbesserung C0** (§5): S8a Neuzeichnen, S8b Label bei nicht freigegebenen
+  Grenzwerten, je mit den genannten Regressionstests. **S9:** Gatepaket C0 (§1–§4
+  neu: Image/Hash, Erwartungen nach „Wiederholung C0“, veralteter Statuskopf),
+  Evidence. Gezielte Tests (UI-Modelle, Press-Dispatcher, Renderer, Rohanzeige,
+  Web-Codec), beide Buildprofile, Release-Guard; danach Fix Verification bzw. nach
+  Reviewerurteil Full Review.
 - Nach S1–S6: Builder-Self-Check, Independent Review, dann (getrennt) Gates G-T,
   G-C0, G-P1, G-C1 sowie G-P2, G-C2. Voller Pre-Ready erst auf Owneranweisung.
 
 ## 11. Entscheidungen und Gates
 
-Entschieden: D2, D3, D4, D5 (Prinzip), D7. **Offen:** **D1** Freigabe der exakten
-Plan-SHA; **D6 getrennt:** G-P1 (C1-Parameter inkl. C1-Thermalschutzkonfiguration bei
+Entschieden: D1 (Rev. 2, `ae68a14`), D2, D3, D4, D5 (Prinzip), D7, Anzeige `roh` bei
+Trial-Grenzwerten. **Offen:** **D8** Freigabe der exakten Plan-SHA dieser Revision;
+**D9** Web im Trial-Build: unveraendert `valid` lassen (Planvorschlag, D3) oder
+ebenfalls kennzeichnen (waere Wire-Aenderung und neue Planrevision); **D6 getrennt:** G-P1 (C1-Parameter inkl. C1-Thermalschutzkonfiguration bei
 stromlosem Peltier) und G-P2 (C2-Parameter, verschaerfte Thermik-/Trend-/Abbruchgrenzen
 anhand tatsaechlicher Parameter/Aufbau); **G-T** (App-only-Flash,
-Image-Hash); **G-C0, G-C1, G-C2** (physische Freigaben). Alle `NOT_GRANTED`.
+Image-Hash); **G-C0, G-C1, G-C2** (physische Freigaben). Fuer das kommende Image alle
+`NOT_GRANTED`.
 Risiken: Trial-Werte thermisch ungeeignet (beaufsichtigt, strombegrenzt, kurz);
 persistierte Plannerwerte verbleiben (inert + semantischer Cleanup);
 `app_main` nahe der Komplexitaetsgrenze; S6 ist neuer Safetycode (Review-/Testaufwand);
