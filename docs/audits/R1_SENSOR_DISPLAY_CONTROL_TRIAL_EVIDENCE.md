@@ -209,6 +209,13 @@ Befunde:
 4. Schrankluft 36,6–39 °C bei ca. 21 °C der anderen Fühler: laut Owner liegt der Fühler beim Router und misst deshalb mehr. Ein `state_store`-Lesevorgang brach einmal mit
    `serial noise or corruption` ab; Wiederholung bei 115200 Baud erfolgreich.
 
+Native Bestätigung zu Befund 1 und 3 (2026-12-02, temporärer Test auf Basis der Fixtures von `test_raw_temperature_display`, nicht committet):
+40 Schleifen à 100 ms, Werte unverändert, neue Probe alle 20 Schleifen; in den letzten 20 Schleifen 20/20 neue `refreshRevision`, sowohl ohne
+Qualitätskonfiguration (Basis `RawUnqualified`, wie im Produktimage) als auch mit Trial-Konfiguration (`Qualified`, Qualität `Valid`). Damit
+betrifft das ständige Neuzeichnen den generischen S1-Pfad ohne Build-Schalter, voraussichtlich auch `esp32_release` (am Gerät nicht gemessen).
+Ob dies Whitescreen oder die gemessene Verzögerung verursacht, ist am Gerät nicht belegt. Die Home-Kachelüberschrift `Status` bestand bereits
+auf `main` `124418a` (FOLLOW-UP).
+
 Ownerentscheid 2026-12-02 zu Befund 1: Bei nicht freigegebenen Trial-Grenzwerten soll das Display `roh` zeigen (wie Gatepaket §3); Korrektur noch
 zu planen.
 
