@@ -248,6 +248,9 @@ ManualTimedRunValues validManualTimedValues() {
 
 CrossRolePlausibilityContext validOwningEvidence() {
     CrossRolePlausibilityContext evidence;
+    evidence.air.fromQualityPipeline = true;
+    evidence.cooling.fromQualityPipeline = true;
+    evidence.product.fromQualityPipeline = true;
     evidence.air.quality = device_platform::SensorQuality::Valid;
     evidence.cooling.quality = device_platform::SensorQuality::Valid;
     evidence.product.quality = device_platform::SensorQuality::Valid;

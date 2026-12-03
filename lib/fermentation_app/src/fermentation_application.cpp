@@ -1756,16 +1756,6 @@ void FermentationApplication::refreshUiSnapshot(
         }
     }
 
-    const auto valueOf = [](const device_platform::SensorQualitySnapshot& value)
-        -> std::optional<double> {
-        if (value.filteredCelsius.has_value()) {
-            return value.filteredCelsius;
-        }
-        if (value.correctedCelsius.has_value()) {
-            return value.correctedCelsius;
-        }
-        return value.rawCelsius;
-    };
     const auto evidence = resolveRuntimeEvidence();
     // One monotonic reading under the serializer guard also decides the age of
     // the raw display values; without a time source no raw value is shown.
@@ -1775,15 +1765,25 @@ void FermentationApplication::refreshUiSnapshot(
             : std::nullopt;
     input.temperatures.clear();
     const auto addTemperature =
-        [&input, &valueOf, &displayNowMs](
+        [&input, &displayNowMs](
             FermentationTemperatureRole role,
             const device_platform::SensorQualitySnapshot& qualified,
             const std::optional<device_platform::TemperatureReading>& raw) {
-            const auto qualifiedValue = valueOf(qualified);
-            if (qualifiedValue.has_value() || !raw.has_value() ||
-                !displayNowMs.has_value()) {
+            // The origin alone decides the basis: a role judged by a quality
+            // pipeline stays qualified even without a usable value, and its
+            // display value is never the (possibly implausible) raw value.
+            if (qualified.fromQualityPipeline) {
                 input.temperatures.push_back(
-                    {role, qualifiedValue, qualified,
+                    {role,
+                     qualified.filteredCelsius.has_value()
+                         ? qualified.filteredCelsius
+                         : qualified.correctedCelsius,
+                     qualified, TemperatureValueBasis::Qualified});
+                return;
+            }
+            if (!raw.has_value() || !displayNowMs.has_value()) {
+                input.temperatures.push_back(
+                    {role, std::nullopt, qualified,
                      TemperatureValueBasis::Qualified});
                 return;
             }

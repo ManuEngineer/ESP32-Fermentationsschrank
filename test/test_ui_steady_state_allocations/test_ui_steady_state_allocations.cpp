@@ -201,6 +201,9 @@ void test_unchanged_state_builds_no_render_and_allocates_nothing() {
 void test_invisible_sensor_updates_do_not_project_or_allocate() {
     AppFixture fixture;
     CrossRolePlausibilityContext evidence;
+    evidence.air.fromQualityPipeline = true;
+    evidence.cooling.fromQualityPipeline = true;
+    evidence.product.fromQualityPipeline = true;
     evidence.air.quality = device_platform::SensorQuality::Valid;
     evidence.air.filteredCelsius = 21.412;
     evidence.air.rawCelsius = 21.412;
@@ -238,6 +241,9 @@ void test_invisible_sensor_updates_do_not_project_or_allocate() {
 void test_visible_sensor_changes_and_restore_after_render_failure() {
     AppFixture fixture;
     CrossRolePlausibilityContext evidence;
+    evidence.air.fromQualityPipeline = true;
+    evidence.cooling.fromQualityPipeline = true;
+    evidence.product.fromQualityPipeline = true;
     evidence.air.filteredCelsius = 21.412;
     evidence.air.quality = device_platform::SensorQuality::Valid;
     fixture.application.publishOwningRuntimeEvidence(evidence);
@@ -270,9 +276,41 @@ void test_visible_sensor_changes_and_restore_after_render_failure() {
     TEST_ASSERT_TRUE(fixture.step());
 }
 
+void test_home_key_tracks_the_quality_label_at_an_unchanged_value() {
+    AppFixture fixture;
+    CrossRolePlausibilityContext evidence;
+    evidence.air.fromQualityPipeline = true;
+    evidence.air.quality = device_platform::SensorQuality::Valid;
+    evidence.air.filteredCelsius = 21.412;
+    fixture.application.publishOwningRuntimeEvidence(evidence);
+    fixture.workspace.setPage(FermentationUiPage::Home);
+    fixture.settle();
+
+    for (const auto quality : {device_platform::SensorQuality::Stale,
+                               device_platform::SensorQuality::Failed,
+                               device_platform::SensorQuality::Valid}) {
+        evidence.air.quality = quality;
+        fixture.application.publishOwningRuntimeEvidence(evidence);
+        TEST_ASSERT_TRUE(fixture.step());
+        fixture.settle();
+        bool requestedRender = false;
+        startCounting();
+        for (int loop = 0; loop < 100; ++loop) {
+            fixture.application.publishOwningRuntimeEvidence(evidence);
+            requestedRender |= fixture.step();
+        }
+        const auto allocations = stopCounting();
+        TEST_ASSERT_FALSE(requestedRender);
+        TEST_ASSERT_EQUAL_UINT32(0U, static_cast<std::uint32_t>(allocations));
+    }
+}
+
 void test_diagnostic_key_tracks_only_drawn_fields_at_display_resolution() {
     AppFixture fixture;
     CrossRolePlausibilityContext evidence;
+    evidence.air.fromQualityPipeline = true;
+    evidence.cooling.fromQualityPipeline = true;
+    evidence.product.fromQualityPipeline = true;
     evidence.air.quality = device_platform::SensorQuality::Valid;
     evidence.air.lastValidSampleAgeMs = 1000U;
     evidence.air.rawCelsius = -0.04;
@@ -1215,6 +1253,7 @@ int main() {
     RUN_TEST(test_unchanged_state_builds_no_render_and_allocates_nothing);
     RUN_TEST(test_invisible_sensor_updates_do_not_project_or_allocate);
     RUN_TEST(test_visible_sensor_changes_and_restore_after_render_failure);
+    RUN_TEST(test_home_key_tracks_the_quality_label_at_an_unchanged_value);
     RUN_TEST(
         test_diagnostic_key_tracks_only_drawn_fields_at_display_resolution);
     RUN_TEST(test_header_network_with_real_access_point_data_allocates_nothing);

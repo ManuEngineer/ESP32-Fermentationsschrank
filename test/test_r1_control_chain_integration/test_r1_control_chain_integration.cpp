@@ -560,6 +560,9 @@ void test_sim_218_09_product_default_is_fail_closed() {
         chain.installPlannerParameters();
         chain.publishEvidence = false;
         CrossRolePlausibilityContext manual;
+        manual.air.fromQualityPipeline = true;
+        manual.cooling.fromQualityPipeline = true;
+        manual.product.fromQualityPipeline = true;
         manual.air.quality = device_platform::SensorQuality::Valid;
         manual.cooling.quality = device_platform::SensorQuality::Valid;
         manual.product.quality = device_platform::SensorQuality::Valid;

@@ -774,6 +774,9 @@ void test_application_request_status_mapping_is_fail_closed() {
 
 CrossRolePlausibilityContext validOwningEvidence() {
     CrossRolePlausibilityContext evidence;
+    evidence.air.fromQualityPipeline = true;
+    evidence.cooling.fromQualityPipeline = true;
+    evidence.product.fromQualityPipeline = true;
     evidence.air.quality = device_platform::SensorQuality::Valid;
     evidence.cooling.quality = device_platform::SensorQuality::Valid;
     evidence.product.quality = device_platform::SensorQuality::Valid;
@@ -5673,6 +5676,9 @@ void test_q4_maximum_catalog_mutation_allocation_and_cleanup_windows() {
                 fixture.application);
             fixture.timeSource.setUnixTimeSeconds(1'700'000'000);
             CrossRolePlausibilityContext evidence;
+            evidence.air.fromQualityPipeline = true;
+            evidence.cooling.fromQualityPipeline = true;
+            evidence.product.fromQualityPipeline = true;
             evidence.air.quality = device_platform::SensorQuality::Valid;
             evidence.product.quality = device_platform::SensorQuality::Valid;
             evidence.cooling.quality = device_platform::SensorQuality::Valid;
@@ -5785,6 +5791,9 @@ void test_q4_borrow_candidate_construction_allocation_failure_unwinds_without_ap
             fixture.application);
         fixture.timeSource.setUnixTimeSeconds(1'700'000'000);
         CrossRolePlausibilityContext evidence;
+        evidence.air.fromQualityPipeline = true;
+        evidence.cooling.fromQualityPipeline = true;
+        evidence.product.fromQualityPipeline = true;
         evidence.air.quality = evidence.product.quality =
             evidence.cooling.quality = device_platform::SensorQuality::Valid;
         fixture.application.publishOwningRuntimeEvidence(evidence);

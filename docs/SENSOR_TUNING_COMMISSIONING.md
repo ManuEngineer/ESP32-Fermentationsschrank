@@ -60,6 +60,11 @@ oder Sicherheitsevidenz. Fehlende, fehlerhafte oder zu alte Werte werden nicht a
 Web-Vertrag bleibt unveraendert. Quelle: R1-Trial-Plan S1
 (`docs/tasks/r1-sensor-display-and-control-trial-plan.md`).
 
+Die Rohbasis gilt je Rolle nur, wenn keine Qualitaets-Pipeline diese Rolle bewertet
+(Herkunft des Snapshots, Plan S10). Eine bewertete Rolle zeigt auf Home und Statusseite nur
+den gefilterten, sonst den korrigierten Wert und nie den Rohwert; ohne solchen Wert
+erscheint der Platzhalter. Die Home-Kacheln nennen ausser bei `VALID` das Qualitaetslabel.
+
 ## Qualitätszustände
 
 ### `VALID`

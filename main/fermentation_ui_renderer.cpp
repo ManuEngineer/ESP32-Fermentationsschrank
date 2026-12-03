@@ -383,6 +383,17 @@ DiagnosticSensorRow diagnosticSensorRow(const FermentationUiSnapshot& snapshot,
     return {role, view, sensorRow % 2U == 0U};
 }
 
+// Home tile heading: "status" only for a qualified Valid role, otherwise the
+// quality label of the role. Shared by the tile and the Home render key, so
+// the key changes exactly when the visible heading changes.
+[[nodiscard]] const char* homeTileHeadingId(
+    const TemperatureView& view) noexcept {
+    const bool valid =
+        view.basis == TemperatureValueBasis::Qualified &&
+        view.quality.quality == device_platform::SensorQuality::Valid;
+    return valid ? "status" : temperatureQualityTextId(view);
+}
+
 device_platform::ThemeToken temperatureStatusTone(
     const TemperatureView& view) noexcept {
     return view.quality.quality == device_platform::SensorQuality::Valid
@@ -861,10 +872,12 @@ RepresentativeScreen makeRepresentativeScreen(
             const auto left = static_cast<std::uint16_t>(8U + index * 104U);
             addFill(commands, {left, 68U, 96U, 48U},
                     device_platform::ThemeToken::Surface);
-            addText(commands, textPacks, locale, appKey("status"),
+            const auto& view = snapshot.temperatures[index];
+            addText(commands, textPacks, locale,
+                    appKey(homeTileHeadingId(view)),
                     {static_cast<std::uint16_t>(left + 4U), 72U, 88U,
                      RepresentativeScreen::kTextLineHeight},
-                    device_platform::ThemeToken::TextSecondary,
+                    temperatureStatusTone(view),
                     device_platform::ThemeToken::Surface);
             commands.push_back({ScreenDrawKind::Text,
                                 {static_cast<std::uint16_t>(left + 4U), 90U,
@@ -1872,11 +1885,10 @@ void fillTemperatureRenderKey(ScreenRenderKey& key,
         const auto& view = snapshot.temperatures[first + index];
         auto& row = key.temperatureRows[index];
         row.values = formatCelsius(view.valueCelsius);
-        if (technical) {
-            row.role = view.role;
-            row.qualityTextId = temperatureQualityTextId(view);
-            row.qualityTone = temperatureStatusTone(view);
-        }
+        if (technical) row.role = view.role;
+        row.qualityTextId = technical ? temperatureQualityTextId(view)
+                                      : homeTileHeadingId(view);
+        row.qualityTone = temperatureStatusTone(view);
     }
 }
 

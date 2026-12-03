@@ -846,6 +846,9 @@ void test_pipeline_handoff_drives_application_snapshot_and_confirmation() {
     }
 
     fermentation::CrossRolePlausibilityContext valid;
+    valid.air.fromQualityPipeline = true;
+    valid.cooling.fromQualityPipeline = true;
+    valid.product.fromQualityPipeline = true;
     valid.air = air.snapshot(2'000U);
     valid.product = product.snapshot(2'000U);
     valid.cooling = cooling.snapshot(2'000U);
@@ -933,6 +936,9 @@ void test_pipeline_handoff_drives_application_snapshot_and_confirmation() {
 
 fermentation::CrossRolePlausibilityContext owningEvidence() {
     fermentation::CrossRolePlausibilityContext evidence;
+    evidence.air.fromQualityPipeline = true;
+    evidence.cooling.fromQualityPipeline = true;
+    evidence.product.fromQualityPipeline = true;
     evidence.air.quality = device_platform::SensorQuality::Valid;
     evidence.cooling.quality = device_platform::SensorQuality::Valid;
     evidence.product.quality = device_platform::SensorQuality::Valid;
