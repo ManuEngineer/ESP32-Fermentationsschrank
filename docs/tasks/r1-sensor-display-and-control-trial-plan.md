@@ -1,9 +1,11 @@
-# R1 – Temperaturanzeige, Firmware-Temperaturschutz und erster integrierter Regelversuch (Plan, Revision 5)
+# R1 – Temperaturanzeige, Firmware-Temperaturschutz und erster integrierter Regelversuch (Plan, Revision 5 mit Korrektur B1)
 
-Status **Revision 5 zur Ownerfreigabe der exakten Plan-SHA (D10 offen)**.
+Status **Revision 5 mit Korrektur B1 (S10) zur Plan-Fix-Verification und anschliessenden
+Ownerfreigabe der exakten Plan-SHA (D10 offen)**.
 S1–S6 sind nach Rev. 2 (`ae68a14ef611cf69b3765a2438b90ab0840107c5`, D1), S8a und S9
 nach Rev. 4 (`42819f9aad6b84838c94ca4cd57c92abc172edc2`, D8) umgesetzt und reviewt.
-Zur Freigabe steht allein S10 (§5.2, Home-Anzeige bei Sensorausfall). Bis D10 keine
+Zur Freigabe steht allein S10 (§5.2): Anzeigewert auf Home und Statusseite, Qualitätslabel
+auf Home und ein Herkunftsmerkmal im Qualitäts-Snapshot von `device_platform`. Bis D10 keine
 Produktcodeänderung. C0-Läufe 2026-12-02 und 2026-12-03 `NOT_PASS`;
 `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `C2_PHYSICAL_PRECONDITIONS=NOT_VERIFIED`.
 [Evidence](../audits/R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#c0-gerätevergleich-nach-plan-8182)
@@ -163,8 +165,9 @@ Entwurf (kleinster Pfad, keine zweite Pipeline, keine Veraenderung der Evidenz):
   angezeigt wird nur bei `status==Ok` **und** Alter ≤ `kRawDisplayMaxAgeMs`
   (**5000 ms**, Ownerentscheid D3). Ohne neue Proben verschwindet der Wert dadurch
   von selbst (digital mit virtueller Zeit testbar).
-- **Vorrang:** liefert die qualifizierte Evidenz fuer eine Rolle einen Wert, gilt die
-  bestehende Projektion unveraendert; Rohbasis nur bei leerer qualifizierter Rolle.
+- **Vorrang:** die Herkunft der qualifizierten Evidenz entscheidet (§5.2): stammt der
+  Snapshot einer Rolle aus einer Qualitäts-Pipeline, gilt die qualifizierte Basis, auch
+  ohne Wert; sonst die Rohbasis.
 - **Projektion:** `TemperatureView` erhaelt `TemperatureValueBasis
   {Qualified, RawUnqualified}` (Standard `Qualified`); bei Rohbasis bleibt
   `SensorQualitySnapshot.quality = Stale` (nie `Valid`), `rawCelsius`,
@@ -174,11 +177,10 @@ Entwurf (kleinster Pfad, keine zweite Pipeline, keine Veraenderung der Evidenz):
   (Warnton) statt `quality-stale`; eine gemeinsame Hilfsfunktion in
   `fermentation_ui_text` liefert das Qualitätslabel für Temperaturstatus und
   Diagnose. Qualifizierte `Valid`-Werte erscheinen als `gültig`. Die Home-Kacheln
-  haben bereits auf `main` die Überschrift `Status` (bestehender FOLLOW-UP).
-  Stale/Failed-Werte *qualifizierter* Evidenz behalten ihre
-  bestehende, spezifizierte Darstellung (Wert nur zusammen mit sichtbarem
-  Warn-Label, Diagnoseseite mit Alter); ein alter Wert erscheint nie ohne
-  Warnung/Alter als „live“.
+  zeigen `Status` nur bei qualifiziert `Valid`, sonst das Qualitätslabel (§5.2).
+  Der Anzeigewert qualifizierter Evidenz auf Home und Statusseite ist nie der Rohwert
+  (§5.2); die Diagnoseseite zeigt die diagnostischen Werte mit Label bzw. Alter. Ein
+  alter Wert erscheint nie ohne Warnung/Alter als „live“.
 - **Web (D3/D9):** `web_json_codec` liefert bei qualifizierter Qualität `Valid`
   und endlichem Messwert `quality="valid"`, `valid=true` und `valueCelsius`.
   Bei `Stale`/`Failed` liefert er die jeweilige Qualität, `valid=false` und
@@ -189,12 +191,9 @@ Entwurf (kleinster Pfad, keine zweite Pipeline, keine Veraenderung der Evidenz):
 Tests (digital): frischer Rohwert → Anzeige `RawUnqualified`, Qualitaet nie
 `Valid`; `MissingSample`/`CrcFault`/`BusFault`/zu alt → kein Wert; Ablauf ohne neue
 Proben (virtuelle Zeit 5 s); Rolle folgt der gespeicherten ROM-Bindung (Quelle
-liefert die Rolle); Vorrang qualifizierter Evidenz; **Isolation:**
+liefert die Rolle); Vorrang nach Herkunft (§5.2); **Isolation:**
 `resolveRuntimeEvidence`/`validSensor`/Start-Admission/Interlock/Persistenz bleiben
 bitgleich ohne/mit Rohanzeige; Renderer-Text (Status/Diagnose); Web-JSON unveraendert.
-
-Für den Anzeigewert qualifizierter Rollen und das Home-Label gilt nach Freigabe von D10
-§5.2; die dortigen Regeln ersetzen insoweit die Aussagen dieses Abschnitts.
 
 ### 5.1 S8a – Render-Trigger und persistente LVGL-Widgets
 
@@ -398,11 +397,63 @@ Abschnitt „Rohwertanzeige“: fehlende, fehlerhafte oder zu alte Rohwerte werd
 angezeigt. Ein nicht plausibilisierter Rohwert ist kein letzter gültiger Wert. Für
 `FAILED` ist keine Weiteranzeige eines Werts vorgesehen.
 
-**Änderung 1 – Anzeigewert (Projektion in `fermentation_application.cpp`).** Der
-`valueCelsius` einer qualifizierten Rolle ist nur der gefilterte, sonst der korrigierte
-Wert, nie `rawCelsius`. Die bestehende Entscheidung zwischen qualifizierter Basis und
-Rohbasis bleibt unverändert (eine Rolle mit qualifizierter Evidenz wechselt dadurch
-nicht auf die Rohbasis). Folgen für Home **und** Statusseite:
+**Qualifizierungsbasis getrennt von der Wertverfügbarkeit (B1).** Heute entscheidet
+`addTemperature` (`fermentation_application.cpp`) mit `qualifiedValue.has_value()`
+zugleich über den Wert **und** über den Wechsel auf die Rohbasis. Entfiele nur der
+Rohwert-Rückfall in `valueOf`, wechselte eine konfigurierte Rolle ohne Filter- und
+Korrekturwert bei frischer technischer `Ok`-Probe auf `RawUnqualified` und zeigte den
+unplausiblen Wert als `roh`. Beide Entscheidungen werden deshalb getrennt.
+
+Vorhandene Felder genügen dafür nicht verlässlich: Eine unkonfigurierte Rolle behält
+den Standard-Snapshot (`control_sensor_evidence.cpp`), eine konfigurierte Pipeline ohne
+akzeptierte Probe sieht gleich aus (`quality=Stale`, alle optionalen Felder leer);
+`lastAcceptedSampleAgeMs`, Identität oder ein Temperaturfeld wären nur ein Rückschluss.
+Die Herkunft wird daher dort festgehalten, wo sie entsteht.
+
+**Vertragsänderung eines öffentlichen Typs (`device_platform`, ADR-013 und lokale
+`AGENTS.md`).**
+
+- `device_platform::SensorQualitySnapshot` erhält direkt hinter `quality` das
+  anwendungsneutrale Merkmal `fromQualityPipeline` (Standard `false`). Allein
+  `SensorQualityPipeline::snapshot()` setzt `true`. Es ist keine zweite
+  Qualitätsberechnung und ändert keine Bewertung; es wird weder persistiert noch
+  übertragen (Persistenz und Web kopieren Felder einzeln).
+- Damit gilt je Rolle: konfigurierte Pipeline `true`; unkonfigurierte optionale
+  Produktrolle `false`; Produktprofil ohne Konfiguration (keine publizierte Evidenz)
+  `false`; sind Luft oder Kühlkörper unkonfiguriert, publiziert der Producer wie bisher
+  gar keine Evidenz, alle Rollen `false`.
+- Geprüfte Alternative: ein Flag je Rolle in `CrossRolePlausibilityContext`, gesetzt vom
+  Producer. Nicht gewählt, weil es die Herkunft neben statt am Snapshot führt, jede
+  weitere Quelle es getrennt konsistent halten müsste und der Anwendungskontext mehrerer
+  Auswerter erweitert würde.
+- `equalQuality` vergleicht das Merkmal nicht: Ein sichtbarer Unterschied entsteht nur
+  über `TemperatureView::basis` bzw. Wert und Qualität, die bereits verglichen werden.
+- Dokumentationsfolge: Feldkommentar im Header. Eine normative Feldliste des Snapshots
+  ausserhalb historischer Aufgabenpläne wurde nicht als zu ändern festgestellt; die
+  Anzeigeregel wird in `SENSOR_TUNING_COMMISSIONING` („Rohwertanzeige“) um „Rohbasis nur
+  ohne Qualitäts-Pipeline der Rolle“ ergänzt.
+- `begin()`/`beginPersistent()` setzen die Evidenz auf den Standard zurück. `app_main`
+  publiziert je Schleife Rohproben und Evidenz vor dem nächsten Rendern
+  (`publishControlSensorEvidence`); diese Reihenfolge bleibt.
+
+**Änderung 1 – Projektion (`addTemperature`).** Allein das Merkmal entscheidet über die
+Basis; kein Rückschluss aus vorhandenen oder fehlenden Temperaturwerten.
+
+1. `fromQualityPipeline == true`: *qualifizierte Basis*. `valueCelsius` ist der
+   gefilterte, sonst der korrigierte Wert, sonst leer; **nie** `rawCelsius`. Kein Wechsel
+   auf die Rohbasis.
+2. `false`: *Rohbasis* nach den bestehenden Regeln (frisch, `Ok`, höchstens
+   `kRawDisplayMaxAgeMs`); ohne frische Probe kein Wert.
+
+Im Produktcode erzeugt nur die Pipeline qualifizierte Snapshots. Testfixtures, die
+qualifizierte Evidenz von Hand publizieren, setzen das Merkmal; zu prüfen und bei Bedarf
+anzupassen: `test_actuator_planner_writer`, `test_fermentation_ui_commands`,
+`test_issue144_run_identity`, `test_press_dispatcher`,
+`test_r1_control_chain_integration`, `test_sensor_commissioning`,
+`test_ui_steady_state_allocations`, `test_user_settings_application`,
+`test_web_application_routes`.
+
+Folgen für Home **und** Statusseite:
 
 | Zustand der Rolle | Wert |
 |---|---|
@@ -415,32 +466,62 @@ nicht auf die Rohbasis). Folgen für Home **und** Statusseite:
 **Änderung 2 – Kennzeichnung auf Home (`main/fermentation_ui_renderer.cpp`).** Die
 Kachelüberschrift bleibt nur bei qualifiziert `Valid` `Status`; sonst zeigt sie das
 bestehende Qualitätslabel (`veraltet`, `Fehler`, `roh`) im Warnton über
-`temperatureQualityTextKey` und `temperatureStatusTone`. Überschrift, Ton und die
-entsprechenden Felder des Home-Render-Keys stammen aus denselben Helfern, sodass sich
-der Key genau bei sichtbarer Änderung ändert (S8a-Invariante; Teilupdate, gleiche
-Anzahl Zeichenbefehle).
+`temperatureQualityTextId`/`temperatureQualityTextKey` und `temperatureStatusTone`.
+Überschrift, Ton und die entsprechenden Felder des Home-Render-Keys stammen aus
+denselben Helfern. Der Key ändert sich auch bei gleichem Zahlenwert und sichtbarem
+Labelwechsel, sonst nicht; eine unveränderte Darstellung bleibt allokationsfrei
+(S8a-Invarianten: Teilupdate, gleiche Anzahl Zeichenbefehle).
 
 **Sichtbare Folge auch im Produktprofil (Teil von D10).** `esp32_release` hat keine
 Qualitätskonfiguration: Home zeigt dort bei frischen Werten dauerhaft `roh` im Warnton
 statt `Status`, ohne frische Probe `veraltet` mit `--.- C`.
 
-**Unverändert:** Pipeline und `rawCelsius`, Diagnoseseite (Rohwert mit Label bzw.
-Alter bleibt sichtbar), Web (`valueCelsius` nur bei `Valid`), Evidenz, Interlock,
-Temperaturschutz, Persistenz, Texte und Layout.
+**Betroffene Dateien:** `sensor_quality_snapshot.hpp`, `sensor_quality_pipeline.cpp`
+(`device_platform`, ADR-013: portabel, ohne Fachbegriffe), `fermentation_application.cpp`,
+`main/fermentation_ui_renderer.cpp`, `SENSOR_TUNING_COMMISSIONING.md` und Tests.
 
-**Tests (digital).** Projektion: fünf Zustände der Tabelle einschliesslich beider
-112,125-Fälle. Renderer: Home und Statusseite, Labels in DE/EN/ES samt Kachelbreite,
-Render-Key ändert sich bei Qualitätswechsel mit gleichem Wert und bleibt sonst stabil.
-Alle bestehenden Konsumenten von `valueCelsius` (Rohanzeige, UI-Modelle, Renderer,
-Press-Dispatcher, Web-Codec/-Routen, Allokationstest, Regelketten-Integration); Fixtures,
-die `Valid` ohne gefilterten Wert aufbauen, werden dabei geprüft. Beide Profile,
+**Unverändert:** Qualitätsbewertung und `rawCelsius` der Pipeline, Diagnoseseite
+(diagnostische Rohdaten mit Label bzw. Alter bleiben sichtbar), Web-Vertrag
+(`valueCelsius` nur bei `Valid`), Evidenzverbraucher, Regelung, Interlock,
+Temperaturschutz, Schutzparameter, Persistenz, Texte und Layout.
+
+**Regressionstests (versioniert).** Die drei Fälle der
+[Reproduktion](../audits/pr221-s10/home_stale_repro.cpp.txt) werden Teil der Testsuite
+(neues `test/test_temperature_display_validity`). Sie laufen über den echten Pfad
+Producer → `FermentationApplication` → `uiSnapshot()` → `makeRepresentativeScreen()`
+(Home **und** Statusseite, `FermentationUiPage::Technical`) mit Trial-Qualitätsgrenzen;
+Rohproben und Evidenz werden wie in `app_main` beide publiziert, die technische Probe
+ist also frisch:
+
+| Fall | Erwartung auf Home und Statusseite (`FermentationUiPage::Technical`) |
+|---|---|
+| T1 Ausfall nach gültigen Werten (`Failed`) | `--.- C`, `Fehler` |
+| T2 Probe 112,125 °C `Ok`, danach Ausfall | `--.- C`, `Fehler`, nirgends `112` |
+| T3 erste Probe 112,125 °C `Ok`, frisch | qualifizierte Basis, `--.- C`, `veraltet`, nicht `roh` |
+| T4 `Failed`, frische plausible `Ok`-Probe während unvollständiger Wiedererkennung | `--.- C`, `Fehler`, nicht `roh` |
+| T5 unkonfigurierte optionale Produktrolle, Luft/Kühlkörper konfiguriert | Produkt `roh` mit frischem Wert; übrige Rollen qualifiziert |
+| T6 Produktprofil ohne Konfiguration | `roh` mit frischem Wert; nach Ablauf `--.- C`, `veraltet` |
+| T7 spätere gültige Werte nach Wiedererkennung | `Valid`: Wert, Home `Status` |
+| T8 einzelne Fehlprobe nach `Valid` | letzter gültiger Wert, `veraltet` |
+
+Dazu: Pipeline-Test (`snapshot()` setzt das Merkmal, der Standard-Snapshot nicht);
+Render-Key bei `Valid`→`Stale` mit gleichem Wert und bei `Stale`→`Failed` geändert, bei
+unveränderter Darstellung gleich; bestehender Allokationstest um die Home-Ansicht mit
+Label ergänzt; DE/EN/ES samt Kachelbreite. Statische Prüfung aus den
+ELF-Strukturgrößen (Verfahren wie bei S8a), dass `sizeof(SensorQualitySnapshot)` im
+Xtensa-Build unverändert bleibt; andernfalls Zuwachs ausweisen (die Stack-Reserve ist
+ein offener Punkt). Alle bestehenden Konsumenten (Sensorpipeline, Rohanzeige,
+UI-Modelle, Renderer, Press-Dispatcher, Web-Codec/-Routen, Allokationstest,
+Regelketten-Integration, Persistenz-/Recovery-Tests mit Snapshots). Beide Profile,
 Trial-Build, Builder-Self-Check; danach Review gemäss `AGENT_WORKFLOW` (Fix
-Verification oder nach Reviewerurteil Full Review). Ein Gerätenachweis braucht ein
-neues Image mit neuem Hash und eigenen Gates.
+Verification oder nach Reviewerurteil Full Review).
 
-**Nicht Teil von S10:** Whitescreen (offen, intermittierend); `status=Ok` mit
-112,125 °C am Treiber-/Samplingpfad und dessen Wirkung auf S6 (separate
-Reviewentscheidung).
+**Nicht Teil von S10 und weiterhin offen:** der beobachtete Whitescreen; die nicht
+erklärte `nvs`-Hashabweichung; offene Geräte- und Webnachweise; die technisch als `Ok`
+gemeldete Rohprobe 112,125 °C am Treiber-/Samplingpfad und ihre Wirkung auf S6. Aus dem
+Anzeigefix folgt keine Validierung des Sensor- oder Schutzpfads. Dieses Delta umfasst
+keine Gerätearbeit; ein späterer Gerätenachweis braucht ein neues Image mit neuem Hash
+und eigenen Gates.
 
 ## 6. Teil B – Regelbereitschaft, Parameterquellen, Planner-Writer
 
@@ -747,7 +828,8 @@ legitim zugeordnet ist; keine Umetikettierung elektrischer Fehler-/Boot-Reset-Be
   umsetzen, mit den gezielten Modell-/Gate-/Renderer- und Konsumententests.
   `esp32_bringup`, `esp32_release` und Trial-Image für den betroffenen LVGL-Pfad
   bauen. Release-Guard und Ausschluss von Trial-Artefakten wie bisher prüfen.
-- **S10** (§5.2, nach D10): Anzeigewert ohne Rohwert-Rückfall und Qualitätslabel auf Home.
+- **S10** (§5.2, nach D10): Herkunftsmerkmal des Qualitäts-Snapshots, Anzeigewert ohne
+  Rohwert-Rückfall, Qualitätslabel auf Home, versionierte Regressionstests.
 - **S9** (§8.1–§8.2): C0-Gatepaket, Nachtrag zur historischen Evidence und
   Verweise auf die neuen digitalen und realen Nachweise aktualisieren. Die
   vorhandene Zeile `HW-R1-C0` in `ACCEPTANCE_TESTS` verweist auf Gatepaket und
@@ -763,7 +845,7 @@ legitim zugeordnet ist; keine Umetikettierung elektrischer Fehler-/Boot-Reset-Be
 Entschieden sind D1 (Rev. 2, `ae68a14`), D2, D3, D4, D5 (Prinzip), D7, S8a als
 Variante B, der Entfall von S8b und D9 (bestehender qualifizierter Web-Vertrag).
 D8 ist für Rev. 4 (`42819f9`) erteilt. **Offen ist D10**, die Freigabe der exakten
-Rev.-5-Plan-SHA für S10 **einschliesslich der sichtbaren Änderung im Produktprofil**
+Plan-SHA (Rev. 5 mit B1) für S10 **einschliesslich der sichtbaren Änderung im Produktprofil**
 (`roh` statt `Status` auf Home). Alternative mit kleinerem Umfang, nicht empfohlen: nur
 Home ändern; die Statusseite zeigte dann weiter einen unplausiblen Rohwert neben
 `veraltet`/`Fehler`.
