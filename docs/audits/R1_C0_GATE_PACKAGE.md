@@ -14,14 +14,15 @@ Image gelten der Independent Full Review und die ausdrücklichen Hash-Gates.
 
 | Feld | Wert |
 |---|---|
-| Source-HEAD | `PENDING_BUILD` |
+| Source-HEAD | `e7077a4f72045eee3b7b3ca7d97cb2e9ecff734e` (sauber, `SOURCE_TREE_CLEAN=YES`) |
 | Build | `python3 scripts/build_r1_control_trial.py --clean` (`esp32_bringup` mit `APP_R1_CONTROL_TRIAL`) |
-| App-Datei | `build/esp32_bringup_r1_trial/esp32_fermentationsschrank.bin` |
-| SHA-256 App | `PENDING_BUILD` |
-| SHA-256 Partitionstabelle | `PENDING_BUILD` |
+| App-Datei | `../hw-evidence-pr221/s8a/esp32_fermentationsschrank.s8a-e7077a4.bin` (1 840 144 B) |
+| SHA-256 App | `ad99beb53db645b92c24f13faf87d1732043701eedc3c4aed9e3e7d9c78af4f0` |
+| SHA-256 Partitionstabelle | `d7f180e4ea98d457222bf134454694937dc7d3ca31a80623765ad5d18d7ccd9d` |
 | Digitalprüfung | [Evidence](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md) |
-| Independent Full Review und Teilevidenz am Gerät | `PENDING` |
-| Historische Vergleichsbasis vor S8a | Code `307c38281447243a1abed5a226cfa337bff3e9a3`. Ein instrumentiertes Vergleichsimage benötigt eine eigene Hash-Bindung nach §8.2 des Plans. |
+| Independent Full Review | `PENDING` |
+| Gerätevergleich | `NOT_RUN` |
+| Instrumentierte Vergleichsbasis | Source `c626038ae5c598aa37bbfc156a3ae510df406ec9` auf Code `307c38281447243a1abed5a226cfa337bff3e9a3`. App `../hw-evidence-pr221/s8a/esp32_fermentationsschrank.baseline-c626038.bin` (1 835 168 B), SHA-256 `debe6e8fff9e4977ca7aa7f2d94c086a3fde3dcd8e1a24595411cac0083dd697`. Partitionstabelle bytegleich zum S8a-Image. G-T/G-C0 für diesen Vergleichshash sind ebenfalls `NOT_GRANTED`. |
 
 ## 2. Ablauf C0 nach Freigabe (App-only, kein Erase)
 

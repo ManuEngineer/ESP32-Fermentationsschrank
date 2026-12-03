@@ -221,3 +221,77 @@ zu planen.
 
 Abweichungen vom Ablauf: Verbindungs-/Partitionstabellenlesen statt Loopback; Port zwischen esptool und Logger neu geöffnet; zweiter Neustart für den
 Nachher-Vergleich. Logs und Fotos lokal: `../hw-evidence-pr221/c0/`. **`C0=NOT_PASS`, C1=NOT_RUN, C2=BLOCKED, `ACTUATOR_RELEASE=NO`.**
+
+## S8a/S9 – Umsetzung und Gerätevorlage 2026-12-03
+
+D8 erteilt für `42819f9aad6b84838c94ca4cd57c92abc172edc2` (Rev. 4 mit B1), Umsetzung
+`c16e3c3c20829303fb6da96bb132b481a6fd795b`. Plan und aktuelles
+[C0-Gatepaket](R1_C0_GATE_PACKAGE.md) binden die Wiederholung an eigene Hash-Gates.
+
+**Einordnung des historischen Labelbefunds.** Der Owner hat nach dem C0-Lauf
+die damalige Pflicht zu `roh` bei qualifizierter Qualität `Valid` aufgehoben.
+Der beobachtete Text `gültig` entspricht dem bestehenden qualifizierten
+Anzeigevertrag. `roh` bezeichnet die lokale Rohbasis. D9 bestätigt den
+qualifizierten Web-Vertrag. Der C0-Lauf vom 2026-12-02 bleibt `NOT_PASS`.
+Rollenprüfung, Fehleranzeige, Touch und Stabilität werden wiederholt.
+Die Ursache des Whitescreens ist offen.
+
+### Digitale Nachweise
+
+| Prüfung | Ergebnis |
+|---|---|
+| Gezielte Native-Tests | 361/361 PASS. Modell, Rendergrenze, RAM-S4-Schleife, Touch/Retry, Rohwerte, Web-Routen und Regelketten-Konsumenten. Wiederholte intern unterschiedliche Proben mit gleicher Anzeige erreichen nach Warm-up den Renderpfad nullmal, mit null gezählten C++-Heap-Allokationen. Unsichtbare Diagnosefelder und Sensorwerte auf Seiten ohne Temperaturfelder sind abgedeckt. |
+| Web-Regression | 95/95 PASS mit dem vorhandenen Polling-Runner und simuliertem Netzwerk. |
+| LVGL 9.6.0~1 am Host | 7/7 Checks PASS mit dem produktiven `ActiveWidgets`-Code und echten LVGL-Objekten in einem Display ohne Paneltransfer. 100 identische Frames behalten Objektidentität und lösen weder Textsetter noch Vollaufbauten aus. Wert und Ton aktualisieren gezielt. Das Overlay erhält beim Drücken, Verschieben und Loslassen den Basisbaum. Struktur und Seite bauen neu auf. Ein injizierter Fehltext nach dem echten LVGL-Setter leert den unvollständigen Baum und der Retry stellt den Ausgangsinhalt wieder her. QR-Identität, IP-Änderung, Fallback, Wiederholungsfehler und Rückkehr geprüft. Host-SHA-256 über OpenSSL. |
+| Formatter-Parität am Host | 320 052 Werte mit Vergleich zur bisherigen Implementierung plus fehlende/nicht endliche Werte und Altersgrenzen. Diagnoseformat einschließlich Rundungs- und Überlaufgrenzen bleibt erhalten. |
+| Builder-Prüfungen | `BUILDER_STATIC_ANALYSIS_SELF_CHECK=PASS` auf geprüftem Build-HEAD. Architekturgrenzen und Diff geprüft. |
+
+Der Host-LVGL-Test verwendet weder ESP-LVGL-Port noch Touchcontroller, Panel,
+DMA oder die Speichergrenzen des ESP32. Er belegt Objektverhalten mit gezielt
+erkennbarem Fehler, keine generelle Recovery nach internen LVGL-Allocator-
+Assertions oder Fehlern im asynchronen Paneltransfer.
+
+### Builds und statische Größen
+
+Toolchain ESP-IDF v6.1 am vom Repository gepinnten Commit. Build-Source
+`e7077a4f72045eee3b7b3ca7d97cb2e9ecff734e` war sauber. Die Trial-Isolation ist grün.
+In den normalen Profilen fehlen Trial- und Messlog-Marker.
+
+| Build | App-Größe [B] | SHA-256 App |
+|---|---:|---|
+| `esp32_bringup` | 1824000 | `15709eb976a0205c52805c3fe7155398a25078080f0e88f7c00e5b37e6c4de37` |
+| `esp32_release` | 1813264 | `be00a50717a84927bbeb909014fd3b59842236282abb866c7552efbbc30c835d` |
+| Trial S8a | 1840144 | `ad99beb53db645b92c24f13faf87d1732043701eedc3c4aed9e3e7d9c78af4f0` |
+| Instrumentierte Baseline (Code `307c382`, Source `c626038ae5c598aa37bbfc156a3ae510df406ec9`) | 1835168 | `debe6e8fff9e4977ca7aa7f2d94c086a3fde3dcd8e1a24595411cac0083dd697` |
+
+Partitionstabelle bei Baseline und S8a SHA-256 `d7f180e4ea98d457222bf134454694937dc7d3ca31a80623765ad5d18d7ccd9d`.
+Der Testpatch für die Baseline liegt als `baseline-measurement.patch`
+in `../hw-evidence-pr221/s8a/` (SHA-256 `bdfb3cb850ad19b6ffcad68976df0b3a033936b34512ec7ab336404bd2e58efc`).
+Er behält den alten Render-Trigger und Vollaufbau bei und ergänzt dieselben
+Messgrößen wie der S8a-Trial. Logdaten, Apps und Prüfsummen liegen in diesem
+Ordner.
+
+Die Xtensa-ELFs weisen 104 × 10 B = 1040 B für die Strukturzuordnung aus.
+Der aktive Widgetzustand ohne Messung belegt 1084 B im Renderer-Heap.
+Der Render-Key wächst von 88 auf 200 B. Die beiden Schlüssel erhöhen
+die Größe des Gates im Main-Stack von 944 auf 1168 B (+224 B).
+Die Messung belegt in beiden Trial-Images 320 B. Die gesamte
+Renderer-Implementierung ist in der instrumentierten Baseline 488 B und im
+S8a-Trial 1576 B groß. Die Laufzeitreserve wird in C0 am Gerät ermittelt.
+
+### Gerätevergleich und Freigaben
+
+`ui_render` erfasst kumulative Screen-Projektionen, Widget-Vollaufbauten,
+explizite Root-Invalidierungen, Widget-Anlagen/-Löschungen und Text-,
+Farb-, QR- und Feedback-Updates. Die Dauer misst bis zum Ende des
+Objektupdates mit Projektion und Lock. Median und p95 beziehen sich auf
+höchstens die letzten 64 Projektionen seit dem vorherigen Ressourcenlog.
+Die Zählerdifferenzen pro Messfenster und `resources`/`resources_lvgl`
+auswerten. Gemischte Szenarien in einem Zeitfenster gesondert ausweisen.
+Der asynchrone Paneltransfer und die sichtbare Touch-Reaktion brauchen
+die Beobachtung am Gerät.
+
+C0-Wiederholung, RAM-Reserve und CPU-/Heartbeat-/Touch-Vergleich bleiben
+`NOT_RUN`. Beide Hashes sind ungeflasht. `G-T=NOT_GRANTED`,
+`G-C0=NOT_GRANTED`, `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`,
+`REAL_PELTIER_TEST=NOT_RUN`. Pre-Ready bleibt `NOT_RUN`.
