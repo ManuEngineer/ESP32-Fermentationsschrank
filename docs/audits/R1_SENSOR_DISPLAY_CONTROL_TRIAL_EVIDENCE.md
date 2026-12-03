@@ -7,11 +7,11 @@ Plan: `docs/tasks/r1-sensor-display-and-control-trial-plan.md`, PR #221.
 | Plan | Revision 4 mit B1, D8 (Owner) auf Plan-SHA `42819f9aad6b84838c94ca4cd57c92abc172edc2`; D1 für S1–S6 bleibt an Rev. 2 `ae68a14ef611cf69b3765a2438b90ab0840107c5` gebunden |
 | Umsetzung / Build-Source | S8a `c16e3c3c20829303fb6da96bb132b481a6fd795b`; Build-Source `e7077a4f72045eee3b7b3ca7d97cb2e9ecff734e` |
 | Historisches C0 | Image `bbaaa7643fc60786eeeb9b44daa3ffddcae8643d6bf88b06dd5c844f86004cec` am 2026-12-02 geflasht (App-only): **`C0=NOT_PASS`**. G-T/G-C0 galten nur für diesen Hash |
-| S8a-Trial `ad99beb53db645b92c24f13faf87d1732043701eedc3c4aed9e3e7d9c78af4f0` und instrumentierte Baseline `debe6e8fff9e4977ca7aa7f2d94c086a3fde3dcd8e1a24595411cac0083dd697` | nicht geflasht; `G-T=NOT_GRANTED`, `G-C0=NOT_GRANTED` |
+| C0-Wiederholung 2026-12-03 | Baseline `debe6e8f…` und S8a `ad99beb5…` app-only geflasht und per UART gemessen: **`C0_RETEST=PARTIAL`** (kein PASS); S8a ist auf dem Gerät |
 | Parameter und weitere Gates | Trial-Werte im Profil `PROPOSAL_NOT_APPROVED`; `G-P1`, `G-P2`, `G-C1`, `G-C2` `NOT_GRANTED` |
 | Review S8a/S9 | Review-HEAD `ea08938b129f02347615e2f0a7cd3f84939d0532`: `INDEPENDENT_FULL_REVIEW=PASS`, `FIX_VERIFICATION=PASS`, `OPEN_BLOCKERS=0`, `KISS_REVIEW=PASS` (Quelle: Owner-Auftrag vom 2026-12-03; auf GitHub kein eigener Review-Eintrag zu diesem HEAD) |
 | Software-Review Folgestand | Review-HEAD `305ab3fc119f60c1ddda4c028869f72dba280883`: Software-Review `PASS`, keine offenen Software-Blocker (laut Owner-Auftrag) |
-| Offen | C0-Wiederholung `NOT_RUN`, `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN` |
+| Offen | Anzeige, Rollen, Fehlerdarstellung, Web, Touch, Whitescreen-Beobachtung; `nvs`-Abweichung zur Ownerbewertung; `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN` |
 
 Die Abschnitte vor „S8a/S9 – Umsetzung und Gerätevorlage“ sind historische Evidence und geben den
 Stand ihres jeweiligen Zeitpunkts wieder (einschließlich damaliger Angaben zu Flash, Gates und
@@ -401,81 +401,96 @@ Beide ELF-Dateien und die `sdkconfig` sind zusätzlich lokal unter
 
 ### C0-Gerätevergleich nach Plan §8.1–8.2
 
-**Stand 2026-12-03: keine neuen Gerätenachweise vorgelegt, `C0_RETEST=NOT_RUN`.**
-Gerätearbeiten und deren Sicherheitsbeurteilung liegen bei einer qualifizierten
-erwachsenen Fachperson und den separaten Freigaben.
+**Stand 2026-12-03: `C0_RETEST=PARTIAL`.** UART-Vergleich der stabilen Ansicht ausgeführt;
+Beobachtung an Display und Bedienung steht aus.
 
-Die Spalte „historischer Bezug“ ist der Lauf vom 2026-12-02 mit dem nicht
-instrumentierten Image `bbaaa764…` (Code `307c382`). Sie ist **keine** Baseline im
-Sinn von §8.2: anderer Hash, keine festen Szenarien, mit Sensoreingriff und
-Whitescreen. Werte aus `c0_boot.log` / `c0_reset2.log` (SHA-256
-`9b388ffbc693fca50d1831fbbd15c16f242415804b5ab3751e4cbb3be4a5db56` /
-`93963f601f9aee68762bd0450a1c78d0a3df3e59b89e0c991c9a3e0419207eaf`),
-Boot 1 / Boot 2, aus dem vorhandenen Material am 2026-12-03 nachgerechnet.
+#### Freigabe und Aufbau
 
-| Kenngröße | Historischer Bezug `bbaaa764…` | Baseline `debe6e8f…` | S8a `ad99beb5…` |
+Der Owner hatte Flash und Test zunächst für einen USB-versorgten Displayprüfstand ohne
+Leistungsaktoren freigegeben. Auf Rückfrage (mit Nennung beider App-Hashes, App-only,
+FT232 `A05B06CL`) antwortete er am 2026-12-03 gegen 18:28 (+01:00) wörtlich:
+
+> Der ESP32 kann nur noch mit 12 Volt betrieben werden. Alles andere ist technisch unmöglich, so wie der Aufbau ist. Die Sensoren, Temperatursensoren sind angeschlossen. Die beiden kleinen Lüfter sind auch angeschlossen. Und das BTS-Element ist auch angeschlossen, aber dieses ist ohne Leistung angeschlossen, sondern nur über die kleinen Kabel auf das Board. Das heißt, es ist alles freigegeben. Die Leistung am Peltier ist nicht angeschlossen, alles andere ist fixfertig verkabelt von der RTC zum Display, zu den Temperaturfühlern, zu den beiden Lüftern, alles fixfertig verkabelt und ich gebe ausdrücklich die Software und die Hardware so frei zum Testen.
+
+Damit gelten G-T/G-C0 für `debe6e8f…` und `ad99beb5…` auf dem integrierten 12-V-Aufbau
+mit nicht angeschlossener Peltier-Leistung. **Abweichung** vom zuerst beschriebenen
+Prüfstand. Ergänzend: Owner anwesend, aber nur wenige Minuten verfügbar. G-P1, G-P2,
+G-C1, G-C2 `NOT_GRANTED`; `ACTUATOR_RELEASE=NO`.
+
+#### Ablauf
+
+Je Variante (Baseline zuerst): Partitionstabelle gelesen und gleich der Build-Tabelle;
+`nvs`/`state_store` nur gehasht (keine Kopie behalten); App-only `write-flash` 0x10000,
+`Hash of data verified`, `verify-flash` erfolgreich; zwei Boots zu je 300 s ohne
+Konsolenbefehl und ohne protokollierten Touch; Nachher-Hashes; 20 s Neustart. Kein
+Programmstart; alle Statuszeilen der Messboots `run_active=0`, `fault_code=0x0000`.
+Keine Panic-/WDT-/`E`-Zeile, kein Abbruchkriterium im UART. Laut Log
+`App version` `c626038` bzw. `e7077a4`.
+
+| Persistenz | Baseline-Lauf vorher → nachher | S8a-Lauf vorher → nachher |
+|---|---|---|
+| `nvs` | `b3bb889483b9cad6…` → `b17f76df505a9f26…` **geändert** | `b17f76df505a9f26…` → gleich |
+| `state_store` | `8c89180d3358d9f0…` → gleich | `8c89180d3358d9f0…` → gleich |
+
+**Abweichung `nvs` (Gatepaket §2 Schritt 6 für den Baseline-Lauf nicht erfüllt):** Im
+ersten Baseline-Boot steht `phy_init: Saving new calibration data due to checksum
+failure or outdated calibration data`; das Default-NVS dient laut Bootlog den
+PHY-Systemdaten. Das ist die naheliegende, nicht bewiesene Erklärung. Im S8a-Lauf trat
+weder die Zeile noch eine Änderung auf; sie ist also nicht zwingend an jeden Flash
+gebunden. Dieselbe Zeile steht im historischen `c0_reset2.log`.
+
+#### Messwerte (je Boot 1 / Boot 2)
+
+Zählfenster: Differenz `periodic_30s` → `idle_120s`, ca. 90 s ohne Touch. Heartbeat:
+gesamter Boot, Gerätetick. Die Spalte „historischer Bezug“ ist der Lauf vom 2026-12-02
+mit dem nicht instrumentierten `bbaaa764…` und keine Baseline im Sinn von §8.2.
+
+| Kenngröße | Historischer Bezug | Baseline `debe6e8f…` | S8a `ad99beb5…` |
 |---|---|---|---|
-| Screen-Projektionen, Widget-Vollaufbauten, Anlage/Löschung | nicht instrumentiert | `NOT_RUN` | `NOT_RUN` |
-| Teilupdates (Text, Farbe, QR, Feedback), Durchläufe ohne Änderung | nicht instrumentiert | `NOT_RUN` | `NOT_RUN` |
-| Renderdauer Median / p95 | nicht instrumentiert | `NOT_RUN` | `NOT_RUN` |
-| Heartbeat Median / p95 / Maximum [ms] (Gerätetick) | 1200 / 1420 / 2510 und 1180 / 1430 / 1590 | `NOT_RUN` | `NOT_RUN` |
-| Interner 8-Bit-Heap: Tiefststand [B] | 15408 / 19348 | `NOT_RUN` | `NOT_RUN` |
-| Interner 8-Bit-Heap: kleinster protokollierter größter Block [B] | 23552 / 30720 | `NOT_RUN` | `NOT_RUN` |
-| Main-Stack HWM, kleinster protokollierter Wert [B] | 7248 / 7600 | `NOT_RUN` | `NOT_RUN` |
-| LVGL-Pool frei / größter Block, kleinste Werte [B] | 33632 / 33264 und 33596 / 33228 | `NOT_RUN` | `NOT_RUN` |
-| LVGL-Pool Peak [B] / Fragmentierung [%] | 13940 / 2 (beide Boots) | `NOT_RUN` | `NOT_RUN` |
-| RAM-Gate-Skips (`ui_skipped_low_memory`) | keine Zeile in beiden Logs | `NOT_RUN` | `NOT_RUN` |
-| Touch-Reaktion | „sehr träge“ (Owner, nicht gemessen) | `NOT_RUN` | `NOT_RUN` |
-| Temperatur-/Qualitätsdarstellung, Rollen, Fehler/Wiederkehr, Web | siehe C0-Lauf 2026-12-02; Rollenprüfung `NOT_RUN` | `NOT_RUN` | `NOT_RUN` |
-| Stabilität | Whitescreen einmal, Ursache offen; `C0=NOT_PASS` | `NOT_RUN` | `NOT_RUN` |
+| Screen-Projektionen im Fenster | nicht instrumentiert | 257 / 258 | 9 / 3 |
+| Widget-Vollaufbauten im Fenster | nicht instrumentiert | 257 / 258 | 0 / 0 |
+| Widgets angelegt / gelöscht im Fenster | nicht instrumentiert | 7196/7196 und 7224/7224 | 0/0 und 0/0 |
+| Text-Updates / Farb-Updates im Fenster | nicht instrumentiert | 4626/11822 und 4644/11868 | 9/0 und 3/0 |
+| Renderdauer Median / p95 bei `idle_120s` [ms] | nicht instrumentiert | 155 / 348 und 141 / 360 (je letzte 64) | 17,5 / 18,9 (9) und 16,2 / 18,2 (3) |
+| Heartbeat Median / p95 / Maximum [ms] | 1200/1420/2510 und 1180/1430/1590 | 1190/1440/1550 und 1140/1430/1570 | 1000/1010/1040 und 1000/1010/1040 |
+| Interner Heap frei, letzter Punkt [B] | 31632 / 31608 | 31260 / 31280 | 30152 / 30152 |
+| Interner Heap Tiefststand [B] | 15408 / 19348 | 20520 / 17032 | 22532 / 21192 |
+| Kleinster protokollierter größter Block [B] | 23552 / 30720 | 30720 / 29696 | 29696 / 29696 |
+| Main-Stack HWM, kleinster Wert [B] | 7248 / 7600 | 7600 / 7600 | 7376 / 7376 |
+| LVGL-Pool frei / größter Block, kleinste Werte [B] | 33632/33264 und 33596/33228 | 33596/33228 (beide) | 33692/33328 (beide) |
+| LVGL-Pool Peak [B] / belegt [%] / Fragmentierung [%] | 13940 / 29 / 2 | 13940 / 29 / 2 | 13844 / 28 / 2 |
+| RAM-Gate-Skips (`ui_skipped_low_memory`) | keine Zeile | keine Zeile | keine Zeile |
+| Zuordnung laut `ui_render_memory` [B] | – | Key 88, Gate 944, Messung 320 | Widgets 1408, Shape 10, Key 200, Gate 1168, Messung 320 |
+| Touch-Reaktion | „sehr träge“ (Owner) | `NOT_RUN` | `NOT_RUN` |
+| Anzeige/Qualität, Rollen, Fehlerdarstellung, Web | siehe Lauf 2026-12-02 | `NOT_RUN` | `NOT_RUN` |
+| Displaystabilität / Whitescreen | Whitescreen einmal; `C0=NOT_PASS` | nicht beobachtet (`NOT_RUN`) | nicht beobachtet (`NOT_RUN`) |
 
-Die Heartbeat-Statistik zählt auch zwei Zeilen mit verstümmeltem UART-Präfix mit;
-ohne sie entstünde scheinbar eine Lücke von 2920 ms. Ressourcenwerte stammen aus
-wenigen Einzelpunkten (6–7 je Boot), nicht aus einem durchgehenden Verlauf.
+Sensorrohwerte: je Rolle und Boot genau eine `MissingSample`-Zeile bei ca. 2,8 s (beide
+Varianten), danach `Ok`. Schrankluft 36,8–39,4 °C, Kühlkörper 21,1–21,2 °C, Produkt
+20,4–20,6 °C. Die Rollenzuordnung ist damit nicht geprüft.
 
-**Messgrenzen der vorhandenen Instrumentierung** (beide Images; zur Ownerbewertung):
+#### Bewertung und Grenzen
 
-- `ui_render` wird nur zusammen mit `logResources` ausgegeben: `after_ui_init`,
-  `stable_home_wifi` (bzw. Setup-AP-Variante), einmalig `periodic_30s`,
-  `idle_120s` einmal je 120 s ohne Touch sowie `network_page_press_before`/`after`.
-  `trial status` löst keine Ressourcenausgabe aus.
-- Abgrenzbar sind damit vor allem die stabile Ansicht und der Druck auf die
-  Netzwerkseite; ein `idle_120s`-Fenster enthält auch das Rendern nach dem letzten
-  Touch. Temperaturänderung auf derselben Seite, wiederholte Seitenwechsel und der
-  Diagnose-Pager erscheinen nur als gemischte Fenster.
-- Median/p95 der Renderdauer umfassen höchstens die letzten 64 Projektionen seit
-  der vorherigen Ausgabe.
-- Objektidentität wird am Gerät nicht protokolliert (nur Anlage-/Löschzähler);
-  Touch bis sichtbares Feedback und der asynchrone Paneltransfer sind nur
-  beobachtbar.
+- Belegt für die stabile Home-Ansicht: Die instrumentierte Baseline baut den Bildschirm
+  rund 2,9-mal je Sekunde vollständig neu auf und zeigt den erhöhten Heartbeat. S8a
+  baut im Fenster nichts neu auf, ändert nur Texte, und der Heartbeat liegt bei
+  1000/1010 ms.
+- RAM: LVGL-Pool leicht besser; interner Tiefststand in beiden S8a-Boots höher als in
+  beiden Baseline-Boots; freier Heap ca. 1,1 kB und Main-Stack-Reserve 224 B niedriger;
+  größter Block im Bereich der Baseline-Streuung. Die Bewertung der Reserve liegt beim Owner.
+- Grenzen: nur zwei Boots je Variante; Temperaturschwankungen nicht kontrolliert;
+  Rohwerte werden nur alle 5 s protokolliert, daher kein Abgleich jeder Projektion mit
+  einer sichtbaren Änderung; Renderdauer-Stichproben sehr unterschiedlich groß; keine
+  Panelbeobachtung. Seitenwechsel, Diagnose-Pager und Touch sind nicht gemessen.
+- Die Ursache des Whitescreens bleibt offen.
 
-Für die Auswertung je Image nötig: vollständiges UART-Log mit Hash, Szenarioprotokoll
-mit Uhrzeiten und Dauer, Aufnahmen von Status- und Diagnoseseite, zeitlich
-zugeordnete Web-Statusantwort mit Browseransicht, Touch- und Stabilitätsbeobachtung.
-Aus den vorhandenen Daten ist keine Regression von S8a ableitbar oder ausschließbar.
+Lokale Logs: `../hw-evidence-pr221/c0-retest/` mit `SHA256SUMS`
+(SHA-256 `76b1fd7040a8cb1413f8acd9635cd091df569cb8a5aab13028d25a8e4ab9c246`). Messboots: Baseline
+`bccfc26d95893e876d494134dcd153853998b706da2405cb785c1b2bfbea367b`, `07bd874de37578993e4a58fb0334949a12dc4f6de2d720c2d12d4f1acb5fe152`; S8a
+`9c16ccbcc059a6b06135e6f918eb300539e016b7ff5ec044aaa4da3bee8c5a37`, `a2bf199c81eb79613fac6f140157192a317a33c66f3131ed6ebd884dd4ea5bd9`.
 
 ### Freigaben
 
-Beide Hashes sind ungeflasht. `C0_RETEST=NOT_RUN`, `G-T=NOT_GRANTED`,
-`G-C0=NOT_GRANTED`, `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`,
+G-T/G-C0 wurden für die beiden genannten Hashes erteilt und ausgeführt. `G-P1`, `G-P2`,
+`G-C1`, `G-C2` `NOT_GRANTED`, `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`,
 `REAL_PELTIER_TEST=NOT_RUN`. Pre-Ready bleibt `NOT_RUN`.
-
-#### Stand der Gerätefreigaben nach Review-HEAD `305ab3f`
-
-Der Owner hat gemeldet, das Board sei bereit, und Flash und Test durch den Agenten
-gewünscht. Laut Auftrag ist diese Meldung keine unabhängige Bestätigung der
-gerätebezogenen Sicherheitsvoraussetzungen; reale Gerätearbeiten liegen bei der
-qualifizierten erwachsenen Fachperson und außerhalb des Agentenauftrags. Weder das
-Software-Review noch die Bereitschaftsmeldung erteilen eine Gerätefreigabe.
-
-| Gegenstand | Stand |
-|---|---|
-| `G-T`, `G-C0` (beide App-Hashes) | `NOT_GRANTED` |
-| Bestätigungen nach Gatepaket §4 | nicht vorgelegt |
-| `G-P1`, `G-P2`, `G-C1`, `G-C2` | `NOT_GRANTED` |
-| Gerätedaten Baseline / S8a | nicht vorgelegt; alle Kenngrößen bleiben `NOT_RUN` |
-| `ACTUATOR_RELEASE` | `NO` |
-
-Der Auftrag empfiehlt, die oben dokumentierten Messgrenzen für die erste Auswertung
-zu verwenden. Fehlende Pflichtnachweise bleiben dadurch offen. Ein neuer konkreter
-Softwarebefund liegt nicht vor; Produktcode und Images bleiben unverändert.
