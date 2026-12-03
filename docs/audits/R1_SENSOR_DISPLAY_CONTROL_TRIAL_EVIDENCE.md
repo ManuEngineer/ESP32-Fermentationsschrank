@@ -1,12 +1,18 @@
-# R1 – Temperaturanzeige, Firmware-Temperaturschutz, Regelbereitschaft, Trial-Profil: digitale Evidence (S1–S6)
+# R1 – Temperaturanzeige, Firmware-Temperaturschutz, Regelbereitschaft, Trial-Profil: Evidence (S1–S6, S8a/S9)
 
-Plan: `docs/tasks/r1-sensor-display-and-control-trial-plan.md` Rev. 2, freigegeben auf Plan-SHA
-`ae68a14ef611cf69b3765a2438b90ab0840107c5` (D1, Owner), PR #221. Stand dieser Evidence:
-Code-HEAD (nach Review-Korrektur R221-1..3) `81c0afcb390b3ef1e01eb7e0224c9c4669d9924a`; der Reviewstand `0ccb3ac` ist durch den Abschnitt "Review-Korrektur" am Ende ersetzt.
+Plan: `docs/tasks/r1-sensor-display-and-control-trial-plan.md`, PR #221.
 
-**Reine Software-/Buildevidence.** `FLASH=NO`, keine Hardwareaktion, `ACTUATOR_RELEASE=NO`,
-`REAL_PELTIER_TEST=NOT_RUN`. G-P1, G-P2, G-T, G-C0, G-C1, G-C2 sind `NOT_GRANTED`; kein
-Trial-Image wurde geflasht. Die Trial-Werte im Profil sind `PROPOSAL_NOT_APPROVED`.
+| Gegenstand | Aktueller Stand (S8a/S9, 2026-12-03) |
+|---|---|
+| Plan | Revision 4 mit B1, D8 (Owner) auf Plan-SHA `42819f9aad6b84838c94ca4cd57c92abc172edc2`; D1 für S1–S6 bleibt an Rev. 2 `ae68a14ef611cf69b3765a2438b90ab0840107c5` gebunden |
+| Umsetzung / Build-Source | S8a `c16e3c3c20829303fb6da96bb132b481a6fd795b`; Build-Source `e7077a4f72045eee3b7b3ca7d97cb2e9ecff734e` |
+| Historisches C0 | Image `bbaaa7643fc60786eeeb9b44daa3ffddcae8643d6bf88b06dd5c844f86004cec` am 2026-12-02 geflasht (App-only): **`C0=NOT_PASS`**. G-T/G-C0 galten nur für diesen Hash |
+| S8a-Trial `ad99beb5…` und instrumentierte Baseline `debe6e8f…` | nicht geflasht; `G-T=NOT_GRANTED`, `G-C0=NOT_GRANTED` |
+| Offen | C0-Wiederholung `NOT_RUN`, `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN` |
+
+Die Abschnitte vor „S8a/S9 – Umsetzung und Gerätevorlage“ sind historische Evidence und geben den
+Stand ihres jeweiligen Zeitpunkts wieder (einschließlich damaliger Angaben zu Flash, Gates und
+Trial-Werten).
 
 ## Umgesetzte Schnitte
 
@@ -265,11 +271,13 @@ In den normalen Profilen fehlen Trial- und Messlog-Marker.
 | Instrumentierte Baseline (Code `307c382`, Source `c626038ae5c598aa37bbfc156a3ae510df406ec9`) | 1835168 | `debe6e8fff9e4977ca7aa7f2d94c086a3fde3dcd8e1a24595411cac0083dd697` |
 
 Partitionstabelle bei Baseline und S8a SHA-256 `d7f180e4ea98d457222bf134454694937dc7d3ca31a80623765ad5d18d7ccd9d`.
-Der Testpatch für die Baseline liegt als `baseline-measurement.patch`
-in `../hw-evidence-pr221/s8a/` (SHA-256 `bdfb3cb850ad19b6ffcad68976df0b3a033936b34512ec7ab336404bd2e58efc`).
+Der Testpatch für die Baseline liegt als
+[`baseline-measurement.patch`](pr221-s8a/baseline-measurement.patch)
+(SHA-256 `bdfb3cb850ad19b6ffcad68976df0b3a033936b34512ec7ab336404bd2e58efc`)
+im Repository; Bindung siehe „Nachweise für den unabhängigen Review“.
 Er behält den alten Render-Trigger und Vollaufbau bei und ergänzt dieselben
-Messgrößen wie der S8a-Trial. Logdaten, Apps und Prüfsummen liegen in diesem
-Ordner.
+Messgrößen wie der S8a-Trial. Logdaten, Apps und Prüfsummendatei liegen nur
+lokal in `../hw-evidence-pr221/s8a/` und sind nicht in Git.
 
 Die Xtensa-ELFs weisen 104 × 10 B = 1040 B für die Strukturzuordnung aus.
 Der aktive Widgetzustand ohne Messung belegt 1084 B im Renderer-Heap.
@@ -278,6 +286,93 @@ die Größe des Gates im Main-Stack von 944 auf 1168 B (+224 B).
 Die Messung belegt in beiden Trial-Images 320 B. Die gesamte
 Renderer-Implementierung ist in der instrumentierten Baseline 488 B und im
 S8a-Trial 1576 B groß. Die Laufzeitreserve wird in C0 am Gerät ermittelt.
+
+### Nachweise für den unabhängigen Review
+
+Die drei Dateien unter [`pr221-s8a/`](pr221-s8a/) sind bytegleiche Kopien der beim
+Builder-Lauf am 2026-12-03 erzeugten lokalen Artefakte. Für diese Evidence-Korrektur
+wurde kein Test und kein Build wiederholt.
+
+| Datei | SHA-256 |
+|---|---|
+| `baseline-measurement.patch` | `bdfb3cb850ad19b6ffcad68976df0b3a033936b34512ec7ab336404bd2e58efc` |
+| `replay-host-lvgl.py` | `fecf4e26f0af31655f1fb83ba94dbd9b719d18e9d9b3c47f51f96aa39278e5a4` |
+| `replay-format.py` | `dfa4533db14a7ed8af333e1eeee25d49e34c445036433b530ae80dca05706b59` |
+
+#### Baseline-Source-Bindung
+
+Der Commit `c626038ae5c598aa37bbfc156a3ae510df406ec9` existiert nur lokal und ist über
+GitHub nicht abrufbar. Sein Parent ist `307c38281447243a1abed5a226cfa337bff3e9a3`
+(im PR-Branch enthalten). Der Patch auf diesem Parent ergibt exakt denselben Git-Tree:
+
+```bash
+export GIT_INDEX_FILE="$(mktemp -u)"
+git read-tree 307c38281447243a1abed5a226cfa337bff3e9a3
+git apply --cached docs/audits/pr221-s8a/baseline-measurement.patch
+git write-tree   # 1dfb8ca3f08c57847c5776f16357f2ff65d1788e
+unset GIT_INDEX_FILE
+```
+
+Am 2026-12-03 lokal geprüft: `c626038^{tree}` ist
+`1dfb8ca3f08c57847c5776f16357f2ff65d1788e`. Das Baseline-Build-Log (lokal,
+SHA-256 `340bf1f9341db41d8fdf9e45e1408dc1cfbde3f8ac859093f0a1df60f95737bd`) nennt
+`App version: c626038`; zugehörige App siehe Tabelle „Builds und statische Größen“.
+Ein neu erzeugter Commit mit gleichem Tree hat eine andere SHA; eine bytegleiche App
+ist daraus nicht zugesichert. Der Patch-Dateihash ist nicht mit dem Hash einer
+`git diff`-Ausgabe vergleichbar (abweichendes Textformat); maßgeblich ist der Tree.
+
+#### Host-LVGL (7 Checks) und Formatter-Parität
+
+Voraussetzungen: Repository-Root als Arbeitsverzeichnis; LVGL 9.6.0~1 in
+`managed_components/lvgl__lvgl` (nicht in Git, über den Component Manager bezogen);
+g++ 14.2.0, CMake 4.0.3, OpenSSL-Entwicklungspaket. Die Skripte schreiben fest nach
+`/tmp/pr221-lvgl-headless`; die Kopien im Repository entsprechen den dort als `run.py`
+und `check-format.py` ausgeführten Dateien.
+
+Verwendete Aufrufe (`cmake` = CMake 4.0.3 aus den ESP-IDF-Tools):
+
+```bash
+mkdir -p /tmp/pr221-lvgl-headless
+cmake -S managed_components/lvgl__lvgl -B /tmp/pr221-lvgl-headless/build \
+  -DLV_CONF_SKIP=ON -DCONFIG_LV_BUILD_DEMOS=OFF -DCONFIG_LV_BUILD_EXAMPLES=OFF \
+  -DCONFIG_LV_USE_THORVG=OFF -DCMAKE_C_FLAGS='-DLV_USE_QRCODE=1' \
+  -DCMAKE_CXX_FLAGS='-DLV_USE_QRCODE=1'
+cmake --build /tmp/pr221-lvgl-headless/build -j 8
+
+cp docs/audits/pr221-s8a/replay-host-lvgl.py /tmp/pr221-lvgl-headless/run.py
+python3 /tmp/pr221-lvgl-headless/run.py
+
+cp docs/audits/pr221-s8a/replay-format.py /tmp/pr221-lvgl-headless/check-format.py
+python3 /tmp/pr221-lvgl-headless/check-format.py
+```
+
+Source-Bindung als Inhaltsidentität (die Skripte lesen den Arbeitsbaum): Der in die
+erzeugte `widgets.cpp` übernommene Abschnitt von `main/fermentation_ui_lvgl_renderer.cpp`
+und der in `format.cpp` übernommene neue Formatter-Abschnitt von
+`main/fermentation_ui_renderer.cpp` sind textgleich in `c16e3c3`, `e7077a4` und
+`6266286`; zwischen `c16e3c3` und `6266286` sind `main/` und `lib/` unverändert. Den
+Vergleichsstand des alten Formatters liest das Skript aus `42819f9`.
+
+Ergebnis Host-LVGL (Log-SHA-256 `d2cbc56bbe02ef72892f19f02112be11652348ded1e4f3dd907e5f5d9f470db4`):
+
+```text
+PASS: 100 repeated frames preserve widget identity and skip setters and rebuilds
+PASS: value and tone update only the affected widget
+PASS: press, moved overlay and release preserve underlying widgets and z-order
+PASS: wrap change and page switch rebuild incompatible structures
+PASS: real setter followed by injected mismatch cleans partial frame and retry restores A
+PASS: QR identity, IP-only no-op, local fallback, repeated failure and recovery
+PASS: disappearing QR removes its slot
+```
+
+Ergebnis Formatter-Parität (Log-SHA-256 `a66cbd0b336a991f5fc2cfbd9e8adccde56ea467d7b7e0a4f571e014eba74f04`):
+
+```text
+PASS: shared formatting matches original numerics across 320052 values plus missing, non-finite and age boundaries
+```
+
+Grenze: LVGL wurde mit `LV_CONF_SKIP` (LVGL-Defaults plus QR-Code) gebaut, nicht mit der
+ESP-IDF-Konfiguration des Projekts. Weitere Grenzen siehe „Digitale Nachweise“.
 
 ### Gerätevergleich und Freigaben
 
