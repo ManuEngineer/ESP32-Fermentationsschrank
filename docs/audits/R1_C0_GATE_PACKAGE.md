@@ -16,6 +16,10 @@ einer qualifizierten erwachsenen Fachperson.
 
 ## 1. Image und Nachweise zur Wiederholung
 
+Die Angaben unten beschreiben den ausgeführten S8a-Lauf vom 2026-12-03. Das S10-Image
+([Evidence](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#s10--kein-ungültiger-temperaturwert-ohne-warnung-2026-12-03))
+ist nicht darin gebunden und braucht ein eigenes Gatepaket mit neuen G-T/G-C0.
+
 | Feld | Wert |
 |---|---|
 | Source-HEAD | `e7077a4f72045eee3b7b3ca7d97cb2e9ecff734e` (sauber, `SOURCE_TREE_CLEAN=YES`) |

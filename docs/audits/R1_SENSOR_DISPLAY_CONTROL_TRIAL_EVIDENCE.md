@@ -8,10 +8,11 @@ Plan: `docs/tasks/r1-sensor-display-and-control-trial-plan.md`, PR #221.
 | Umsetzung / Build-Source | S8a `c16e3c3c20829303fb6da96bb132b481a6fd795b`; Build-Source `e7077a4f72045eee3b7b3ca7d97cb2e9ecff734e` |
 | Historisches C0 | Image `bbaaa7643fc60786eeeb9b44daa3ffddcae8643d6bf88b06dd5c844f86004cec` am 2026-12-02 geflasht (App-only): **`C0=NOT_PASS`**. G-T/G-C0 galten nur für diesen Hash |
 | C0-Wiederholung 2026-12-03 | Baseline `debe6e8f…` und S8a `ad99beb5…` app-only geflasht: **`C0_RETEST=NOT_PASS`** (erneuter Whitescreen mit S8a in der Bediensitzung); ruhige Ansicht gemessen; S8a ist auf dem Gerät |
+| S10 (Anzeige bei Sensorausfall) | Plan Rev. 5 mit B1, D10 auf `e3d030bb407db09242cb6faf5adc76073134f135`; umgesetzt auf `a9c594a78e69c16de161407ec9237981c4c26179`, digital geprüft, **nicht geflasht**, Review offen |
 | Parameter und weitere Gates | Trial-Werte im Profil `PROPOSAL_NOT_APPROVED`; `G-P1`, `G-P2`, `G-C1`, `G-C2` `NOT_GRANTED` |
 | Review S8a/S9 | Review-HEAD `ea08938b129f02347615e2f0a7cd3f84939d0532`: `INDEPENDENT_FULL_REVIEW=PASS`, `FIX_VERIFICATION=PASS`, `OPEN_BLOCKERS=0`, `KISS_REVIEW=PASS` (Quelle: Owner-Auftrag vom 2026-12-03; auf GitHub kein eigener Review-Eintrag zu diesem HEAD) |
 | Software-Review Folgestand | Review-HEAD `305ab3fc119f60c1ddda4c028869f72dba280883`: Software-Review `PASS`, keine offenen Software-Blocker (laut Owner-Auftrag) |
-| Offen | Whitescreen-Ursache (stromlose Hardwareprüfung), Sensorbefund 112,125 °C zur Reviewentscheidung, Anzeigekorrektur S10 (Plan Rev. 5, D10 offen), Fehlerdarstellung am Display, Web, Schrankluft-Rolle, `nvs`-Abweichung; `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN` |
+| Offen | Whitescreen-Ursache (stromlose Hardwareprüfung), Sensorbefund 112,125 °C zur Reviewentscheidung, Gerätenachweis zu S10, Fehlerdarstellung am Display, Web, Schrankluft-Rolle, `nvs`-Abweichung; `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN` |
 
 Die Abschnitte vor „S8a/S9 – Umsetzung und Gerätevorlage“ sind historische Evidence und geben den
 Stand ihres jeweiligen Zeitpunkts wieder (einschließlich damaliger Angaben zu Flash, Gates und
@@ -610,3 +611,42 @@ Lokale Logs: `../hw-evidence-pr221/c0-retest/` mit `SHA256SUMS`
 G-T/G-C0 wurden für die beiden genannten Hashes erteilt und ausgeführt. `G-P1`, `G-P2`,
 `G-C1`, `G-C2` `NOT_GRANTED`, `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`,
 `REAL_PELTIER_TEST=NOT_RUN`. Pre-Ready bleibt `NOT_RUN`.
+
+## S10 – Kein ungültiger Temperaturwert ohne Warnung (2026-12-03)
+
+D10 (Owner) auf Plan-SHA `e3d030bb407db09242cb6faf5adc76073134f135`
+(`PLAN_FIX_VERIFICATION=PASS`, `OPEN_PLAN_BLOCKERS=0`, laut Owner). Umsetzung
+`a9c594a78e69c16de161407ec9237981c4c26179`.
+
+Geändert: `SensorQualitySnapshot::fromQualityPipeline` (nur
+`SensorQualityPipeline::snapshot()` setzt `true`); die Projektion wählt die Basis allein
+danach und zeigt für bewertete Rollen den gefilterten, sonst korrigierten Wert, nie den
+Rohwert; Home zeigt ausser bei `Valid` das Qualitätslabel im Warnton, auch im
+Home-Render-Key. `SENSOR_TUNING_COMMISSIONING` ergänzt. Diagnose, Web, Qualitätsbewertung,
+Regelung und Schutzpfad unverändert; Renderer-Architektur aus S8a unverändert.
+
+| Prüfung (sauberer Source `a9c594a`) | Ergebnis |
+|---|---|
+| Native Gesamtsuite | 1960/1960 PASS |
+| Neue Regressionstests | `test_temperature_display_validity` (T1–T8, Labels DE/EN/ES) über Producer → Application → Screenmodell Home und Technical; Pipeline-Herkunft; Home-Render-Key bei gleichem Wert mit Labelwechsel, 0 Allokationen bei unveränderter Anzeige |
+| Gegenprobe ohne Änderung in Projektion/Renderer (vor dem Commit, Arbeitsbaum) | 9 der neuen Tests schlagen fehl; T7 (spätere gültige Werte) besteht erwartungsgemäss |
+| Handgebaute qualifizierte Evidenz in 9 Testdateien | Herkunftsmerkmal gesetzt |
+| Web-Polling-Runner | 95/95 PASS (simuliertes Netz) |
+| `esp32_bringup`, `esp32_release` (`--require-clean-source-tree`), Trial-Build | PASS; Trial- und Messmarker fehlen in beiden Normalprofilen |
+| `run_pre_ready_gates.sh self-check` | `BUILDER_STATIC_ANALYSIS_SELF_CHECK=PASS` |
+| Architekturgrenzen, Secrets | PASS |
+| ELF-Strukturgrößen Trial, S8a → S10 | `SensorQualitySnapshot` 144 → 144 B, `CrossRolePlausibilityContext` 488 → 488 B, `ScreenRenderKey` 200 → 200 B, `UiRenderGate` 1168 → 1168 B |
+
+| Build | App-Größe [B] | SHA-256 App |
+|---|---:|---|
+| `esp32_bringup` | 1824080 | `2a5d54097ed34c606bccf03b855c5d0976deeed085016bf4017373f314124b93` |
+| `esp32_release` | 1813328 | `31b734cc819116bf9059ba39d1de42cb79219e915b4e44d1e4daafdf280ba9a1` |
+| Trial S10 (nicht geflasht, keine Gates) | 1840240 | `ec686f4b4bccfc897138a3901a607b2df811665dd65b3ab60e15580b0243cd6b` |
+
+Partitionstabelle `d7f180e4ea98d457222bf134454694937dc7d3ca31a80623765ad5d18d7ccd9d` (unverändert). Lokale Kopien und Logs:
+`../hw-evidence-pr221/s10/`, `SHA256SUMS` (SHA-256 `caae81383a6163cabd71d3b3a809a2f0d90025d393af6ed4aade73ab35e035e6`).
+
+Nicht ausgeführt: Gerätenachweis, esp-clang-Analyse aus dem Pre-Ready-Lauf, Pre-Ready.
+**Weiter offen:** Whitescreen, `nvs`-Hashabweichung, Geräte- und Webnachweise,
+`status=Ok` mit 112,125 °C am Treiber-/Samplingpfad und dessen Wirkung auf S6.
+`C0=NOT_PASS`, `ACTUATOR_RELEASE=NO`. Auf dem Gerät ist weiterhin S8a (`ad99beb5…`).
