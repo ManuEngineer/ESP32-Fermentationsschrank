@@ -1,6 +1,7 @@
 # R1 – Temperaturanzeige, Firmware-Temperaturschutz und erster integrierter Regelversuch (Plan, Revision 4)
 
-Status **Revision 4 zur Ownerfreigabe unter D8**. S1–S6 sind nach Rev. 2
+Status **Revision 4 mit Korrektur B1 zur Ownerfreigabe unter D8**.
+S1–S6 sind nach Rev. 2
 (`ae68a14ef611cf69b3765a2438b90ab0840107c5`, D1) umgesetzt und reviewt.
 Zur Freigabe stehen S8a (Variante B) und S9. Implementierung und neue Builds
 folgen erst nach D8. Flash und Gerätearbeit brauchen zusätzlich die Gates in §8.
@@ -195,31 +196,67 @@ bitgleich ohne/mit Rohanzeige; Renderer-Text (Status/Diagnose); Web-JSON unverae
 
 ### 5.1 S8a – Render-Trigger und persistente LVGL-Widgets
 
-**Ist-Code und Render-Trigger.** `equalQuality` in `fermentation_ui_models.cpp`
-vergleicht `lastAcceptedSampleAgeMs` und `lastValidSampleAgeMs` in Millisekunden.
-Der native C0-Nachtest wies den dadurch fortlaufend wechselnden `refreshRevision`
-für Rohbasis und qualifizierte Basis nach. Heute baut `render()` in
-`main/fermentation_ui_lvgl_renderer.cpp` dann das `RepresentativeScreen`-Modell
-auf, löscht alle Root-Kinder und invalidiert das Root. Die beiden Altersfelder
-entfallen aus dem semantischen Vergleich. Die Felder im Snapshot bleiben für
-direkte Leser erhalten. Die Verbraucherprüfung auf dem Ausgangs-HEAD ergab
-`ScreenRenderKey` als Renderkonsumenten und keine Altersabhängigkeit im Web-Codec.
+**Ist-Code und Render-Trigger (B1).** `fermentation_ui_models.cpp` vergleicht
+`valueCelsius` und die Felder aus `equalQuality` exakt, einschließlich
+`lastAcceptedSampleAgeMs` und `lastValidSampleAgeMs`. Der native C0-Nachtest
+belegte fortlaufend wechselnde `refreshRevision` für beide Temperaturbasen. Auch neue Sensorproben
+mit gleichem Ausgabetext ändern damit den Render-Key. `makeRepresentativeScreen()`
+reserviert je Aufruf `kMaximumDrawCommands` und erzeugt weitere temporäre Daten.
+`render()` baut danach den bisherigen Widgetbaum neu auf. B1 zur Plan-SHA
+`9e2e877a96f1ee30dbb3db4f47726097b0f1f8fa` setzt deshalb bereits vor der
+Screen-Projektion an. Maßgeblich sind die Warm-up-Regel in
+[RESOURCE_BUDGET_AND_MAINTENANCE](../RESOURCE_BUDGET_AND_MAINTENANCE.md#hauptschleife-und-lokale-ui)
+und der [RAM-S4-Vertrag](../audits/R1_RAM_S4_EVIDENCE.md).
 
-`UiRenderGate` und `makeScreenRenderKey` bleiben die Schranke vor der Projektion.
-Auf `Diagnostics` kommen ausschließlich die Werte der sichtbaren Alterszeilen
-hinzu. Der Pager zeigt drei Zeilen, das Alter steht jeweils in der ersten der
-zwei Zeilen pro Sensor ab Zeile 3. Schlüssel und `addDiagnosticsRow` verwenden
-dieselbe Rollen-/Zeilenzuordnung und dieselbe Quantisierung von
-`lastValidSampleAgeMs` auf ganze Sekunden. Unbekanntes Alter ergibt `--` und
-einen eindeutigen leeren Schlüsselwert. Ein lesender Zugriff auf den bestehenden
-Pagerindex genügt für den Key. Außerhalb dieser Zeilen bleibt der Altersanteil
-leer. Rohwertablauf, fehlender Wert, Wiederkehr, Qualität und Fehler bleiben
-über Basis, Wert und Status im semantischen Vergleich erfasst. Die bestehenden
-Key-Anteile für Seite, Pager/Workspace, Katalog, Locale, Kontakt, Uhr und Netz
-gelten weiter. Eine intern geänderte Messzahl darf den konservativen Schlüssel
-ändern und eine transiente Projektion auslösen. Die nachfolgende String- und
-Style-Prüfung überspringt dann jedes LVGL-Update, wenn das formatierte Ergebnis
-gleich ist. Die unveränderte Schleife baut weiterhin kein Screen-Modell.
+`UiRenderGate` vergleicht weiterhin `ScreenRenderKey` vor `render()` und
+`makeRepresentativeScreen()`. `FermentationUiRefreshRevisionTracker::publish()`
+verwendet für `refreshRevision` den bestehenden Snapshot-Vergleich ohne den
+Temperaturvektor. Damit verändern weder exakte Sensorwerte noch die Anzahl,
+Qualitätsdetails oder Alter der Proben unmittelbar diesen Teil des Keys. Der
+bisherige Vergleich der übrigen Felder bleibt bestehen, einschließlich
+sichtbarer Zustandsänderungen, Meldungen und Faults infolge eines Sensorfehlers.
+Der recycelte Snapshot erhält weiterhin die vollständigen aktuellen Daten mit
+Messpräzision, Basis, Qualität und Altersfeldern. Für den allgemeinen
+Snapshot-Vergleich gilt weiter die in Rev. 4 vorgesehene Ausnahme der zwei
+Millisekunden-Altersfelder. Sensorqualität, Web, Regelung und Safety greifen
+weiter auf ihre bestehenden Daten und Verträge zu.
+
+Der Temperaturanteil von `makeScreenRenderKey()` bildet genau die derzeit
+sichtbaren Felder ab und nutzt deren Reihenfolge, Rollenwahl und Pagerfenster
+gemeinsam mit der bestehenden Projektion:
+
+- `Home` erfasst die sichtbaren Temperaturkacheln in Zeichenreihenfolge mit
+  Anzahl und formatierten Werten.
+- `Technical` erfasst die Zeilen im sichtbaren Pagerfenster mit Rolle,
+  formatiertem Wert, Qualitätslabel und sichtbarem Farbton. Der Pagerstand mit
+  Elementanzahl deckt seine Anzeige und die Verfügbarkeit der Slots ab.
+- `Diagnostics` erfasst für die sichtbaren Sensorzeilen das Qualitätslabel
+  und den Ton. Je nach Zeile kommen `lastValidSampleAgeMs` in ganzen Sekunden
+  (`--` bei unbekanntem Alter) oder die formatierten Roh-, korrigierten und
+  gefilterten Werte hinzu. Rolle, Zeilentyp und Sensorzuordnung stammen aus
+  derselben Zuordnung wie in `addDiagnosticsRow`, auch wenn die Alterszeile
+  außerhalb des Fensters liegt und nur die Wertezeile sichtbar ist.
+- Auf den übrigen Seiten ist der Temperaturanteil leer.
+
+Die vorhandenen Formatierer für Temperatur, Diagnose und Alter schreiben
+in feste Puffer. Der Key vergleicht die Ausgabebytes der sichtbaren Zahlen
+und Platzhalter exakt. Der Renderer verwendet dieselben Formatierer und
+übernimmt deren Ausgabe bei der Screen-Projektion. Das Temperaturformat behält
+die abgeschnittene Nachkommastelle bei. Die Diagnose behält ihre Rundung,
+Ganzzahlgrenzen, Überlaufmarker, Behandlung fehlender und nicht endlicher
+Werte und die Unterdrückung von `-0.0`. Qualitätslabel und Ton stammen aus
+derselben Auswahl wie im Renderer. Der Key verwendet dafür kleine Marker ohne temporäre
+Textpack- oder `TextKey`-Allokation. Die bestehende Locale im Key bleibt die
+Schranke für eine neue Übersetzung.
+
+Der Key nutzt den vorhandenen Pagerindex lesend und prüft höchstens die drei
+sichtbaren Zeilen bzw. Kacheln mit ihren festen Feldern. Key-Bildung und
+Vergleich lesen den recycelten Snapshot ohne `workspace.view()` und ohne
+Heap-Allokation. Gleich bleibende Darstellung nach Warm-up überspringt
+`makeRepresentativeScreen()` und LVGL vollständig. Wechsel von Text oder Ton,
+sichtbares Diagnosealter und Wegfall oder Wiederkehr eines Werts bleiben
+erfasst. Die bestehenden Key-Anteile für Seite, Workspace, Katalog, Locale,
+Kontakt, Uhr und Netz sowie Touch, Render-Bestätigung und Retry gelten weiter.
 
 **Zuordnung zur aktiven Seite.** Der Renderer besitzt alle direkten Zeichenkinder
 des bestehenden Roots. `lv_obj_get_child(root, i)` liefert das Objekt in
@@ -288,10 +325,10 @@ Objektupdate ist allein kein Nachweis für den Transfer oder die Anzeige am Ger�
 zeigerlose Tabelle unter `ProductiveLvglRenderer::Impl` vorgesehen. Mit acht
 Byte Geometrie und je einem Byte Typ und Flags ergibt sich als Planwert
 1040 Byte für die Tabelle, zuzüglich Seiteneintrag, Zähler, eines QR-Digests und
-Altersfeldern in den beiden bestehenden Schlüsseln des Gates. Die konkrete
-Xtensa-Größe (`sizeof`, Alignment, Ort im Heap bzw. Main-Stack) wird separat
-ausgewiesen. LVGL besitzt Texte und Kinderliste, das Screen-Modell lebt nur
-für den jeweiligen Render. Begrenzung und Hysterese von `UiMemoryGate`,
+der begrenzten Temperatur-Anzeigewerte in den beiden bestehenden Schlüsseln des
+Gates. Die konkrete Xtensa-Größe (`sizeof`, Alignment, Ort im Heap bzw.
+Main-Stack) wird separat ausgewiesen. LVGL besitzt Texte und Kinderliste.
+Das Screen-Modell lebt nur für den jeweiligen Render. Begrenzung und Hysterese von `UiMemoryGate`,
 LVGL-Pool, DMA-Puffer und Task-Stack-Größen bleiben verbindlich. Die Tabelle
 braucht keine Allokationen pro Wertwechsel.
 
@@ -299,9 +336,22 @@ braucht keine Allokationen pro Wertwechsel.
 `test_renderer_boundary`, `test_ui_steady_state_allocations`,
 `test_press_dispatcher` und direkt betroffene Web-Konsumenten nutzen. Prüfen:
 
-- Stabile Revision bei reinem Altersfortschritt in beiden Temperaturbasen,
-  stabiler Key auf anderen Seiten und bei unsichtbaren Diagnosezeilen, sichtbarer
-  Sekundenwechsel und Übergang von/zu `--`, Pagerfenster und Rollenabbildung.
+- Mit `test_ui_steady_state_allocations` nach Warm-up viele neue Proben
+  einspeisen, mit unterschiedlichen internen Werten und gleicher sichtbarer
+  Formatierung (z. B. 21.412 und 21.437 °C in `Technical`). Bei sonst gleichen
+  Render-Eingängen sind die volle Screen-Projektion und gezählte
+  C++-Heap-Allokationen im bestehenden UI-Pfad jeweils null. Prüfen, dass der
+  Snapshot die neuen genauen Werte führt. Gleiches auf einer Seite ohne
+  Temperaturfelder und für ausschließlich außerhalb des Diagnosefensters
+  geänderte Werte und Alter nachweisen. Am produktiven LVGL-Pfad müssen auch
+  Setter und Widget-Neuerstellungen in diesen Fällen ausbleiben.
+- Stabile Revision bei reinem Altersfortschritt in beiden Temperaturbasen.
+  Geänderte formatierte Werte, sichtbare Sekundengrenze und Diagnoseübergang
+  von/zu `--`, Qualitäts-/Fehlerwechsel sowie Pagerfenster und Rollenwechsel
+  müssen die erforderlichen Aktualisierungen auslösen. Vergleich mit den
+  gezeichneten Texten an Formatgrenzen, einschließlich Ganzzahl- und
+  Überlaufgrenzen, nicht endlicher Werte und der Darstellung der Null in der
+  Diagnose.
 - Rohwertablauf an der 5000-ms-Grenze, fehlend/Fehler, qualifiziert
   `Valid` → `Stale`/`Failed` → `Valid`, korrekte DE/EN/ES-Texte und Web-JSON.
   Evidenz, Admission und Interlock weiter über die vorhandenen Konsumententests
@@ -563,10 +613,14 @@ ca. 1000 ms, p95 meist 1010 ms). Diese Logs ersetzen keine Vergleichsmessung.
    Pagerfenster ablaufen. Gleichen Ausgangs-/Endzustand erneut messen, um
    Wachstum über wiederholte Navigation zu erkennen. Nativer Festwert/virtuelle
    Zeit und tatsächliche Temperaturschwankungen am Gerät separat protokollieren.
-3. Zähler für Vollaufbauten, Root-Invalidierung, angelegte/gelöschte Widgets,
+3. Volle temporäre Screen-Projektionen am Aufruf von `makeRepresentativeScreen()`
+   im Renderpfad zählen und separat von LVGL-Widget-Vollaufbauten ausweisen.
+   Weitere Zähler für Root-Invalidierung, angelegte/gelöschte Widgets,
    Teilupdates (Text, Style, QR, Overlay), Durchläufe ohne Widgetänderung und
-   RAM-Gate-Skips. Gezielt an Produktivpfad-Checkpoints die Identität
-   unveränderter Objekte im selben Fenster vergleichen. Renderzeit mit
+   RAM-Gate-Skips. Gleich formatierte neue Proben und Änderungen außerhalb des
+   sichtbaren Fensters in den vorgesehenen Szenarien ausweisen. An den
+   Messpunkten im Produktivpfad die Identität unveränderter Objekte im selben
+   Fenster vergleichen. Renderzeit mit
    monotoner Mikrosekundenmessung erfassen, einschließlich Modellprojektion und
    Lock-Wartezeit. Stichprobenanzahl, Median und p95 ausweisen. Heartbeat-Median
    und -p95 aus UART-Intervallen bestimmen. Touch bis sichtbares Feedback nach
