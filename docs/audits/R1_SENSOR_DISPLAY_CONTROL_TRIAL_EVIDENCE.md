@@ -10,6 +10,7 @@ Plan: `docs/tasks/r1-sensor-display-and-control-trial-plan.md`, PR #221.
 | S8a-Trial `ad99beb53db645b92c24f13faf87d1732043701eedc3c4aed9e3e7d9c78af4f0` und instrumentierte Baseline `debe6e8fff9e4977ca7aa7f2d94c086a3fde3dcd8e1a24595411cac0083dd697` | nicht geflasht; `G-T=NOT_GRANTED`, `G-C0=NOT_GRANTED` |
 | Parameter und weitere Gates | Trial-Werte im Profil `PROPOSAL_NOT_APPROVED`; `G-P1`, `G-P2`, `G-C1`, `G-C2` `NOT_GRANTED` |
 | Review S8a/S9 | Review-HEAD `ea08938b129f02347615e2f0a7cd3f84939d0532`: `INDEPENDENT_FULL_REVIEW=PASS`, `FIX_VERIFICATION=PASS`, `OPEN_BLOCKERS=0`, `KISS_REVIEW=PASS` (Quelle: Owner-Auftrag vom 2026-12-03; auf GitHub kein eigener Review-Eintrag zu diesem HEAD) |
+| Software-Review Folgestand | Review-HEAD `305ab3fc119f60c1ddda4c028869f72dba280883`: Software-Review `PASS`, keine offenen Software-Blocker (laut Owner-Auftrag) |
 | Offen | C0-Wiederholung `NOT_RUN`, `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN` |
 
 Die Abschnitte vor „S8a/S9 – Umsetzung und Gerätevorlage“ sind historische Evidence und geben den
@@ -458,3 +459,23 @@ Aus den vorhandenen Daten ist keine Regression von S8a ableitbar oder ausschlie�
 Beide Hashes sind ungeflasht. `C0_RETEST=NOT_RUN`, `G-T=NOT_GRANTED`,
 `G-C0=NOT_GRANTED`, `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`,
 `REAL_PELTIER_TEST=NOT_RUN`. Pre-Ready bleibt `NOT_RUN`.
+
+#### Stand der Gerätefreigaben nach Review-HEAD `305ab3f`
+
+Der Owner hat gemeldet, das Board sei bereit, und Flash und Test durch den Agenten
+gewünscht. Laut Auftrag ist diese Meldung keine unabhängige Bestätigung der
+gerätebezogenen Sicherheitsvoraussetzungen; reale Gerätearbeiten liegen bei der
+qualifizierten erwachsenen Fachperson und außerhalb des Agentenauftrags. Weder das
+Software-Review noch die Bereitschaftsmeldung erteilen eine Gerätefreigabe.
+
+| Gegenstand | Stand |
+|---|---|
+| `G-T`, `G-C0` (beide App-Hashes) | `NOT_GRANTED` |
+| Bestätigungen nach Gatepaket §4 | nicht vorgelegt |
+| `G-P1`, `G-P2`, `G-C1`, `G-C2` | `NOT_GRANTED` |
+| Gerätedaten Baseline / S8a | nicht vorgelegt; alle Kenngrößen bleiben `NOT_RUN` |
+| `ACTUATOR_RELEASE` | `NO` |
+
+Der Auftrag empfiehlt, die oben dokumentierten Messgrenzen für die erste Auswertung
+zu verwenden. Fehlende Pflichtnachweise bleiben dadurch offen. Ein neuer konkreter
+Softwarebefund liegt nicht vor; Produktcode und Images bleiben unverändert.

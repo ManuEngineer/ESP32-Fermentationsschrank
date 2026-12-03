@@ -12,6 +12,10 @@ Independent Full Review und Fix Verification abgeschlossen (§1); die ausdrückl
 Hash-Gates bleiben offen. Gerätearbeiten und deren Sicherheitsbeurteilung liegen bei
 einer qualifizierten erwachsenen Fachperson.
 
+Eine allgemeine Bereitschaftsmeldung zum Board erteilt weder G-T noch G-C0 und
+ersetzt die Bestätigungen nach §4 nicht. Aktueller
+[Freigabestand](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#stand-der-gerätefreigaben-nach-review-head-305ab3f).
+
 ## 1. Image und Nachweise zur Wiederholung
 
 | Feld | Wert |
