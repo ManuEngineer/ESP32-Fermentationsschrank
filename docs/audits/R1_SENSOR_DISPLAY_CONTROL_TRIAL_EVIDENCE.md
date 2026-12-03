@@ -553,6 +553,24 @@ fühler geschehen ist. / Ich habe ihn im laufenden Betrieb wieder eingesteckt
   nach dem Abziehen auftrat. Belegt ist nur diese zeitliche Folge; ob ein elektrischer
   Effekt beim Abziehen oder eine Softwarereaktion auf den Fühlerverlust wirkt, ist offen.
 
+**Dritte Trennung des Produktfühlers, 2026-12-03 ab 20:10 (ohne UART-Mitschnitt), Owner wörtlich:**
+„Temperatur ist immer noch stabil angezeigt. (20:10) / Fühler erneut getrennt um 20:10 /
+20:12: wett immer noch da, auch ohne Fühler. Navigieren nun zu Diagnose. / 2014 fühler wieder
+verbunden. / Alles funktioniert! Doch ein Kabel gewesen?“
+
+- **Kein Whitescreen** von der Trennung bis nach dem Wiederanstecken (ca. 4 min).
+- **Home ohne Fühler:** um 20:12 laut Owner weiterhin ein Wert („wett“, als „Wert“
+  gelesen); kein Foto der Startseite.
+- **Diagnose 20:12 (Foto):** Produkt `Fehler`, Alter 147 s, `R21.3`, `K--.-`, `F--.-`;
+  Kühlung `gueltig`.
+- **Wiederkehr 20:14 (Foto):** Produkt `gueltig`, 1 s, `R21.2 K21.2 F21.2`.
+- Stand Whitescreen: bei zwei von drei dokumentierten Trennungen aufgetreten
+  (2026-12-02 und 2026-12-03 gegen 19:12), bei der dritten nach Spannungszyklus nicht.
+  Eine Ursache (Kabel, elektrisch, Software) ist damit weder belegt noch ausgeschlossen;
+  der Befund bleibt offen und intermittierend.
+
+Fotos: `SHA256SUMS-unplug3` (SHA-256 `3c17f56344abfec2e61706590316a98a28b1c758ba8c69f7d5de65a340fa7112`), lokal.
+
 **Befund Home-Kachel (zur Reviewentscheidung, nicht behoben):** Laut Owner blieb auf der
 Startseite die Temperatur stehen, während die Diagnose den Ausfall anzeigte. Im Code
 gelesen, nicht getestet: `valueOf` in `fermentation_application.cpp` fällt von gefiltert
@@ -561,8 +579,9 @@ jeder Probe mit Status `Ok` (vor der Plausibilitätsprüfung) und gibt ihn auch 
 `Failed` weiter. Die Home-Kacheln zeigen kein Qualitätslabel. Damit kann dort ein alter,
 auch unplausibler Rohwert ohne Warnung stehen; das widerspricht Plan §5 („ein alter Wert
 erscheint nie ohne Warnung/Alter als live“). Derselbe `valueOf`-Rückfall besteht bereits
-auf `main` `124418a`. Welchen Zahlenwert die Kachel zeigte, ist nicht belegt; ebenso ist
-die Owner-Angabe „--“ in der Diagnose nicht je Feld (R/K/F) zugeordnet.
+auf `main` `124418a`. Bei der dritten Trennung ist das Verhalten am Gerät gestützt: Home laut Owner weiter mit
+Wert, Diagnose bei `Fehler` mit erhaltenem `R21.3` und entfallenem `K`/`F` (Foto). Der
+Zahlenwert der Home-Kachel ist nicht fotografiert.
 
 **Nächster Schritt laut Gatepaket:** Versorgung, GND, Display-Reset und Lötstellen
 stromlos prüfen (zusätzlich naheliegend: Steckverbindung des Produktfühlers).
