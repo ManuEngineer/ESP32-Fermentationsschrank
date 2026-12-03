@@ -1,21 +1,27 @@
-# R1 – Gatepaket C0 (nur Displaytemperaturen), PR #221
+# R1 – Gatepaket C0 für Anzeige und Renderer, PR #221
 
-Status: **vorbereitet, NICHT erteilt.** `FLASH=NO`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `FIX_REVIEW_R221_4=AUSSTEHEND`.
-Dieses Paket fuehrt nichts am Geraet aus. Ein Flash setzt (1) ein PASS des Independent Fix-Reviews zu R221-4 und (2) die ausdrueckliche
-Freigabe **dieses exakten Image-Hashes** (Gate G-T + G-C0) voraus. Es nutzt keinen verbrauchten Gate aus #190.
+**Status der Wiederholung**: `C0=NOT_RUN`, `G-T=NOT_GRANTED`,
+`G-C0=NOT_GRANTED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`.
+D8 ist für [Plan Rev. 4 mit B1](../tasks/r1-sensor-display-and-control-trial-plan.md)
+auf `42819f9aad6b84838c94ca4cd57c92abc172edc2` erteilt.
+Der Lauf vom 2026-12-02 mit dem früheren Image bleibt historisch `NOT_PASS`.
+Sein Hash und seine Logs stehen in der
+[Evidence](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#c0-lauf-2026-12-02-not_pass-app-geflasht-anzeige-nicht-bestanden).
+R221-4 wurde für den damaligen Stand unabhängig verifiziert. Für das neue
+Image gelten der Independent Full Review und die ausdrücklichen Hash-Gates.
 
-## 1. Image (Clean-Tree-Build, nichts geflasht)
+## 1. Image und Nachweise zur Wiederholung
 
 | Feld | Wert |
 |---|---|
-| Source-HEAD | `307c38281447243a1abed5a226cfa337bff3e9a3` (sauber, `SOURCE_TREE_CLEAN=YES`) |
-| Build | `python3 scripts/build_r1_control_trial.py --clean` (`esp32_bringup` + `APP_R1_CONTROL_TRIAL`) |
-| App-Datei | `build/esp32_bringup_r1_trial/esp32_fermentationsschrank.bin`, 1 832 944 B; lokale Kopie `../hw-evidence-pr221/trial-image/esp32_fermentationsschrank.r221-4-final.bin` (Modus 700) |
-| **SHA-256 App** | `bbaaa7643fc60786eeeb9b44daa3ffddcae8643d6bf88b06dd5c844f86004cec` |
-| Partitionstabelle (Build) | SHA-256 `d7f180e4ea98d457222bf134454694937dc7d3ca31a80623765ad5d18d7ccd9d`; `nvs 0x9000/24K`, `phy_init 0xf000/4K`, `factory 0x10000/3008K`, `state_store 0x300000/1M` |
-| Inhalt | Trial-Banner (`TRIAL_NOT_COMMISSIONED`, `EXTERNAL_PRECONDITION`), Trial-Konsole, Firmware-Temperaturschutz, Rohwertanzeige |
-
-Aeltere Trial-Images (`86bf7eba…`, `1b0be67f…`, `fdd0bf30…`) sind ersetzt und duerfen nicht geflasht werden.
+| Source-HEAD | `PENDING_BUILD` |
+| Build | `python3 scripts/build_r1_control_trial.py --clean` (`esp32_bringup` mit `APP_R1_CONTROL_TRIAL`) |
+| App-Datei | `build/esp32_bringup_r1_trial/esp32_fermentationsschrank.bin` |
+| SHA-256 App | `PENDING_BUILD` |
+| SHA-256 Partitionstabelle | `PENDING_BUILD` |
+| Digitalprüfung | [Evidence](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md) |
+| Independent Full Review und Teilevidenz am Gerät | `PENDING` |
+| Historische Vergleichsbasis vor S8a | Code `307c38281447243a1abed5a226cfa337bff3e9a3`. Ein instrumentiertes Vergleichsimage benötigt eine eigene Hash-Bindung nach §8.2 des Plans. |
 
 ## 2. Ablauf C0 nach Freigabe (App-only, kein Erase)
 
@@ -41,18 +47,49 @@ Warnungen (WiFi-Authmode, LCD-Callback).
 **Sensorstatus (`R1_TRIAL_RAW`/`R1_TRIAL_STATUS`, alle 5 s):** je Rolle `status=Ok`, `age_ms` typisch unter ca. 2,5 s;
 `R1_TRIAL_THERMAL status=unconfigured reason=not_configured`; `R1_TRIAL_PLANNER state=absent`; `run_active=0`; `fault_code=0x0000`.
 
-**Display:** Schrankluft, Produkt und Kuehlkoerper zeigen ihre echten Temperaturen mit Label `roh` (DE) / `raw` (EN) / `crudo` (ES),
-nie `gueltig/valid`; Werte aktualisieren sich im ca. 2-s-Takt; Rollenzuordnung entspricht der gespeicherten ROM-Bindung (Luft
-`A60000006C724828`, Kuehlkoerper `F90000006C4C6228`, Produkt `CF0000006C415328`) und einer vom Owner angewaermten Probe je Rolle (je eine
-Rolle einzeln erwaermen, ohne Sensoren abzuziehen). Diagnoseseite: Rohwert, Alter, Label.
+**Anzeige und Rollen.** Die gespeicherten ROM-Bindungen für Schrankluft, Produkt
+und Kühlkörper mit UART und einzelnem Anwärmen jeder Sonde am Gerät belegen.
+Temperaturstatus und Diagnose zeigen bei qualifizierter Qualität `Valid` das
+Label `gültig` (`valid` / `válido`). Frische unqualifizierte lokale Rohwerte
+zeigen `roh` (`raw` / `crudo`). In der Diagnose die sichtbaren Roh-,
+korrigierten und gefilterten Werte sowie das Alter prüfen.
 
-**Fehlende Messwerte (Owner, je einmal, Peltier weiter getrennt):** einen Fuehler abziehen → nach hoechstens ca. 5 s (Anzeigegrenze) zeigt
-das Display fuer diese Rolle `--` statt eines alten Werts; die uebrigen Rollen bleiben unberuehrt; Wiederanstecken → Wert kehrt zurueck.
-Keine Reaktion ausser der Anzeige (kein Start, kein Aktor).
+**Fehlende Messwerte und Wiederkehr.** Bei physisch stromlosem
+Peltier-Leistungspfad eine Sonde abziehen und den Verlauf für genau diese Rolle
+über UART, Display und Web abgleichen. Die lokale Rohbasis läuft nach der
+bestehenden 5000-ms-Frischegrenze ab. Bei qualifizierten Werten gelten die
+vorhandenen `Stale`-/`Failed`-Übergänge. Ein lokal noch sichtbarer alter Wert
+braucht das Warnlabel. Bei fehlendem Wert steht der jeweilige Platzhalter.
+Nach Wiederanstecken Wert und Qualität der Rolle bis zur Erholung beobachten.
 
-**Abbruchkriterien:** Panic/WDT/Abort/Backtrace; `E`-Zeilen ausser bekannten Warnungen; Partitionstabelle oder Hash weicht ab; Sampler nicht
-`started`; Rohwert dauerhaft ohne Sensoreingriff nicht `Ok`; Heartbeat-Luecke > 3000 ms; unerwartete Ausgangsaktivitaet. Abbruch ohne
-Restore: Strom/EN trennen, Fehler und Log-Auszug dokumentieren, ggf. nach neuer Freigabe korrigiertes Image flashen (Ownerentscheid DEV).
+**Web (D9).** Die tatsächliche Browseranzeige und die aufgezeichnete
+Read-only-Statusantwort mit dem Sensorstatus zeitlich abgleichen. Ein frischer
+qualifizierter Wert erscheint numerisch. Für `Stale`/`Failed` zeigt die
+Statusantwort `valid=false` und `valueCelsius=null`, der Browser `--` mit Grund.
+Bei veraltetem Abruf darf der Browser die letzte Anzeige gedimmt mit Abrufalter
+zeigen. Die Frische des Abrufs ist getrennt von der Sensorqualität nachzuweisen.
+Die 5000-ms-Grenze betrifft die lokale Rohbasis.
+
+**Teilupdates, Bedienung und RAM.** Die Vergleichsszenarien aus
+[Plan §8.2](../tasks/r1-sensor-display-and-control-trial-plan.md#82-vergleich-der-renderer-ressourcen)
+in gleichen Zeitfenstern erfassen. Screen-Projektionen, LVGL-Vollaufbauten,
+Anlage/Löschung, Text-/Style-/QR-Updates und Touch-Feedback anhand von
+`ui_render` und der sichtbaren Anzeige auswerten. `resources`,
+`resources_lvgl` und `ui_render_memory` liefern Heap-, Stack-, Pool- und
+Baukosten. Renderzeit aus den Stichproben und Heartbeat aus UART getrennt
+bewerten (Median/p95). Der Zielwert des Heartbeat-Medians liegt bei ca.
+1000 ms. Touch-Latenz und kritische RAM-Reserve gemeinsam mit der Baseline
+bewerten. Für gleiche sichtbare Werte im stabilen Zeitfenster sind die
+Zählerdifferenzen für Projektionen, Vollaufbauten und Widgetänderungen null.
+Abweichungen und fehlende Messungen offen ausweisen.
+
+**Abbruchkriterien.** Whitescreen, Panic/WDT/Abort/Backtrace, unerwartete
+`E`-Zeilen oder Ausgangsaktivität, Abweichungen bei Partitionstabelle oder
+Hash, der Sampler startet nicht, dauerhaft unplausibler Rohwert ohne
+Sensoreingriff oder eine Heartbeat-Lücke über 3000 ms. Abbruch ohne Restore
+nach dem bestehenden DEV-Verfahren. Bei erneutem Whitescreen bleibt C0
+`NOT_PASS`. Vor einer Korrekturrunde Versorgung, GND, Display-Reset und
+Lötstellen stromlos prüfen. Die Ursache des historischen Whitescreens ist offen.
 
 ## 4. Vom Owner am Geraet zu bestaetigen (nicht vermutet; Antworten stehen aus)
 
@@ -61,8 +98,11 @@ Restore: Strom/EN trennen, Fehler und Log-Auszug dokumentieren, ggf. nach neuer 
    Das Trial-Image haengt die Aktorkette an; ohne Programmstart und ohne gueltige Parameter gibt es keine Freigabe, das ersetzt aber keine physische Trennung.
 3. **Sensoren:** alle drei DS18B20 wie bisher verdrahtet; Bindung im `state_store` unveraendert.
 4. **Aufbau:** FT232 `/dev/ttyUSB0` verbunden und stabil.
-5. **Kenntnisnahme:** C0 beweist nur die Anzeige; kein Release-Sensor-/Regel-/Peltiernachweis; kein Backup/Restore.
-6. **Review:** Independent Fix-Review R221-4 mit PASS.
+5. **Kenntnisnahme:** C0 belegt die aktorlose Anzeige und die am Aufbau
+   beobachteten Ressourcen und Bedienung. Release-, Regel- und Peltiernachweise
+   haben eigene Gates.
+6. **Review:** Independent Full Review für S8a/S9 und aktuelle Source-Bindung
+   des unter §1 vorgelegten Images.
 
 ## 5. Freigabe
 
