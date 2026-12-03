@@ -627,7 +627,7 @@ Regelung und Schutzpfad unverändert; Renderer-Architektur aus S8a unverändert.
 
 | Prüfung (sauberer Source `a9c594a`) | Ergebnis |
 |---|---|
-| Native Gesamtsuite | 1960/1960 PASS |
+| Native Gesamtsuite | 1960/1960 PASS auf sauberem Baum (HEAD `c0b868f`, `lib/`, `main/`, `test/` gleich `a9c594a`); Log `native-clean.log` (SHA-256 `1ffedf2d86712e188471a17caf4ca9b89253e4fa01585502578accc4645d1310`, Prüfsummendatei `SHA256SUMS-native-clean`) |
 | Neue Regressionstests | `test_temperature_display_validity` (T1–T8, Labels DE/EN/ES) über Producer → Application → Screenmodell Home und Technical; Pipeline-Herkunft; Home-Render-Key bei gleichem Wert mit Labelwechsel, 0 Allokationen bei unveränderter Anzeige |
 | Gegenprobe ohne Änderung in Projektion/Renderer (vor dem Commit, Arbeitsbaum) | 9 der neuen Tests schlagen fehl; T7 (spätere gültige Werte) besteht erwartungsgemäss |
 | Handgebaute qualifizierte Evidenz in 9 Testdateien | Herkunftsmerkmal gesetzt |
