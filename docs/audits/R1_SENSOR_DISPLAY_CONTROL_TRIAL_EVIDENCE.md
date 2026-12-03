@@ -7,11 +7,11 @@ Plan: `docs/tasks/r1-sensor-display-and-control-trial-plan.md`, PR #221.
 | Plan | Revision 4 mit B1, D8 (Owner) auf Plan-SHA `42819f9aad6b84838c94ca4cd57c92abc172edc2`; D1 für S1–S6 bleibt an Rev. 2 `ae68a14ef611cf69b3765a2438b90ab0840107c5` gebunden |
 | Umsetzung / Build-Source | S8a `c16e3c3c20829303fb6da96bb132b481a6fd795b`; Build-Source `e7077a4f72045eee3b7b3ca7d97cb2e9ecff734e` |
 | Historisches C0 | Image `bbaaa7643fc60786eeeb9b44daa3ffddcae8643d6bf88b06dd5c844f86004cec` am 2026-12-02 geflasht (App-only): **`C0=NOT_PASS`**. G-T/G-C0 galten nur für diesen Hash |
-| C0-Wiederholung 2026-12-03 | Baseline `debe6e8f…` und S8a `ad99beb5…` app-only geflasht und per UART gemessen: **`C0_RETEST=PARTIAL`** (kein PASS); S8a ist auf dem Gerät |
+| C0-Wiederholung 2026-12-03 | Baseline `debe6e8f…` und S8a `ad99beb5…` app-only geflasht: **`C0_RETEST=NOT_PASS`** (erneuter Whitescreen mit S8a in der Bediensitzung); ruhige Ansicht gemessen; S8a ist auf dem Gerät |
 | Parameter und weitere Gates | Trial-Werte im Profil `PROPOSAL_NOT_APPROVED`; `G-P1`, `G-P2`, `G-C1`, `G-C2` `NOT_GRANTED` |
 | Review S8a/S9 | Review-HEAD `ea08938b129f02347615e2f0a7cd3f84939d0532`: `INDEPENDENT_FULL_REVIEW=PASS`, `FIX_VERIFICATION=PASS`, `OPEN_BLOCKERS=0`, `KISS_REVIEW=PASS` (Quelle: Owner-Auftrag vom 2026-12-03; auf GitHub kein eigener Review-Eintrag zu diesem HEAD) |
 | Software-Review Folgestand | Review-HEAD `305ab3fc119f60c1ddda4c028869f72dba280883`: Software-Review `PASS`, keine offenen Software-Blocker (laut Owner-Auftrag) |
-| Offen | Anzeige, Rollen, Fehlerdarstellung, Web, Touch, Whitescreen-Beobachtung; `nvs`-Abweichung zur Ownerbewertung; `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN` |
+| Offen | Whitescreen-Ursache (stromlose Hardwareprüfung), Sensorbefund 112,125 °C zur Reviewentscheidung, Fehlerdarstellung am Display, Web, Schrankluft-Rolle, `nvs`-Abweichung; `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN` |
 
 Die Abschnitte vor „S8a/S9 – Umsetzung und Gerätevorlage“ sind historische Evidence und geben den
 Stand ihres jeweiligen Zeitpunkts wieder (einschließlich damaliger Angaben zu Flash, Gates und
@@ -401,8 +401,9 @@ Beide ELF-Dateien und die `sdkconfig` sind zusätzlich lokal unter
 
 ### C0-Gerätevergleich nach Plan §8.1–8.2
 
-**Stand 2026-12-03: `C0_RETEST=PARTIAL`.** UART-Vergleich der stabilen Ansicht ausgeführt;
-Beobachtung an Display und Bedienung steht aus.
+**Stand 2026-12-03: `C0_RETEST=NOT_PASS`.** UART-Vergleich der stabilen Ansicht ausgeführt;
+in der anschließenden Bediensitzung auf S8a trat erneut ein Whitescreen auf
+(Abbruchkriterium Gatepaket §3).
 
 #### Freigabe und Aufbau
 
@@ -461,9 +462,9 @@ mit dem nicht instrumentierten `bbaaa764…` und keine Baseline im Sinn von §8.
 | LVGL-Pool Peak [B] / belegt [%] / Fragmentierung [%] | 13940 / 29 / 2 | 13940 / 29 / 2 | 13844 / 28 / 2 |
 | RAM-Gate-Skips (`ui_skipped_low_memory`) | keine Zeile | keine Zeile | keine Zeile |
 | Zuordnung laut `ui_render_memory` [B] | – | Key 88, Gate 944, Messung 320 | Widgets 1408, Shape 10, Key 200, Gate 1168, Messung 320 |
-| Touch-Reaktion | „sehr träge“ (Owner) | `NOT_RUN` | `NOT_RUN` |
-| Anzeige/Qualität, Rollen, Fehlerdarstellung, Web | siehe Lauf 2026-12-02 | `NOT_RUN` | `NOT_RUN` |
-| Displaystabilität / Whitescreen | Whitescreen einmal; `C0=NOT_PASS` | nicht beobachtet (`NOT_RUN`) | nicht beobachtet (`NOT_RUN`) |
+| Touch-Reaktion | „sehr träge“ (Owner) | `NOT_RUN` | Bediensitzung unten; Owner-Urteil nicht vorgelegt |
+| Anzeige/Qualität, Rollen, Fehlerdarstellung, Web | siehe Lauf 2026-12-02 | `NOT_RUN` | teilweise, siehe Bediensitzung; Web `NOT_RUN` |
+| Displaystabilität / Whitescreen | Whitescreen einmal; `C0=NOT_PASS` | nicht beobachtet (`NOT_RUN`) | **Whitescreen in der Bediensitzung** |
 
 Sensorrohwerte: je Rolle und Boot genau eine `MissingSample`-Zeile bei ca. 2,8 s (beide
 Varianten), danach `Ok`. Schrankluft 36,8–39,4 °C, Kühlkörper 21,1–21,2 °C, Produkt
@@ -483,6 +484,55 @@ Varianten), danach `Ok`. Schrankluft 36,8–39,4 °C, Kühlkörper 21,1–21,2 �
   einer sichtbaren Änderung; Renderdauer-Stichproben sehr unterschiedlich groß; keine
   Panelbeobachtung. Seitenwechsel, Diagnose-Pager und Touch sind nicht gemessen.
 - Die Ursache des Whitescreens bleibt offen.
+
+#### Bediensitzung S8a, 2026-12-03 ab 19:08:27 (360 s UART, Board beim Start zurückgesetzt)
+
+Owner-Mitteilungen: „Wiederum whitescreen nach abhängen des produktfühler nach etwas
+30s“ und zur Anzeige „Aus dem display: Links schrank Mitte produkt Rechts heatsink“.
+
+- **Whitescreen:** zum zweiten Mal nach dem Abziehen des Produktfühlers, laut Owner
+  jeweils nach etwa 30 s: 2026-12-02 mit dem alten Renderer, jetzt mit S8a, das im
+  Ruhefenster keinen Vollaufbau ausführt. Die Annahme, das Dauer-Neuzeichnen verursache
+  den Whitescreen, wird dadurch nicht gestützt. Ursache offen.
+- **Firmware lief weiter:** kein erneuter Reset, keine Panic/WDT bis Ende der Aufnahme;
+  Heartbeat Median 1000, p95 1020, Maximum 1310 ms; alle 72 Statuszeilen `run_active=0`,
+  `fault_code=0x0000`.
+- **Zeitbezug (abgeleitet):** erster `ds18b20 … reset bus error` bei 240,2 s (ca. 19:12:27),
+  weitere Bus-Fehlerzeilen bis 266,2 s; Produkt `MissingSample` ab 248,4 s bis Ende, übrige
+  Rollen `Ok`. 30 s nach dem Abziehen entsprechen ca. 270 s. Letzte `ui_render`-Ausgabe
+  bei 266,4 s (`idle_120s`); das Rendern danach ist nicht protokolliert. Zwischen 236 und
+  300 s stehen außer Sensor-/Bus-, Status- und Heartbeatzeilen nur die `idle_120s`-Ausgaben.
+  Die `E`-Zeilen sind beim absichtlichen Abziehen erwartet; die Kennzeichnung
+  `abort=fatal/E line` am Logende stammt vom Skriptdetektor, nicht von der Firmware.
+- **Anzeige:** Fotos 19:08 und 19:11 Home vollständig; Diagnoseseiten 3/9, 5/9, 6/9
+  (19:09) zeigen Schrankluft, Produkt und Kühlung mit `gueltig` samt Roh-, korrigiertem
+  und gefiltertem Wert (Luft, Produkt). Die Home-Kacheln zeigen weiterhin nur `Status`.
+  Die Darstellung des fehlenden Produktwerts am Display ist nicht belegt.
+- **Rollen:** Produkt: UART 20,6 → 27,1 °C beim Anwärmen, Foto 19:11 mittlere Kachel
+  25,3 °C, danach `MissingSample` beim Abziehen des Produktfühlers. Kühlkörper (rechts):
+  21,2 → 22,4 °C. Schrankluft (links) nur durch Ausschluss; ein eindeutiges Anwärmen ist
+  nicht belegt.
+- **Bedienung:** Seitenwechsel inklusive WLAN-Seite mit Wechseln `HOME_WIFI`/`AP_ONLY`,
+  Ende `HOME_WIFI`/verbunden. Persistenz-Hashes nach dieser Sitzung nicht gelesen.
+- **Ressourcen dieser Sitzung** (nicht mit den Ruhefenstern vergleichbar): interner
+  Tiefststand 14384 B, kleinster protokollierter größter Block 17408 B, Main-Stack HWM
+  5600 B, LVGL-Pool Peak 15816 B, kein `ui_skipped_low_memory`. Die Rückgänge fallen mit
+  den Seiten-/Netzmodus-Wechseln vor 144 s zusammen.
+
+**Neuer Sensorbefund (zur Reviewentscheidung, nicht behoben):** Bei 243,4 s, während des
+Abziehens und nach `reset bus error`, meldet `R1_TRIAL_RAW role=product status=Ok
+celsius=112.125` (Probe `timestamp_ms=240871`). Gelesen, nicht getestet: Der Treiber
+`espressif__ds18b20` prüft die Scratchpad-CRC8; der Wert wurde dennoch als `Ok`
+übernommen. Der Qualitätspfad weist Werte oberhalb `maxPlausible` als `OutOfRange` ab
+(Trial-Profil Produkt 60 °C); sein Verhalten und die Anzeige in diesem Moment sind nicht
+belegt. S6 wertet Rohwerte von Luft und Kühlkörper aus; ob ein gleichartiger Wert dort
+C1/C2 berührt, ist im Review zu entscheiden. S8a hat den DS18B20-Pfad nicht geändert.
+
+**Nächster Schritt laut Gatepaket:** Versorgung, GND, Display-Reset und Lötstellen
+stromlos prüfen (zusätzlich naheliegend: Steckverbindung des Produktfühlers).
+
+Prüfsummen der Sitzung: `../hw-evidence-pr221/c0-retest/s8a/SHA256SUMS-touch`
+(SHA-256 `dbf00db2dd641cea868553513c5902c42ff1e03ca1800a9bddf7c8b7b7769181`); `touch.log` `72edc49cbd1306a274a7743eb0d8af3fea625c04bffff7e967b7cb95cc4a4ba9`.
 
 Lokale Logs: `../hw-evidence-pr221/c0-retest/` mit `SHA256SUMS`
 (SHA-256 `76b1fd7040a8cb1413f8acd9635cd091df569cb8a5aab13028d25a8e4ab9c246`). Messboots: Baseline
