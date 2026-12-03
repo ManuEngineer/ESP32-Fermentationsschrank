@@ -11,7 +11,7 @@ Plan: `docs/tasks/r1-sensor-display-and-control-trial-plan.md`, PR #221.
 | Parameter und weitere Gates | Trial-Werte im Profil `PROPOSAL_NOT_APPROVED`; `G-P1`, `G-P2`, `G-C1`, `G-C2` `NOT_GRANTED` |
 | Review S8a/S9 | Review-HEAD `ea08938b129f02347615e2f0a7cd3f84939d0532`: `INDEPENDENT_FULL_REVIEW=PASS`, `FIX_VERIFICATION=PASS`, `OPEN_BLOCKERS=0`, `KISS_REVIEW=PASS` (Quelle: Owner-Auftrag vom 2026-12-03; auf GitHub kein eigener Review-Eintrag zu diesem HEAD) |
 | Software-Review Folgestand | Review-HEAD `305ab3fc119f60c1ddda4c028869f72dba280883`: Software-Review `PASS`, keine offenen Software-Blocker (laut Owner-Auftrag) |
-| Offen | Whitescreen-Ursache (stromlose Hardwareprüfung), Sensorbefund 112,125 °C zur Reviewentscheidung, Fehlerdarstellung am Display, Web, Schrankluft-Rolle, `nvs`-Abweichung; `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN` |
+| Offen | Whitescreen-Ursache (stromlose Hardwareprüfung), Sensorbefund 112,125 °C zur Reviewentscheidung, Anzeigekorrektur S10 (Plan Rev. 5, D10 offen), Fehlerdarstellung am Display, Web, Schrankluft-Rolle, `nvs`-Abweichung; `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN` |
 
 Die Abschnitte vor „S8a/S9 – Umsetzung und Gerätevorlage“ sind historische Evidence und geben den
 Stand ihres jeweiligen Zeitpunkts wieder (einschließlich damaliger Angaben zu Flash, Gates und
@@ -582,6 +582,17 @@ erscheint nie ohne Warnung/Alter als live“). Derselbe `valueOf`-Rückfall best
 auf `main` `124418a`. Bei der dritten Trennung ist das Verhalten am Gerät gestützt: Home laut Owner weiter mit
 Wert, Diagnose bei `Fehler` mit erhaltenem `R21.3` und entfallenem `K`/`F` (Foto). Der
 Zahlenwert der Home-Kachel ist nicht fotografiert.
+
+**Nachweis Home-Befund (2026-12-03, nativ, temporärer Test, kein Produktcode geändert):**
+Mit den Trial-Qualitätsgrenzen zeigt Home für Produkt nach Ausfall (`quality-failed`,
+korrigiert/gefiltert leer) `Status` / `21.3 C`; nach einer Probe 112,125 °C mit `Ok` und
+Ausfall `Status` / `112.1 C`. Auch eine unplausible erste Probe (`Stale` ohne Filterwert) ergibt `Status` / `112.1 C`.
+Alle drei Testfälle schlagen gegen die Erwartung `--.- C` fehl.
+Das passt zur Diagnose am Gerät (`Fehler`, `R21.3`, `K`/`F` leer).
+[Testquelle](pr221-s10/home_stale_repro.cpp.txt) (zum Ausführen als
+`test/test_zz_home_stale_repro/test_zz_home_stale_repro.cpp` ablegen,
+`pio test -e native -f test_zz_home_stale_repro -v`),
+[Ergebnis](pr221-s10/home_stale_repro.result.txt). Korrekturvorschlag: Plan Rev. 5, §5.2.
 
 **Nächster Schritt laut Gatepaket:** Versorgung, GND, Display-Reset und Lötstellen
 stromlos prüfen (zusätzlich naheliegend: Steckverbindung des Produktfühlers).

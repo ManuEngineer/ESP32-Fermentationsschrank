@@ -1,13 +1,12 @@
-# R1 – Temperaturanzeige, Firmware-Temperaturschutz und erster integrierter Regelversuch (Plan, Revision 4)
+# R1 – Temperaturanzeige, Firmware-Temperaturschutz und erster integrierter Regelversuch (Plan, Revision 5)
 
-Status **Revision 4 mit Korrektur B1 zur Ownerfreigabe unter D8**.
-S1–S6 sind nach Rev. 2
-(`ae68a14ef611cf69b3765a2438b90ab0840107c5`, D1) umgesetzt und reviewt.
-Zur Freigabe stehen S8a (Variante B) und S9. Implementierung und neue Builds
-folgen erst nach D8. Flash und Gerätearbeit brauchen zusätzlich die Gates in §8.
-`C0=NOT_PASS` (Lauf vom 2026-12-02), `ACTUATOR_RELEASE=NO`,
-`REAL_PELTIER_TEST=NOT_RUN`, `C2_PHYSICAL_PRECONDITIONS=NOT_VERIFIED`.
-[Evidence zum früheren C0-Lauf](../audits/R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#c0-lauf-2026-12-02-not_pass-app-geflasht-anzeige-nicht-bestanden)
+Status **Revision 5 zur Ownerfreigabe der exakten Plan-SHA (D10 offen)**.
+S1–S6 sind nach Rev. 2 (`ae68a14ef611cf69b3765a2438b90ab0840107c5`, D1), S8a und S9
+nach Rev. 4 (`42819f9aad6b84838c94ca4cd57c92abc172edc2`, D8) umgesetzt und reviewt.
+Zur Freigabe steht allein S10 (§5.2, Home-Anzeige bei Sensorausfall). Bis D10 keine
+Produktcodeänderung. C0-Läufe 2026-12-02 und 2026-12-03 `NOT_PASS`;
+`ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `C2_PHYSICAL_PRECONDITIONS=NOT_VERIFIED`.
+[Evidence](../audits/R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#c0-gerätevergleich-nach-plan-8182)
 
 Basis: `origin/main` `124418acfbe61b364c416261d476e3b80b5f4840` (Merge PR #220;
 Issue #190 `CLOSED`). Betroffene bestehende Issues: #32, #33, #34, #35; spaetere
@@ -194,6 +193,9 @@ liefert die Rolle); Vorrang qualifizierter Evidenz; **Isolation:**
 `resolveRuntimeEvidence`/`validSensor`/Start-Admission/Interlock/Persistenz bleiben
 bitgleich ohne/mit Rohanzeige; Renderer-Text (Status/Diagnose); Web-JSON unveraendert.
 
+Für den Anzeigewert qualifizierter Rollen und das Home-Label gilt nach Freigabe von D10
+§5.2; die dortigen Regeln ersetzen insoweit die Aussagen dieses Abschnitts.
+
 ### 5.1 S8a – Render-Trigger und persistente LVGL-Widgets
 
 **Ist-Code und Render-Trigger (B1).** `fermentation_ui_models.cpp` vergleicht
@@ -373,6 +375,72 @@ Die Native-Tests decken Modell, Schlüssel, Gate und Touch-Vertrag ab. Aufrufe,
 Objektidentitäten und Fehler im konkreten LVGL-Pfad werden mit den begrenzten
 Messpunkten aus §8 belegt. Builds und native Modelltests allein belegen diese
 Gerätepfade nicht.
+
+### 5.2 S10 – Kein ungültiger Wert ohne Warnung (Home und Statusseite)
+
+**Befund (C0 2026-12-03 am Gerät beobachtet, nativ reproduziert).** Die Home-Kacheln
+zeigen immer die Überschrift `Status` und `TemperatureView::valueCelsius` ohne
+Qualität. `valueOf` in `fermentation_application.cpp` fällt ohne gefilterten und
+korrigierten Wert auf `rawCelsius` zurück; die Pipeline behält diesen bewusst
+unabhängig von der Plausibilität. Reproduziert mit Trial-Grenzwerten:
+nach Ausfall `Status` / `21.3 C`; nach unplausibler Probe und Ausfall sowie bei
+unplausibler **erster** Probe (`Stale` ohne Filterwert) `Status` / `112.1 C`.
+Rückfall und Kacheln bestehen bereits auf `main` `124418a`.
+[Reproduktion](../audits/pr221-s10/home_stale_repro.cpp.txt),
+[Ergebnis](../audits/pr221-s10/home_stale_repro.result.txt) (3 von 3 Fällen verletzen
+die Erwartung `--.- C`).
+
+**Massgeblicher Vertrag.**
+[SENSOR_TUNING_COMMISSIONING](../SENSOR_TUNING_COMMISSIONING.md) „Qualitätszustände“:
+bei `STALE` wird der „letzte gültige Wert“ nur „sichtbar veraltet“ geführt;
+[SAFETY_COMPONENT_FAULTS](../SAFETY_COMPONENT_FAULTS.md) „Sensorzustandsfolge“ ebenso.
+Abschnitt „Rohwertanzeige“: fehlende, fehlerhafte oder zu alte Rohwerte werden nicht
+angezeigt. Ein nicht plausibilisierter Rohwert ist kein letzter gültiger Wert. Für
+`FAILED` ist keine Weiteranzeige eines Werts vorgesehen.
+
+**Änderung 1 – Anzeigewert (Projektion in `fermentation_application.cpp`).** Der
+`valueCelsius` einer qualifizierten Rolle ist nur der gefilterte, sonst der korrigierte
+Wert, nie `rawCelsius`. Die bestehende Entscheidung zwischen qualifizierter Basis und
+Rohbasis bleibt unverändert (eine Rolle mit qualifizierter Evidenz wechselt dadurch
+nicht auf die Rohbasis). Folgen für Home **und** Statusseite:
+
+| Zustand der Rolle | Wert |
+|---|---|
+| qualifiziert `Valid` | gefiltert (wie bisher) |
+| qualifiziert `Stale` mit Filterwert | letzter gültiger Wert, bleibt sichtbar |
+| qualifiziert `Stale` ohne Filterwert | `--.- C` |
+| qualifiziert `Failed` | `--.- C` |
+| lokale Rohbasis | frischer Rohwert (unverändert) |
+
+**Änderung 2 – Kennzeichnung auf Home (`main/fermentation_ui_renderer.cpp`).** Die
+Kachelüberschrift bleibt nur bei qualifiziert `Valid` `Status`; sonst zeigt sie das
+bestehende Qualitätslabel (`veraltet`, `Fehler`, `roh`) im Warnton über
+`temperatureQualityTextKey` und `temperatureStatusTone`. Überschrift, Ton und die
+entsprechenden Felder des Home-Render-Keys stammen aus denselben Helfern, sodass sich
+der Key genau bei sichtbarer Änderung ändert (S8a-Invariante; Teilupdate, gleiche
+Anzahl Zeichenbefehle).
+
+**Sichtbare Folge auch im Produktprofil (Teil von D10).** `esp32_release` hat keine
+Qualitätskonfiguration: Home zeigt dort bei frischen Werten dauerhaft `roh` im Warnton
+statt `Status`, ohne frische Probe `veraltet` mit `--.- C`.
+
+**Unverändert:** Pipeline und `rawCelsius`, Diagnoseseite (Rohwert mit Label bzw.
+Alter bleibt sichtbar), Web (`valueCelsius` nur bei `Valid`), Evidenz, Interlock,
+Temperaturschutz, Persistenz, Texte und Layout.
+
+**Tests (digital).** Projektion: fünf Zustände der Tabelle einschliesslich beider
+112,125-Fälle. Renderer: Home und Statusseite, Labels in DE/EN/ES samt Kachelbreite,
+Render-Key ändert sich bei Qualitätswechsel mit gleichem Wert und bleibt sonst stabil.
+Alle bestehenden Konsumenten von `valueCelsius` (Rohanzeige, UI-Modelle, Renderer,
+Press-Dispatcher, Web-Codec/-Routen, Allokationstest, Regelketten-Integration); Fixtures,
+die `Valid` ohne gefilterten Wert aufbauen, werden dabei geprüft. Beide Profile,
+Trial-Build, Builder-Self-Check; danach Review gemäss `AGENT_WORKFLOW` (Fix
+Verification oder nach Reviewerurteil Full Review). Ein Gerätenachweis braucht ein
+neues Image mit neuem Hash und eigenen Gates.
+
+**Nicht Teil von S10:** Whitescreen (offen, intermittierend); `status=Ok` mit
+112,125 °C am Treiber-/Samplingpfad und dessen Wirkung auf S6 (separate
+Reviewentscheidung).
 
 ## 6. Teil B – Regelbereitschaft, Parameterquellen, Planner-Writer
 
@@ -679,6 +747,7 @@ legitim zugeordnet ist; keine Umetikettierung elektrischer Fehler-/Boot-Reset-Be
   umsetzen, mit den gezielten Modell-/Gate-/Renderer- und Konsumententests.
   `esp32_bringup`, `esp32_release` und Trial-Image für den betroffenen LVGL-Pfad
   bauen. Release-Guard und Ausschluss von Trial-Artefakten wie bisher prüfen.
+- **S10** (§5.2, nach D10): Anzeigewert ohne Rohwert-Rückfall und Qualitätslabel auf Home.
 - **S9** (§8.1–§8.2): C0-Gatepaket, Nachtrag zur historischen Evidence und
   Verweise auf die neuen digitalen und realen Nachweise aktualisieren. Die
   vorhandene Zeile `HW-R1-C0` in `ACCEPTANCE_TESTS` verweist auf Gatepaket und
@@ -693,7 +762,12 @@ legitim zugeordnet ist; keine Umetikettierung elektrischer Fehler-/Boot-Reset-Be
 
 Entschieden sind D1 (Rev. 2, `ae68a14`), D2, D3, D4, D5 (Prinzip), D7, S8a als
 Variante B, der Entfall von S8b und D9 (bestehender qualifizierter Web-Vertrag).
-**Offen ist D8**, die Freigabe der exakten Rev.-4-Plan-SHA. **D6 getrennt:**
+D8 ist für Rev. 4 (`42819f9`) erteilt. **Offen ist D10**, die Freigabe der exakten
+Rev.-5-Plan-SHA für S10 **einschliesslich der sichtbaren Änderung im Produktprofil**
+(`roh` statt `Status` auf Home). Alternative mit kleinerem Umfang, nicht empfohlen: nur
+Home ändern; die Statusseite zeigte dann weiter einen unplausiblen Rohwert neben
+`veraltet`/`Fehler`.
+**D6 getrennt:**
 G-P1 (C1-Parameter inkl. C1-Thermalschutzkonfiguration bei
 stromlosem Peltier) und G-P2 (C2-Parameter, verschaerfte Thermik-/Trend-/Abbruchgrenzen
 anhand tatsaechlicher Parameter/Aufbau); **G-T** (App-only-Flash,
