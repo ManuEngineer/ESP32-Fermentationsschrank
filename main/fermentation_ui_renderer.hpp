@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "device_ui_hardware_ports.hpp"
@@ -18,6 +19,9 @@
 #include "fermentation_ui_text.hpp"
 
 namespace fermentation::main_ui {
+
+inline constexpr char kLogoAssetPath[] =
+    "assets/branding/manuengineer/ManuEngineer.svg";
 
 enum class ScreenDrawKind : std::uint8_t {
     Fill,
@@ -112,12 +116,12 @@ struct RepresentativeScreen {
 
 // Allocation-free identity of every visible input of render(), formed
 // BEFORE any screen model is built: if it equals the key of the last
-// successful render nothing visible changed and no model is built. It holds
-// only revisions, enum/index values, flags and hashes (no strings), so forming,
+// successful render nothing visible changed and no model is built. Forming,
 // storing and comparing it never allocates. It must be a superset of the
 // visible inputs:
 //  - application state: snapshot.refreshRevision (published by the tracker
-//    from the full semantic snapshot comparison);
+//    from the non-temperature snapshot fields);
+//  - visible sensor fields at the same resolution as the rendered text;
 //  - local workspace state (page, pager, dialog, selections, bottom slots):
 //    FermentationTouchWorkspace::renderRevision(), bumped by every mutator,
 //    plus the current page;
@@ -131,6 +135,19 @@ struct RepresentativeScreen {
 //    network lifecycle's access-point change revision (only on HeaderNetwork;
 //    it changes exactly when SSID, password or IPv4 address change or the
 //    data is set or cleared, and is read without copying the secrets).
+struct TemperatureRowRenderKey {
+    // One normal/age value or three diagnostic value fields of eight bytes.
+    std::array<char, 24> values{};
+    std::string_view qualityTextId;
+    FermentationTemperatureRole role{};
+    device_platform::ThemeToken qualityTone{};
+
+    bool operator==(const TemperatureRowRenderKey& other) const noexcept {
+        return values == other.values && qualityTextId == other.qualityTextId &&
+               role == other.role && qualityTone == other.qualityTone;
+    }
+};
+
 struct ScreenRenderKey {
     std::optional<device_platform::UiRefreshRevision> refreshRevision;
     std::uint32_t workspaceRevision{0U};
@@ -149,6 +166,9 @@ struct ScreenRenderKey {
     std::uint8_t timeZoneDst{0U};
     std::int16_t timeZoneOffsetMinutes{0};
     std::uint64_t accessPointRevision{0U};
+    std::size_t temperatureCount{0U};
+    std::array<TemperatureRowRenderKey, kFermentationUiListVisibleRows>
+        temperatureRows{};
 
     friend bool operator==(const ScreenRenderKey& left,
                            const ScreenRenderKey& right) noexcept {
@@ -166,7 +186,9 @@ struct ScreenRenderKey {
                left.utcMinute == right.utcMinute &&
                left.timeZoneDst == right.timeZoneDst &&
                left.timeZoneOffsetMinutes == right.timeZoneOffsetMinutes &&
-               left.accessPointRevision == right.accessPointRevision;
+               left.accessPointRevision == right.accessPointRevision &&
+               left.temperatureCount == right.temperatureCount &&
+               left.temperatureRows == right.temperatureRows;
     }
     friend bool operator!=(const ScreenRenderKey& left,
                            const ScreenRenderKey& right) noexcept {

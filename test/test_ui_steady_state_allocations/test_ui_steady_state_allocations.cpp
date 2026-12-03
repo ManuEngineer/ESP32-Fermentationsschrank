@@ -198,6 +198,115 @@ void test_unchanged_state_builds_no_render_and_allocates_nothing() {
     TEST_ASSERT_EQUAL_UINT32(0U, static_cast<std::uint32_t>(allocations));
 }
 
+void test_invisible_sensor_updates_do_not_project_or_allocate() {
+    AppFixture fixture;
+    CrossRolePlausibilityContext evidence;
+    evidence.air.quality = device_platform::SensorQuality::Valid;
+    evidence.air.filteredCelsius = 21.412;
+    evidence.air.rawCelsius = 21.412;
+    evidence.air.lastValidSampleAgeMs = 42U;
+    fixture.application.publishOwningRuntimeEvidence(evidence);
+
+    for (const auto page :
+         {FermentationUiPage::Home, FermentationUiPage::Technical,
+          FermentationUiPage::Settings, FermentationUiPage::Diagnostics}) {
+        fixture.workspace.setPage(page);
+        fixture.settle();
+        const auto revision = fixture.gate.snapshot().refreshRevision;
+        bool requestedRender = false;
+        startCounting();
+        for (std::uint64_t frame = 0; frame < 100U; ++frame) {
+            const auto value = frame % 2U == 0U ? 21.412 : 21.437;
+            evidence.air.filteredCelsius = value;
+            evidence.air.rawCelsius = value;
+            evidence.air.lastAcceptedSampleAgeMs = frame * 1000U;
+            evidence.air.lastValidSampleAgeMs = frame * 1000U;
+            fixture.application.publishOwningRuntimeEvidence(evidence);
+            requestedRender |= fixture.step();
+        }
+        const auto allocations = stopCounting();
+        TEST_ASSERT_FALSE(requestedRender);
+        TEST_ASSERT_EQUAL_UINT32(0U, allocations);
+        TEST_ASSERT_TRUE(revision == fixture.gate.snapshot().refreshRevision);
+        const auto& air = fixture.gate.snapshot().temperatures.front();
+        TEST_ASSERT_EQUAL_DOUBLE(21.437, air.valueCelsius.value());
+        TEST_ASSERT_EQUAL_UINT64(99'000U,
+                                 air.quality.lastValidSampleAgeMs.value());
+    }
+}
+
+void test_visible_sensor_changes_and_restore_after_render_failure() {
+    AppFixture fixture;
+    CrossRolePlausibilityContext evidence;
+    evidence.air.filteredCelsius = 21.412;
+    evidence.air.quality = device_platform::SensorQuality::Valid;
+    fixture.application.publishOwningRuntimeEvidence(evidence);
+    fixture.workspace.setPage(FermentationUiPage::Technical);
+    fixture.settle();
+
+    evidence.air.filteredCelsius = 21.562;
+    fixture.application.publishOwningRuntimeEvidence(evidence);
+    TEST_ASSERT_TRUE(fixture.step());
+    fixture.gate.markRenderFailed();
+    evidence.air.filteredCelsius = 21.412;
+    fixture.application.publishOwningRuntimeEvidence(evidence);
+    TEST_ASSERT_TRUE(fixture.step());
+    fixture.settle();
+
+    for (const auto quality : {device_platform::SensorQuality::Stale,
+                               device_platform::SensorQuality::Failed,
+                               device_platform::SensorQuality::Valid}) {
+        evidence.air.quality = quality;
+        fixture.application.publishOwningRuntimeEvidence(evidence);
+        TEST_ASSERT_TRUE(fixture.step());
+        fixture.settle();
+    }
+    evidence.air.filteredCelsius.reset();
+    fixture.application.publishOwningRuntimeEvidence(evidence);
+    TEST_ASSERT_TRUE(fixture.step());
+    fixture.settle();
+    evidence.air.filteredCelsius = 21.412;
+    fixture.application.publishOwningRuntimeEvidence(evidence);
+    TEST_ASSERT_TRUE(fixture.step());
+}
+
+void test_diagnostic_key_tracks_only_drawn_fields_at_display_resolution() {
+    AppFixture fixture;
+    CrossRolePlausibilityContext evidence;
+    evidence.air.quality = device_platform::SensorQuality::Valid;
+    evidence.air.lastValidSampleAgeMs = 1000U;
+    evidence.air.rawCelsius = -0.04;
+    fixture.application.publishOwningRuntimeEvidence(evidence);
+    fixture.workspace.setPage(FermentationUiPage::Diagnostics);
+    fixture.settle();
+    // Shift the three-row diagnostic window to [2..4], including the air
+    // sensor's age and value rows but no product sensor row.
+    for (int row = 0; row < 2; ++row) {
+        static_cast<void>(fixture.workspace.press(
+            fixture.gate.snapshot(),
+            {device_platform::DeviceUiTargetKind::BottomSlot, 2U}));
+        fixture.settle();
+    }
+    TEST_ASSERT_EQUAL_UINT32(2U, fixture.workspace.pagerIndex());
+
+    evidence.product.rawCelsius = 14.5;
+    evidence.air.rawCelsius = 0.04;
+    evidence.air.lastValidSampleAgeMs = 1999U;
+    fixture.application.publishOwningRuntimeEvidence(evidence);
+    TEST_ASSERT_FALSE(fixture.step());
+    evidence.air.lastValidSampleAgeMs = 2000U;
+    fixture.application.publishOwningRuntimeEvidence(evidence);
+    TEST_ASSERT_TRUE(fixture.step());
+    fixture.settle();
+    evidence.air.lastValidSampleAgeMs.reset();
+    fixture.application.publishOwningRuntimeEvidence(evidence);
+    TEST_ASSERT_TRUE(fixture.step());
+    fixture.settle();
+    evidence.air.rawCelsius = -0.06;
+    fixture.application.publishOwningRuntimeEvidence(evidence);
+    TEST_ASSERT_TRUE(fixture.step());
+}
+
 class MockHttpServerLifecycle final
     : public device_platform::IHttpServerLifecycle {
    public:
@@ -1104,6 +1213,10 @@ int main() {
     RUN_TEST(test_low_memory_skip_keeps_cache_and_resume_redraws_current_state);
     RUN_TEST(test_control_counter_detects_allocations_of_the_former_pipeline);
     RUN_TEST(test_unchanged_state_builds_no_render_and_allocates_nothing);
+    RUN_TEST(test_invisible_sensor_updates_do_not_project_or_allocate);
+    RUN_TEST(test_visible_sensor_changes_and_restore_after_render_failure);
+    RUN_TEST(
+        test_diagnostic_key_tracks_only_drawn_fields_at_display_resolution);
     RUN_TEST(test_header_network_with_real_access_point_data_allocates_nothing);
     RUN_TEST(test_control_by_value_access_point_fetch_allocates);
     RUN_TEST(test_access_point_changes_bump_the_revision_and_request_redraw);

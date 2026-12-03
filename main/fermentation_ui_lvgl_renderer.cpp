@@ -1,7 +1,10 @@
 #include "fermentation_ui_lvgl_renderer.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cinttypes>
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -11,7 +14,13 @@
 #include "esp_lvgl_port.h"
 #include "generated/manuengineer_logo_168x24.h"
 #include "lvgl.h"
+#include "psa/crypto.h"
 #include "touch_calibration.hpp"
+
+#ifdef APP_R1_CONTROL_TRIAL
+#include "esp_timer.h"
+#include "fermentation_ui_press_dispatcher.hpp"
+#endif
 
 namespace fermentation::main_ui {
 namespace {
@@ -25,29 +34,434 @@ lv_color_t color565ToLv(std::uint16_t color) {
                          static_cast<std::uint8_t>((blue * 255U) / 31U));
 }
 
-void styleObject(lv_obj_t* object, device_platform::ThemeToken foreground,
-                 device_platform::ThemeToken background) {
-    lv_obj_set_style_text_color(object, color565ToLv(themeColor565(foreground)),
-                                0U);
-    lv_obj_set_style_bg_color(object, color565ToLv(themeColor565(background)),
-                              0U);
+using device_platform::DisplayRect;
+using device_platform::ThemeToken;
+
+// The trial reports cumulative operation counts and a bounded sample of
+// recent render durations through the existing periodic resource log.
+class RenderMeasurements {
+   public:
+    enum Event {
+        Rebuild,
+        Created,
+        Deleted,
+        Text,
+        Color,
+        Qr,
+        Feedback,
+        RootInvalidation,
+        EventCount
+    };
+
+    void count([[maybe_unused]] Event event,
+               [[maybe_unused]] std::uint32_t amount = 1U) noexcept {
+#ifdef APP_R1_CONTROL_TRIAL
+        counts_[event] += amount;
+        mutations_ += amount;
+#endif
+    }
+
+#ifdef APP_R1_CONTROL_TRIAL
+    void beginProjection() noexcept {
+        ++projections_;
+        startedUs_ = esp_timer_get_time();
+        before_ = mutations_;
+    }
+
+    void endProjection() noexcept {
+        const auto elapsed = esp_timer_get_time() - startedUs_;
+        durations_[samples_ % durations_.size()] =
+            static_cast<std::uint32_t>(elapsed);
+        ++samples_;
+        if (before_ == mutations_) ++withoutMutation_;
+    }
+
+    void log(const char* point) {
+        auto sorted = durations_;
+        const auto size = std::min<std::size_t>(samples_, sorted.size());
+        std::sort(sorted.begin(), sorted.begin() + size);
+        const auto percentile = [&](std::size_t percent) -> std::uint32_t {
+            return size == 0U ? 0U : sorted[(size * percent + 99U) / 100U - 1U];
+        };
+        ESP_LOGI("issue31_ui",
+                 "ui_render: point=%s projections=%" PRIu32
+                 " widget_rebuilds=%" PRIu32 " root_invalidations=%" PRIu32
+                 " created=%" PRIu32 " deleted=%" PRIu32 " text=%" PRIu32
+                 " color=%" PRIu32 " qr=%" PRIu32 " feedback=%" PRIu32
+                 " without_mutation=%" PRIu32 " samples=%zu median_us=%" PRIu32
+                 " p95_us=%" PRIu32,
+                 point, projections_, counts_[Rebuild],
+                 counts_[RootInvalidation], counts_[Created], counts_[Deleted],
+                 counts_[Text], counts_[Color], counts_[Qr], counts_[Feedback],
+                 withoutMutation_, size, percentile(50), percentile(95));
+        samples_ = 0;
+    }
+
+   private:
+    std::array<std::uint32_t, EventCount> counts_{};
+    std::array<std::uint32_t, 64> durations_{};
+    std::uint32_t projections_{0};
+    std::uint32_t samples_{0};
+    std::uint32_t mutations_{0};
+    std::uint32_t before_{0};
+    std::uint32_t withoutMutation_{0};
+    std::int64_t startedUs_{0};
+#endif
+};
+
+struct WidgetShape {
+    DisplayRect rect;
+    ScreenDrawKind kind;
+    bool wrap;
+
+    bool matches(const ScreenDrawCommand& command) const noexcept {
+        return kind == command.kind && wrap == command.wrapText &&
+               rect.left == command.rect.left && rect.top == command.rect.top &&
+               rect.width == command.rect.width &&
+               rect.height == command.rect.height;
+    }
+};
+
+const lv_obj_class_t* widgetClass(ScreenDrawKind kind) noexcept {
+    switch (kind) {
+        case ScreenDrawKind::Fill:
+        case ScreenDrawKind::PressFeedback:
+            return &lv_obj_class;
+        case ScreenDrawKind::Text:
+        case ScreenDrawKind::NetworkStatusIcon:
+            return &lv_label_class;
+        case ScreenDrawKind::Logo:
+            return &lv_image_class;
+        case ScreenDrawKind::QrCode:
+            return &lv_qrcode_class;
+    }
+    return nullptr;
+}
+
+bool updateColor(lv_obj_t* object, lv_style_prop_t property, ThemeToken token,
+                 RenderMeasurements* measurements = nullptr) {
+    lv_style_value_t desired{};
+    desired.color = color565ToLv(themeColor565(token));
+    lv_style_value_t current{};
+    const auto matches = [&] {
+        return lv_obj_get_local_style_prop(object, property, &current, 0U) ==
+                   LV_STYLE_RES_FOUND &&
+               lv_color_eq(current.color, desired.color);
+    };
+    if (matches()) return true;
+    if (measurements != nullptr) measurements->count(RenderMeasurements::Color);
+    lv_obj_set_local_style_prop(object, property, desired, 0U);
+    return matches();
+}
+
+bool updateText(lv_obj_t* label, const char* desired,
+                RenderMeasurements& measurements) {
+    const auto matches = [&] {
+        const auto* current = lv_label_get_text(label);
+        return current != nullptr && std::strcmp(current, desired) == 0;
+    };
+    if (matches()) return true;
+    measurements.count(RenderMeasurements::Text);
+    lv_label_set_text(label, desired);
+    return matches();
+}
+
+void initializeBackground(lv_obj_t* object) {
     lv_obj_set_style_bg_opa(object, LV_OPA_COVER, 0U);
     lv_obj_set_style_border_width(object, 0U, 0U);
     lv_obj_set_style_radius(object, 0U, 0U);
 }
 
-void showQrUnavailable(lv_obj_t* parent,
-                       const device_platform::DisplayRect& rect) {
-    auto* label = lv_label_create(parent);
-    if (label == nullptr) return;
-    lv_label_set_text(label, "QR unavailable");
+void initializeLabel(lv_obj_t* label, const DisplayRect& rect, bool wrap) {
     lv_obj_set_pos(label, rect.left, rect.top);
     lv_obj_set_style_text_font(label, LV_FONT_DEFAULT, 0U);
     lv_obj_set_size(label, rect.width,
-                    lv_font_get_line_height(LV_FONT_DEFAULT));
-    styleObject(label, device_platform::ThemeToken::StatusWarning,
-                device_platform::ThemeToken::Canvas);
+                    std::max<lv_coord_t>(
+                        rect.height, lv_font_get_line_height(LV_FONT_DEFAULT)));
+    lv_label_set_long_mode(label,
+                           wrap ? LV_LABEL_LONG_WRAP : LV_LABEL_LONG_CLIP);
+    initializeBackground(label);
 }
+
+lv_obj_t* createWidget(lv_obj_t* root, const ScreenDrawCommand& command) {
+    switch (command.kind) {
+        case ScreenDrawKind::Text:
+        case ScreenDrawKind::NetworkStatusIcon: {
+            auto* label = lv_label_create(root);
+            if (label != nullptr) {
+                initializeLabel(label, command.rect, command.wrapText);
+            }
+            return label;
+        }
+        case ScreenDrawKind::Fill:
+        case ScreenDrawKind::PressFeedback: {
+            auto* fill = lv_obj_create(root);
+            if (fill != nullptr) {
+                lv_obj_set_pos(fill, command.rect.left, command.rect.top);
+                lv_obj_set_size(fill, command.rect.width, command.rect.height);
+                initializeBackground(fill);
+            }
+            return fill;
+        }
+        case ScreenDrawKind::Logo: {
+            auto* logo = lv_image_create(root);
+            if (logo != nullptr) {
+                lv_image_set_src(logo, &manuengineer_logo_168x24);
+                lv_obj_set_pos(logo, command.rect.left, command.rect.top);
+            }
+            return logo;
+        }
+        case ScreenDrawKind::QrCode: {
+            auto* qr = lv_qrcode_create(root);
+            if (qr != nullptr) {
+                lv_qrcode_set_size(qr, command.rect.width);
+                lv_qrcode_set_quiet_zone(qr, true);
+                lv_qrcode_set_dark_color(qr, lv_color_black());
+                lv_qrcode_set_light_color(qr, lv_color_white());
+                lv_obj_set_pos(qr, command.rect.left, command.rect.top);
+            }
+            return qr;
+        }
+    }
+    return nullptr;
+}
+
+bool updateWidget(lv_obj_t* object, const ScreenDrawCommand& command,
+                  RenderMeasurements& measurements) {
+    if (object == nullptr) return false;
+    switch (command.kind) {
+        case ScreenDrawKind::Text:
+        case ScreenDrawKind::NetworkStatusIcon:
+            return updateText(object,
+                              command.kind == ScreenDrawKind::Text
+                                  ? command.text.c_str()
+                                  : LV_SYMBOL_WIFI,
+                              measurements) &&
+                   updateColor(object, LV_STYLE_TEXT_COLOR, command.token,
+                               &measurements) &&
+                   updateColor(object, LV_STYLE_BG_COLOR,
+                               command.backgroundToken, &measurements);
+        case ScreenDrawKind::Fill:
+        case ScreenDrawKind::PressFeedback:
+            return updateColor(object, LV_STYLE_BG_COLOR, command.token,
+                               &measurements);
+        case ScreenDrawKind::Logo:
+            return lv_image_get_src(object) == &manuengineer_logo_168x24;
+        case ScreenDrawKind::QrCode:
+            return false;
+    }
+    return false;
+}
+
+enum class QrUpdate { Drawn, Fallback, Failed };
+
+class ActiveWidgets {
+   public:
+    RenderMeasurements measurements;
+
+    bool synchronize(lv_obj_t* root, const RepresentativeScreen& screen) {
+        const auto& commands = screen.commands;
+        if (!validCommands(commands, screen.workspace.page)) return false;
+
+        const bool feedback =
+            !commands.empty() &&
+            commands.back().kind == ScreenDrawKind::PressFeedback;
+        const auto baseCount =
+            commands.size() - static_cast<unsigned>(feedback);
+        const bool reuse =
+            compatible(root, screen.workspace.page, commands, baseCount);
+        if (!reuse) {
+            measurements.count(RenderMeasurements::Rebuild);
+            clear(root);
+        }
+
+        bool complete = true;
+        for (std::size_t i = 0; i < baseCount; ++i) {
+            const auto& command = commands[i];
+            auto* object = reuse ? child(root, i) : nullptr;
+            if (command.kind == ScreenDrawKind::QrCode) {
+                const auto result = updateQr(root, i, object, command);
+                if (result == QrUpdate::Failed) return discard(root);
+                complete = result == QrUpdate::Drawn;
+            } else {
+                if (!reuse) object = create(root, command);
+                if (!updateWidget(object, command, measurements))
+                    return discard(root);
+            }
+            if (!reuse)
+                shapes_[i] = {command.rect, command.kind, command.wrapText};
+        }
+        if (!updateFeedback(root, baseCount,
+                            feedback ? &commands.back() : nullptr)) {
+            return discard(root);
+        }
+        page_ = screen.workspace.page;
+        baseCount_ = baseCount;
+        return complete;
+    }
+
+   private:
+    using QrDigest = std::array<unsigned char, 32U>;
+
+    static lv_obj_t* child(lv_obj_t* root, std::size_t index) {
+        return lv_obj_get_child(root, static_cast<std::int32_t>(index));
+    }
+
+    static bool validCommands(const std::vector<ScreenDrawCommand>& commands,
+                              FermentationUiPage page) {
+        if (commands.size() > kMaximumDrawCommands) return false;
+        bool hasQr = false;
+        for (const auto& command : commands) {
+            if (widgetClass(command.kind) == nullptr) return false;
+            if (command.kind == ScreenDrawKind::PressFeedback &&
+                &command != &commands.back())
+                return false;
+            if (command.kind == ScreenDrawKind::Logo &&
+                command.assetPath != kLogoAssetPath)
+                return false;
+            if (command.kind == ScreenDrawKind::QrCode) {
+                if (hasQr || page != FermentationUiPage::HeaderNetwork)
+                    return false;
+                hasQr = true;
+            }
+        }
+        return true;
+    }
+
+    bool compatible(lv_obj_t* root, FermentationUiPage page,
+                    const std::vector<ScreenDrawCommand>& commands,
+                    std::size_t baseCount) const {
+        if (page_ != page || baseCount_ != baseCount ||
+            lv_obj_get_child_count(root) !=
+                baseCount_ + static_cast<unsigned>(feedback_)) {
+            return false;
+        }
+        for (std::size_t i = 0; i < baseCount; ++i) {
+            const auto& command = commands[i];
+            auto* object = child(root, i);
+            const auto* expected =
+                command.kind == ScreenDrawKind::QrCode && qrFallback_
+                    ? &lv_label_class
+                    : widgetClass(command.kind);
+            if (!shapes_[i].matches(command) || object == nullptr ||
+                !lv_obj_check_type(object, expected))
+                return false;
+            if (command.kind == ScreenDrawKind::Logo &&
+                lv_image_get_src(object) != &manuengineer_logo_168x24)
+                return false;
+        }
+        if (!feedback_) return true;
+        auto* object = child(root, baseCount_);
+        return object != nullptr && lv_obj_check_type(object, &lv_obj_class);
+    }
+
+    bool updateFeedback(lv_obj_t* root, std::size_t index,
+                        const ScreenDrawCommand* command) {
+        auto* object = feedback_ ? child(root, index) : nullptr;
+        if (object != nullptr &&
+            (command == nullptr || !shapes_[index].matches(*command))) {
+            remove(object);
+            measurements.count(RenderMeasurements::Feedback);
+            object = nullptr;
+        }
+        feedback_ = command != nullptr;
+        if (!feedback_) return true;
+        if (object == nullptr) {
+            object = create(root, *command);
+            if (object != nullptr)
+                measurements.count(RenderMeasurements::Feedback);
+        }
+        shapes_[index] = {command->rect, command->kind, command->wrapText};
+        return updateWidget(object, *command, measurements);
+    }
+
+    lv_obj_t* create(lv_obj_t* root, const ScreenDrawCommand& command) {
+        auto* object = createWidget(root, command);
+        if (object != nullptr) measurements.count(RenderMeasurements::Created);
+        return object;
+    }
+
+    void remove(lv_obj_t* object) {
+        measurements.count(RenderMeasurements::Deleted);
+        lv_obj_delete(object);
+    }
+
+    QrUpdate updateQr(lv_obj_t* root, std::size_t index, lv_obj_t* existing,
+                      const ScreenDrawCommand& command) {
+        QrDigest digest{};
+        std::size_t digestSize = 0;
+        const bool hashed =
+            psa_crypto_init() == PSA_SUCCESS &&
+            psa_hash_compute(
+                PSA_ALG_SHA_256,
+                reinterpret_cast<const unsigned char*>(command.text.data()),
+                command.text.size(), digest.data(), digest.size(),
+                &digestSize) == PSA_SUCCESS &&
+            digestSize == digest.size();
+        if (hashed && qrDigest_ == digest && existing != nullptr &&
+            lv_qrcode_is_render_valid(existing)) {
+            return QrUpdate::Drawn;
+        }
+
+        auto* qr = qrFallback_ || existing == nullptr ? create(root, command)
+                                                      : existing;
+        if (hashed && qr != nullptr) measurements.count(RenderMeasurements::Qr);
+        if (hashed && qr != nullptr &&
+            lv_qrcode_update(qr, command.text.data(),
+                             static_cast<std::uint32_t>(command.text.size())) ==
+                LV_RESULT_OK) {
+            if (qrFallback_) {
+                remove(existing);
+                lv_obj_move_to_index(qr, static_cast<std::int32_t>(index));
+            }
+            qrDigest_ = digest;
+            qrFallback_ = false;
+            return QrUpdate::Drawn;
+        }
+
+        if (qr != nullptr) remove(qr);
+        qrDigest_.reset();
+        if (qrFallback_) return QrUpdate::Fallback;
+
+        auto* fallback = lv_label_create(root);
+        if (fallback == nullptr) return QrUpdate::Failed;
+        measurements.count(RenderMeasurements::Created);
+        initializeLabel(fallback, command.rect, true);
+        if (!updateText(fallback, "QR unavailable", measurements) ||
+            !updateColor(fallback, LV_STYLE_TEXT_COLOR,
+                         ThemeToken::StatusWarning, &measurements) ||
+            !updateColor(fallback, LV_STYLE_BG_COLOR, ThemeToken::Canvas,
+                         &measurements)) {
+            return QrUpdate::Failed;
+        }
+        lv_obj_move_to_index(fallback, static_cast<std::int32_t>(index));
+        qrFallback_ = true;
+        return QrUpdate::Fallback;
+    }
+
+    void clear(lv_obj_t* root) {
+        measurements.count(RenderMeasurements::Deleted,
+                           lv_obj_get_child_count(root));
+        lv_obj_clean(root);
+        page_.reset();
+        baseCount_ = 0;
+        feedback_ = false;
+        qrDigest_.reset();
+        qrFallback_ = false;
+    }
+
+    bool discard(lv_obj_t* root) {
+        clear(root);
+        return false;
+    }
+
+    std::array<WidgetShape, kMaximumDrawCommands> shapes_{};
+    std::optional<FermentationUiPage> page_;
+    std::size_t baseCount_{0};
+    bool feedback_{false};
+    std::optional<QrDigest> qrDigest_;
+    bool qrFallback_{false};
+};
 
 std::uint16_t clampToDisplay(double value, std::uint16_t maxInclusive) {
     if (value < 0.0) return 0U;
@@ -106,6 +520,7 @@ struct ProductiveLvglRenderer::Impl final {
     std::unique_ptr<device_platform_esp_idf::EspIdfDisplayTouchAdapter> adapter;
     lv_display_t* display{nullptr};
     lv_obj_t* root{nullptr};
+    ActiveWidgets widgets;
     lv_indev_t* touchInput{nullptr};
     bool portStarted{false};
     bool initialized{false};
@@ -304,7 +719,13 @@ bool ProductiveLvglRenderer::initialize() {
     // bounded input device whose read callback stays fail-closed until the
     // persisted board calibration contract is available.
     if (!lvgl_port_lock(1000U)) return false;
-    state.root = lv_screen_active();
+    state.root = lv_display_get_screen_active(state.display);
+    if (state.root == nullptr ||
+        !updateColor(state.root, LV_STYLE_BG_COLOR, ThemeToken::Canvas)) {
+        lvgl_port_unlock();
+        return false;
+    }
+    lv_obj_set_style_bg_opa(state.root, LV_OPA_COVER, 0U);
     state.touchInput = lv_indev_create();
     if (state.touchInput == nullptr) {
         lvgl_port_unlock();
@@ -334,79 +755,39 @@ bool ProductiveLvglRenderer::render(
     if (!state.initialized || state.display == nullptr || state.root == nullptr)
         return false;
 
-    // The caller decides whether anything visible changed (allocation-free
-    // ScreenRenderKey, see fermentation_ui_renderer.hpp); this method always
-    // builds the screen model and rebuilds the widgets, so it is only called
-    // for a real visible change. It returns false without drawing when the
-    // LVGL lock cannot be taken, so the caller retries on the next loop.
+    // The caller gates the screen projection. LVGL reads, updates and
+    // recovery are serialized against its display and touch task.
+#ifdef APP_R1_CONTROL_TRIAL
+    state.widgets.measurements.beginProjection();
+#endif
     const auto screen = makeRepresentativeScreen(
         snapshot, workspace, textPacks, locale, pressedTarget, catalog,
         networkStatus, clock, networkAccessPointInfo);
-    if (!lvgl_port_lock(1000U)) return false;
-
-    lv_obj_clean(state.root);
-    lv_obj_set_style_bg_color(
-        state.root,
-        color565ToLv(themeColor565(device_platform::ThemeToken::Canvas)), 0U);
-    lv_obj_set_style_bg_opa(state.root, LV_OPA_COVER, 0U);
-
-    for (const auto& command : screen.commands) {
-        if (command.kind == ScreenDrawKind::Logo) {
-            // The generated asset (scripts/generate_branding_asset.py,
-            // main/generated/manuengineer_logo_168x24.{c,h}) is exactly
-            // 168x24, matching this command's rect exactly - no stretch or
-            // crop. ScreenDrawCommand carries no image-descriptor pointer
-            // (it stays a renderer-independent model); this main-side
-            // compile-time constant is looked up here only.
-            auto* logo = lv_image_create(state.root);
-            lv_image_set_src(logo, &manuengineer_logo_168x24);
-            lv_obj_set_pos(logo, command.rect.left, command.rect.top);
-        } else if (command.kind == ScreenDrawKind::QrCode) {
-            auto* qrCode = lv_qrcode_create(state.root);
-            if (qrCode == nullptr) {
-                showQrUnavailable(state.root, command.rect);
-                continue;
-            }
-            lv_qrcode_set_size(qrCode, command.rect.width);
-            lv_qrcode_set_quiet_zone(qrCode, true);
-            lv_qrcode_set_dark_color(qrCode, lv_color_black());
-            lv_qrcode_set_light_color(qrCode, lv_color_white());
-            lv_obj_set_pos(qrCode, command.rect.left, command.rect.top);
-            const auto updateResult = lv_qrcode_update(
-                qrCode, command.text.data(),
-                static_cast<std::uint32_t>(command.text.size()));
-            if (updateResult != LV_RESULT_OK) {
-                showQrUnavailable(state.root, command.rect);
-            }
-        } else if (command.kind == ScreenDrawKind::Text ||
-                   command.kind == ScreenDrawKind::NetworkStatusIcon) {
-            auto* label = lv_label_create(state.root);
-            const char* text = command.kind == ScreenDrawKind::NetworkStatusIcon
-                                   ? LV_SYMBOL_WIFI
-                                   : command.text.c_str();
-            lv_label_set_text(label, text);
-            lv_obj_set_pos(label, command.rect.left, command.rect.top);
-            lv_obj_set_style_text_font(label, LV_FONT_DEFAULT, 0U);
-            const auto lineHeight = std::max<lv_coord_t>(
-                static_cast<lv_coord_t>(command.rect.height),
-                lv_font_get_line_height(LV_FONT_DEFAULT));
-            lv_obj_set_size(label, command.rect.width, lineHeight);
-            lv_label_set_long_mode(label, command.wrapText
-                                              ? LV_LABEL_LONG_WRAP
-                                              : LV_LABEL_LONG_CLIP);
-            styleObject(label, command.token, command.backgroundToken);
-        } else if (command.kind == ScreenDrawKind::Fill ||
-                   command.kind == ScreenDrawKind::PressFeedback) {
-            auto* fill = lv_obj_create(state.root);
-            lv_obj_set_pos(fill, command.rect.left, command.rect.top);
-            lv_obj_set_size(fill, command.rect.width, command.rect.height);
-            styleObject(fill, command.token, command.token);
-        }
+    bool rendered = false;
+    if (lvgl_port_lock(1000U)) {
+        rendered = state.widgets.synchronize(state.root, screen);
+        lvgl_port_unlock();
     }
-    lv_obj_invalidate(state.root);
-    lvgl_port_unlock();
-    return true;
+#ifdef APP_R1_CONTROL_TRIAL
+    state.widgets.measurements.endProjection();
+#endif
+    return rendered;
 }
+
+#ifdef APP_R1_CONTROL_TRIAL
+void ProductiveLvglRenderer::logRenderMeasurements(const char* point) const {
+    if (!initialized()) return;
+    impl_->widgets.measurements.log(point);
+    if (std::strcmp(point, "after_ui_init") == 0) {
+        ESP_LOGI("issue31_ui",
+                 "ui_render_memory: active_widgets_bytes=%zu shape_bytes=%zu "
+                 "render_key_bytes=%zu gate_bytes=%zu measurements_bytes=%zu",
+                 sizeof(ActiveWidgets), sizeof(WidgetShape),
+                 sizeof(ScreenRenderKey), sizeof(UiRenderGate),
+                 sizeof(RenderMeasurements));
+    }
+}
+#endif
 
 bool ProductiveLvglRenderer::initialized() const noexcept {
     return impl_ != nullptr && impl_->initialized;

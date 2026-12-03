@@ -339,6 +339,9 @@ void logResources(const char* samplePoint,
     if (displayRenderer == nullptr) {
         return;
     }
+#ifdef APP_R1_CONTROL_TRIAL
+    displayRenderer->logRenderMeasurements(samplePoint);
+#endif
     // Nur bei aktivem eingebautem LVGL-Allocator und initialisiertem LVGL.
     const auto pool = displayRenderer->lvglPoolStats();
     if (pool.has_value()) {
@@ -569,8 +572,7 @@ bool updateProductUi(
         application, uiWorkspace, touchTick.pressedTarget, loopNetworkStatus,
         trustedUtc);
     if (redrawRequired) {
-        // Only a real visible change reaches the screen model and the LVGL
-        // update; ProductiveLvglRenderer::render() builds both.
+        // Project the requested screen, then synchronize its active widgets.
         const bool networkPageAfterTouch =
             uiWorkspace.page() ==
             fermentation::FermentationUiPage::HeaderNetwork;
@@ -589,6 +591,8 @@ bool updateProductUi(
                 loopNetworkStatus, renderClock,
                 application.networkAccessPointInfo())) {
             renderGate.markRendered();
+        } else {
+            renderGate.markRenderFailed();
         }
     }
     return touchPoll.freshPressEdge;

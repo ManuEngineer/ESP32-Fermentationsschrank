@@ -156,25 +156,37 @@ device_platform::TextKey temperatureRoleTextKey(
     return fermentationTextKey("message-unknown");
 }
 
-device_platform::TextKey sensorQualityTextKey(
-    device_platform::SensorQuality quality) {
+namespace {
+
+const char* sensorQualityTextId(
+    device_platform::SensorQuality quality) noexcept {
     switch (quality) {
         case device_platform::SensorQuality::Valid:
-            return fermentationTextKey("quality-valid");
+            return "quality-valid";
         case device_platform::SensorQuality::Stale:
-            return fermentationTextKey("quality-stale");
+            return "quality-stale";
         case device_platform::SensorQuality::Failed:
-            return fermentationTextKey("quality-failed");
+            return "quality-failed";
     }
-    return fermentationTextKey("message-unknown");
+    return "message-unknown";
+}
+
+}  // namespace
+
+device_platform::TextKey sensorQualityTextKey(
+    device_platform::SensorQuality quality) {
+    return fermentationTextKey(sensorQualityTextId(quality));
+}
+
+const char* temperatureQualityTextId(const TemperatureView& view) noexcept {
+    return view.basis == TemperatureValueBasis::RawUnqualified
+               ? "quality-unqualified"
+               : sensorQualityTextId(view.quality.quality);
 }
 
 device_platform::TextKey temperatureQualityTextKey(
     const TemperatureView& view) {
-    if (view.basis == TemperatureValueBasis::RawUnqualified) {
-        return fermentationTextKey("quality-unqualified");
-    }
-    return sensorQualityTextKey(view.quality.quality);
+    return fermentationTextKey(temperatureQualityTextId(view));
 }
 
 device_platform::TextKey resetCauseTextKey(device_platform::ResetCause cause) {

@@ -2558,16 +2558,12 @@ void test_content_pages_are_bounded_deterministic_and_do_not_overlap() {
     }
 }
 
-// Every value an S7 page shows is part of the semantic snapshot comparison,
-// so a change of exactly that value publishes a new refresh revision.
-void test_every_displayed_s7_value_changes_the_refresh_revision() {
+void test_s7_values_outside_sensor_rows_change_the_refresh_revision() {
     fermentation::FermentationUiSnapshot base;
     base.home.mode = fermentation::FermentationHomeMode::ActiveRun;
     base.home.effectiveValues = fermentation::EffectiveRunValues{25.0, 60U};
-    fermentation::TemperatureView temperature;
-    base.temperatures.push_back(temperature);
     const auto changes =
-        std::array<void (*)(fermentation::FermentationUiSnapshot&), 8U>{
+        std::array<void (*)(fermentation::FermentationUiSnapshot&), 6U>{
             [](fermentation::FermentationUiSnapshot& value) {
                 value.home.processState =
                     fermentation::ProcessState::Fermenting;
@@ -2577,13 +2573,6 @@ void test_every_displayed_s7_value_changes_the_refresh_revision() {
             },
             [](fermentation::FermentationUiSnapshot& value) {
                 value.home.effectiveValues->remainingDurationMinutes = 59U;
-            },
-            [](fermentation::FermentationUiSnapshot& value) {
-                value.temperatures[0].valueCelsius = 20.0;
-            },
-            [](fermentation::FermentationUiSnapshot& value) {
-                value.temperatures[0].quality.quality =
-                    device_platform::SensorQuality::Failed;
             },
             [](fermentation::FermentationUiSnapshot& value) {
                 value.status.ready = true;
@@ -2604,6 +2593,30 @@ void test_every_displayed_s7_value_changes_the_refresh_revision() {
         change(changed);
         TEST_ASSERT_TRUE(tracker.publish(changed).value != before.value);
     }
+}
+
+void test_technical_sensor_values_change_the_key_without_a_refresh_revision() {
+    using namespace fermentation;
+    FermentationUiSnapshot snapshot;
+    snapshot.temperatures.emplace_back();
+    auto& air = snapshot.temperatures.front();
+    air.valueCelsius = 21.412;
+    air.quality.quality = device_platform::SensorQuality::Valid;
+    FermentationTouchWorkspace workspace;
+    workspace.setPage(FermentationUiPage::Technical);
+    FermentationUiRefreshRevisionTracker tracker;
+    const auto revision = tracker.publish(snapshot);
+    snapshot.refreshRevision = revision;
+    const auto first = keyFor(snapshot, workspace);
+
+    air.valueCelsius = 21.437;
+    TEST_ASSERT_TRUE(first == keyFor(snapshot, workspace));
+    air.valueCelsius = 21.512;
+    TEST_ASSERT_TRUE(first != keyFor(snapshot, workspace));
+    air.valueCelsius = 21.412;
+    air.quality.quality = device_platform::SensorQuality::Failed;
+    TEST_ASSERT_TRUE(first != keyFor(snapshot, workspace));
+    TEST_ASSERT_TRUE(revision == tracker.publish(snapshot));
 }
 
 void test_s7_text_packs_define_every_new_key_in_all_locales() {
@@ -3431,7 +3444,9 @@ int main() {
         test_diagnostics_rows_stay_within_the_304px_budget_in_every_window);
     RUN_TEST(test_diagnostics_text_keys_exist_in_all_locales);
     RUN_TEST(test_content_pages_are_bounded_deterministic_and_do_not_overlap);
-    RUN_TEST(test_every_displayed_s7_value_changes_the_refresh_revision);
+    RUN_TEST(test_s7_values_outside_sensor_rows_change_the_refresh_revision);
+    RUN_TEST(
+        test_technical_sensor_values_change_the_key_without_a_refresh_revision);
     RUN_TEST(test_s7_text_packs_define_every_new_key_in_all_locales);
     RUN_TEST(test_program_summary_rows_and_pager_buttons_have_exact_hit_zones);
     RUN_TEST(
