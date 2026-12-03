@@ -7,7 +7,8 @@ Plan: `docs/tasks/r1-sensor-display-and-control-trial-plan.md`, PR #221.
 | Plan | Revision 4 mit B1, D8 (Owner) auf Plan-SHA `42819f9aad6b84838c94ca4cd57c92abc172edc2`; D1 für S1–S6 bleibt an Rev. 2 `ae68a14ef611cf69b3765a2438b90ab0840107c5` gebunden |
 | Umsetzung / Build-Source | S8a `c16e3c3c20829303fb6da96bb132b481a6fd795b`; Build-Source `e7077a4f72045eee3b7b3ca7d97cb2e9ecff734e` |
 | Historisches C0 | Image `bbaaa7643fc60786eeeb9b44daa3ffddcae8643d6bf88b06dd5c844f86004cec` am 2026-12-02 geflasht (App-only): **`C0=NOT_PASS`**. G-T/G-C0 galten nur für diesen Hash |
-| S8a-Trial `ad99beb5…` und instrumentierte Baseline `debe6e8f…` | nicht geflasht; `G-T=NOT_GRANTED`, `G-C0=NOT_GRANTED` |
+| S8a-Trial `ad99beb53db645b92c24f13faf87d1732043701eedc3c4aed9e3e7d9c78af4f0` und instrumentierte Baseline `debe6e8fff9e4977ca7aa7f2d94c086a3fde3dcd8e1a24595411cac0083dd697` | nicht geflasht; `G-T=NOT_GRANTED`, `G-C0=NOT_GRANTED` |
+| Parameter und weitere Gates | Trial-Werte im Profil `PROPOSAL_NOT_APPROVED`; `G-P1`, `G-P2`, `G-C1`, `G-C2` `NOT_GRANTED` |
 | Offen | C0-Wiederholung `NOT_RUN`, `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN` |
 
 Die Abschnitte vor „S8a/S9 – Umsetzung und Gerätevorlage“ sind historische Evidence und geben den
