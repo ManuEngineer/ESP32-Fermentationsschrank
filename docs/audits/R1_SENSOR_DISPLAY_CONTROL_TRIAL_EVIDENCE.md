@@ -462,7 +462,7 @@ mit dem nicht instrumentierten `bbaaa764…` und keine Baseline im Sinn von §8.
 | LVGL-Pool Peak [B] / belegt [%] / Fragmentierung [%] | 13940 / 29 / 2 | 13940 / 29 / 2 | 13844 / 28 / 2 |
 | RAM-Gate-Skips (`ui_skipped_low_memory`) | keine Zeile | keine Zeile | keine Zeile |
 | Zuordnung laut `ui_render_memory` [B] | – | Key 88, Gate 944, Messung 320 | Widgets 1408, Shape 10, Key 200, Gate 1168, Messung 320 |
-| Touch-Reaktion | „sehr träge“ (Owner) | `NOT_RUN` | Bediensitzung unten; Owner-Urteil nicht vorgelegt |
+| Touch-Reaktion | „sehr träge“ (Owner) | `NOT_RUN` | Owner: wie gewohnt flüssig, leichte Verzögerung wie früher |
 | Anzeige/Qualität, Rollen, Fehlerdarstellung, Web | siehe Lauf 2026-12-02 | `NOT_RUN` | teilweise, siehe Bediensitzung; Web `NOT_RUN` |
 | Displaystabilität / Whitescreen | Whitescreen einmal; `C0=NOT_PASS` | nicht beobachtet (`NOT_RUN`) | **Whitescreen in der Bediensitzung** |
 
@@ -507,7 +507,15 @@ Owner-Mitteilungen: „Wiederum whitescreen nach abhängen des produktfühler na
 - **Anzeige:** Fotos 19:08 und 19:11 Home vollständig; Diagnoseseiten 3/9, 5/9, 6/9
   (19:09) zeigen Schrankluft, Produkt und Kühlung mit `gueltig` samt Roh-, korrigiertem
   und gefiltertem Wert (Luft, Produkt). Die Home-Kacheln zeigen weiterhin nur `Status`.
-  Die Darstellung des fehlenden Produktwerts am Display ist nicht belegt.
+  Zum Ausfall siehe die Owner-Nachmeldung unten.
+- **Owner-Nachmeldung (wörtlich):** „Der ist immer noch weiss. Da hat sich nichts mehr
+  geändert / Auf der startseite blieb die Temperatur, aber in Diagnose Stand ungültig oder
+  fehler und -- bei den werten / Die Bedienung war wieder wie gewohnt flüssig, nur leichte
+  Verzögerung so wie immer / früher“. Kein Foto dieser Zustände; der genaue Zeitpunkt
+  relativ zum Abziehen ist nicht erfasst. Der Bildschirm blieb weiß; der Port wurde
+  danach nicht mehr geöffnet.
+- **Touch-Reaktion S8a:** laut Owner wie gewohnt flüssig mit der früher üblichen leichten
+  Verzögerung (Urteil, nicht gemessen; Baseline-Touch `NOT_RUN`).
 - **Rollen:** Produkt: UART 20,6 → 27,1 °C beim Anwärmen, Foto 19:11 mittlere Kachel
   25,3 °C, danach `MissingSample` beim Abziehen des Produktfühlers. Kühlkörper (rechts):
   21,2 → 22,4 °C. Schrankluft (links) nur durch Ausschluss; ein eindeutiges Anwärmen ist
@@ -527,6 +535,17 @@ celsius=112.125` (Probe `timestamp_ms=240871`). Gelesen, nicht getestet: Der Tre
 (Trial-Profil Produkt 60 °C); sein Verhalten und die Anzeige in diesem Moment sind nicht
 belegt. S6 wertet Rohwerte von Luft und Kühlkörper aus; ob ein gleichartiger Wert dort
 C1/C2 berührt, ist im Review zu entscheiden. S8a hat den DS18B20-Pfad nicht geändert.
+
+**Befund Home-Kachel (zur Reviewentscheidung, nicht behoben):** Laut Owner blieb auf der
+Startseite die Temperatur stehen, während die Diagnose den Ausfall anzeigte. Im Code
+gelesen, nicht getestet: `valueOf` in `fermentation_application.cpp` fällt von gefiltert
+über korrigiert auf `rawCelsius` zurück; `SensorQualityPipeline` setzt `rawCelsius_` bei
+jeder Probe mit Status `Ok` (vor der Plausibilitätsprüfung) und gibt ihn auch bei
+`Failed` weiter. Die Home-Kacheln zeigen kein Qualitätslabel. Damit kann dort ein alter,
+auch unplausibler Rohwert ohne Warnung stehen; das widerspricht Plan §5 („ein alter Wert
+erscheint nie ohne Warnung/Alter als live“). Derselbe `valueOf`-Rückfall besteht bereits
+auf `main` `124418a`. Welchen Zahlenwert die Kachel zeigte, ist nicht belegt; ebenso ist
+die Owner-Angabe „--“ in der Diagnose nicht je Feld (R/K/F) zugeordnet.
 
 **Nächster Schritt laut Gatepaket:** Versorgung, GND, Display-Reset und Lötstellen
 stromlos prüfen (zusätzlich naheliegend: Steckverbindung des Produktfühlers).
