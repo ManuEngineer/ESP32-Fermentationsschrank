@@ -7,8 +7,10 @@ auf `42819f9aad6b84838c94ca4cd57c92abc172edc2` erteilt.
 Der Lauf vom 2026-12-02 mit dem früheren Image bleibt historisch `NOT_PASS`.
 Sein Hash und seine Logs stehen in der
 [Evidence](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#c0-lauf-2026-12-02-not_pass-app-geflasht-anzeige-nicht-bestanden).
-R221-4 wurde für den damaligen Stand unabhängig verifiziert. Für das neue
-Image gelten der Independent Full Review und die ausdrücklichen Hash-Gates.
+R221-4 wurde für den damaligen Stand unabhängig verifiziert. Für S8a/S9 sind
+Independent Full Review und Fix Verification abgeschlossen (§1); die ausdrücklichen
+Hash-Gates bleiben offen. Gerätearbeiten und deren Sicherheitsbeurteilung liegen bei
+einer qualifizierten erwachsenen Fachperson.
 
 ## 1. Image und Nachweise zur Wiederholung
 
@@ -20,9 +22,10 @@ Image gelten der Independent Full Review und die ausdrücklichen Hash-Gates.
 | SHA-256 App | `ad99beb53db645b92c24f13faf87d1732043701eedc3c4aed9e3e7d9c78af4f0` |
 | SHA-256 Partitionstabelle | `d7f180e4ea98d457222bf134454694937dc7d3ca31a80623765ad5d18d7ccd9d` |
 | Digitalprüfung | [Evidence](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md) |
-| Independent Full Review | `PENDING` |
+| Independent Full Review | Review-HEAD `ea08938b129f02347615e2f0a7cd3f84939d0532`: `PASS`, `FIX_VERIFICATION=PASS`, `OPEN_BLOCKERS=0`, `KISS_REVIEW=PASS` (laut Owner-Auftrag vom 2026-12-03) |
+| Artefaktprüfung und Messgrenzen | [Evidence](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#artefaktprüfung-vor-c0-2026-12-03-ohne-neuen-build) |
 | Gerätevergleich | `NOT_RUN` |
-| Instrumentierte Vergleichsbasis | Source `c626038ae5c598aa37bbfc156a3ae510df406ec9` auf Code `307c38281447243a1abed5a226cfa337bff3e9a3`. App `../hw-evidence-pr221/s8a/esp32_fermentationsschrank.baseline-c626038.bin` (1 835 168 B), SHA-256 `debe6e8fff9e4977ca7aa7f2d94c086a3fde3dcd8e1a24595411cac0083dd697`. Partitionstabelle bytegleich zum S8a-Image. G-T/G-C0 für diesen Vergleichshash sind ebenfalls `NOT_GRANTED`. |
+| Instrumentierte Vergleichsbasis | Source `c626038ae5c598aa37bbfc156a3ae510df406ec9` auf Code `307c38281447243a1abed5a226cfa337bff3e9a3`. App `../hw-evidence-pr221/s8a/esp32_fermentationsschrank.baseline-c626038.bin` (1 835 168 B), SHA-256 `debe6e8fff9e4977ca7aa7f2d94c086a3fde3dcd8e1a24595411cac0083dd697`. Partitionstabelle bytegleich zum S8a-Image. `c626038` ist nur lokal vorhanden; Bindung über [Messpatch und Tree](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#baseline-source-bindung). G-T/G-C0 für diesen Vergleichshash sind ebenfalls `NOT_GRANTED`. |
 
 ## 2. Ablauf C0 nach Freigabe (App-only, kein Erase)
 
@@ -102,8 +105,8 @@ Lötstellen stromlos prüfen. Die Ursache des historischen Whitescreens ist offe
 5. **Kenntnisnahme:** C0 belegt die aktorlose Anzeige und die am Aufbau
    beobachteten Ressourcen und Bedienung. Release-, Regel- und Peltiernachweise
    haben eigene Gates.
-6. **Review:** Independent Full Review für S8a/S9 und aktuelle Source-Bindung
-   des unter §1 vorgelegten Images.
+6. **Review:** erledigt für S8a/S9 (§1); die Source-Bindung des unter §1
+   vorgelegten Images ist in der Evidence geprüft.
 
 ## 5. Freigabe
 

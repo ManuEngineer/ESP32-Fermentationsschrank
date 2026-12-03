@@ -9,6 +9,7 @@ Plan: `docs/tasks/r1-sensor-display-and-control-trial-plan.md`, PR #221.
 | Historisches C0 | Image `bbaaa7643fc60786eeeb9b44daa3ffddcae8643d6bf88b06dd5c844f86004cec` am 2026-12-02 geflasht (App-only): **`C0=NOT_PASS`**. G-T/G-C0 galten nur für diesen Hash |
 | S8a-Trial `ad99beb53db645b92c24f13faf87d1732043701eedc3c4aed9e3e7d9c78af4f0` und instrumentierte Baseline `debe6e8fff9e4977ca7aa7f2d94c086a3fde3dcd8e1a24595411cac0083dd697` | nicht geflasht; `G-T=NOT_GRANTED`, `G-C0=NOT_GRANTED` |
 | Parameter und weitere Gates | Trial-Werte im Profil `PROPOSAL_NOT_APPROVED`; `G-P1`, `G-P2`, `G-C1`, `G-C2` `NOT_GRANTED` |
+| Review S8a/S9 | Review-HEAD `ea08938b129f02347615e2f0a7cd3f84939d0532`: `INDEPENDENT_FULL_REVIEW=PASS`, `FIX_VERIFICATION=PASS`, `OPEN_BLOCKERS=0`, `KISS_REVIEW=PASS` (Quelle: Owner-Auftrag vom 2026-12-03; auf GitHub kein eigener Review-Eintrag zu diesem HEAD) |
 | Offen | C0-Wiederholung `NOT_RUN`, `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN` |
 
 Die Abschnitte vor „S8a/S9 – Umsetzung und Gerätevorlage“ sind historische Evidence und geben den
@@ -375,19 +376,85 @@ PASS: shared formatting matches original numerics across 320052 values plus miss
 Grenze: LVGL wurde mit `LV_CONF_SKIP` (LVGL-Defaults plus QR-Code) gebaut, nicht mit der
 ESP-IDF-Konfiguration des Projekts. Weitere Grenzen siehe „Digitale Nachweise“.
 
-### Gerätevergleich und Freigaben
+### Artefaktprüfung vor C0 (2026-12-03, ohne neuen Build)
 
-`ui_render` erfasst kumulative Screen-Projektionen, Widget-Vollaufbauten,
-explizite Root-Invalidierungen, Widget-Anlagen/-Löschungen und Text-,
-Farb-, QR- und Feedback-Updates. Die Dauer misst bis zum Ende des
-Objektupdates mit Projektion und Lock. Median und p95 beziehen sich auf
-höchstens die letzten 64 Projektionen seit dem vorherigen Ressourcenlog.
-Die Zählerdifferenzen pro Messfenster und `resources`/`resources_lvgl`
-auswerten. Gemischte Szenarien in einem Zeitfenster gesondert ausweisen.
-Der asynchrone Paneltransfer und die sichtbare Touch-Reaktion brauchen
-die Beobachtung am Gerät.
+| Prüfung | Baseline | S8a |
+|---|---|---|
+| App-SHA-256 (lokale Datei und Build-Verzeichnis) | `debe6e8fff9e4977ca7aa7f2d94c086a3fde3dcd8e1a24595411cac0083dd697` | `ad99beb53db645b92c24f13faf87d1732043701eedc3c4aed9e3e7d9c78af4f0` |
+| App-Größe [B] | 1835168 | 1840144 |
+| App-Deskriptor: Version / IDF | `c626038` / `v6.1` | `e7077a4` / `v6.1` |
+| Angehängter Image-Hash | gültig | gültig |
+| ELF-SHA-256, gleich dem Wert im Deskriptor | `ea8712d9e9025ede6df4a565d50aceebbb421ed8da63855151104095b8bf7037` | `ab4b60dad50986297142111a0f7bff32ee7f4cb14695fe59bbde9fba4927fbba` |
+| `sdkconfig` SHA-256 | `0b06aa5dab0ad26e2a3d97568ec83cda9654373c9c7cf0801880e19868ab7d1a` | identisch |
+| Partitionstabelle SHA-256 | `d7f180e4ea98d457222bf134454694937dc7d3ca31a80623765ad5d18d7ccd9d` | bytegleich |
+| Build-Log | `SOURCE_TREE_CLEAN=YES` | `SOURCE_TREE_CLEAN=YES` |
+| `ui_render`-Formatstring | in beiden Images gleich | in beiden Images gleich |
 
-C0-Wiederholung, RAM-Reserve und CPU-/Heartbeat-/Touch-Vergleich bleiben
-`NOT_RUN`. Beide Hashes sind ungeflasht. `G-T=NOT_GRANTED`,
+Die lokale `SHA256SUMS` (SHA-256 `3513aae58da5897203842d2528cf3618ffad192bb472ed1a948f52ed0867e486`)
+prüft mit 19/19 Einträgen `OK`. Baseline-Source-Bindung siehe „Baseline-Source-Bindung“.
+S8a-Source-Bindung: Zwischen `e7077a4` und dem Review-HEAD `ea08938` gibt es keine
+Änderung unter `main`, `lib`, `scripts`, `include`, `src`, `CMakeLists.txt`,
+`platformio.ini`, `sdkconfig.defaults*`, `partitions`, `dependencies.lock`.
+Beide ELF-Dateien und die `sdkconfig` sind zusätzlich lokal unter
+`../hw-evidence-pr221/s8a/local-debug/` gesichert (nicht in Git).
+
+### C0-Gerätevergleich nach Plan §8.1–8.2
+
+**Stand 2026-12-03: keine neuen Gerätenachweise vorgelegt, `C0_RETEST=NOT_RUN`.**
+Gerätearbeiten und deren Sicherheitsbeurteilung liegen bei einer qualifizierten
+erwachsenen Fachperson und den separaten Freigaben.
+
+Die Spalte „historischer Bezug“ ist der Lauf vom 2026-12-02 mit dem nicht
+instrumentierten Image `bbaaa764…` (Code `307c382`). Sie ist **keine** Baseline im
+Sinn von §8.2: anderer Hash, keine festen Szenarien, mit Sensoreingriff und
+Whitescreen. Werte aus `c0_boot.log` / `c0_reset2.log` (SHA-256
+`9b388ffbc693fca50d1831fbbd15c16f242415804b5ab3751e4cbb3be4a5db56` /
+`93963f601f9aee68762bd0450a1c78d0a3df3e59b89e0c991c9a3e0419207eaf`),
+Boot 1 / Boot 2, aus dem vorhandenen Material am 2026-12-03 nachgerechnet.
+
+| Kenngröße | Historischer Bezug `bbaaa764…` | Baseline `debe6e8f…` | S8a `ad99beb5…` |
+|---|---|---|---|
+| Screen-Projektionen, Widget-Vollaufbauten, Anlage/Löschung | nicht instrumentiert | `NOT_RUN` | `NOT_RUN` |
+| Teilupdates (Text, Farbe, QR, Feedback), Durchläufe ohne Änderung | nicht instrumentiert | `NOT_RUN` | `NOT_RUN` |
+| Renderdauer Median / p95 | nicht instrumentiert | `NOT_RUN` | `NOT_RUN` |
+| Heartbeat Median / p95 / Maximum [ms] (Gerätetick) | 1200 / 1420 / 2510 und 1180 / 1430 / 1590 | `NOT_RUN` | `NOT_RUN` |
+| Interner 8-Bit-Heap: Tiefststand [B] | 15408 / 19348 | `NOT_RUN` | `NOT_RUN` |
+| Interner 8-Bit-Heap: kleinster protokollierter größter Block [B] | 23552 / 30720 | `NOT_RUN` | `NOT_RUN` |
+| Main-Stack HWM, kleinster protokollierter Wert [B] | 7248 / 7600 | `NOT_RUN` | `NOT_RUN` |
+| LVGL-Pool frei / größter Block, kleinste Werte [B] | 33632 / 33264 und 33596 / 33228 | `NOT_RUN` | `NOT_RUN` |
+| LVGL-Pool Peak [B] / Fragmentierung [%] | 13940 / 2 (beide Boots) | `NOT_RUN` | `NOT_RUN` |
+| RAM-Gate-Skips (`ui_skipped_low_memory`) | keine Zeile in beiden Logs | `NOT_RUN` | `NOT_RUN` |
+| Touch-Reaktion | „sehr träge“ (Owner, nicht gemessen) | `NOT_RUN` | `NOT_RUN` |
+| Temperatur-/Qualitätsdarstellung, Rollen, Fehler/Wiederkehr, Web | siehe C0-Lauf 2026-12-02; Rollenprüfung `NOT_RUN` | `NOT_RUN` | `NOT_RUN` |
+| Stabilität | Whitescreen einmal, Ursache offen; `C0=NOT_PASS` | `NOT_RUN` | `NOT_RUN` |
+
+Die Heartbeat-Statistik zählt auch zwei Zeilen mit verstümmeltem UART-Präfix mit;
+ohne sie entstünde scheinbar eine Lücke von 2920 ms. Ressourcenwerte stammen aus
+wenigen Einzelpunkten (6–7 je Boot), nicht aus einem durchgehenden Verlauf.
+
+**Messgrenzen der vorhandenen Instrumentierung** (beide Images; zur Ownerbewertung):
+
+- `ui_render` wird nur zusammen mit `logResources` ausgegeben: `after_ui_init`,
+  `stable_home_wifi` (bzw. Setup-AP-Variante), einmalig `periodic_30s`,
+  `idle_120s` einmal je 120 s ohne Touch sowie `network_page_press_before`/`after`.
+  `trial status` löst keine Ressourcenausgabe aus.
+- Abgrenzbar sind damit vor allem die stabile Ansicht und der Druck auf die
+  Netzwerkseite; ein `idle_120s`-Fenster enthält auch das Rendern nach dem letzten
+  Touch. Temperaturänderung auf derselben Seite, wiederholte Seitenwechsel und der
+  Diagnose-Pager erscheinen nur als gemischte Fenster.
+- Median/p95 der Renderdauer umfassen höchstens die letzten 64 Projektionen seit
+  der vorherigen Ausgabe.
+- Objektidentität wird am Gerät nicht protokolliert (nur Anlage-/Löschzähler);
+  Touch bis sichtbares Feedback und der asynchrone Paneltransfer sind nur
+  beobachtbar.
+
+Für die Auswertung je Image nötig: vollständiges UART-Log mit Hash, Szenarioprotokoll
+mit Uhrzeiten und Dauer, Aufnahmen von Status- und Diagnoseseite, zeitlich
+zugeordnete Web-Statusantwort mit Browseransicht, Touch- und Stabilitätsbeobachtung.
+Aus den vorhandenen Daten ist keine Regression von S8a ableitbar oder ausschließbar.
+
+### Freigaben
+
+Beide Hashes sind ungeflasht. `C0_RETEST=NOT_RUN`, `G-T=NOT_GRANTED`,
 `G-C0=NOT_GRANTED`, `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`,
 `REAL_PELTIER_TEST=NOT_RUN`. Pre-Ready bleibt `NOT_RUN`.
