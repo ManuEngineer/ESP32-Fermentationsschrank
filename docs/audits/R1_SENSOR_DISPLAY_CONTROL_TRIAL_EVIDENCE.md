@@ -536,6 +536,23 @@ celsius=112.125` (Probe `timestamp_ms=240871`). Gelesen, nicht getestet: Der Tre
 belegt. S6 wertet Rohwerte von Luft und Kühlkörper aus; ob ein gleichartiger Wert dort
 C1/C2 berührt, ist im Review zu entscheiden. S8a hat den DS18B20-Pfad nicht geändert.
 
+**Zweite Owner-Nachmeldung 2026-12-03 (nach 12-V-Aus/Ein, ohne UART-Mitschnitt), wörtlich:**
+„Ich habe ih nun 12v aus und wieder ein, er blieb im Boot oder downloadmodusund musste en
+en reset machen jetzt steht beim Produkt - -. - af dem start display / Und wurde bisher
+nicht weiss. Ich glaube nicht das es die Kabel sind da es zwei mal nach abziehen des
+fühler geschehen ist. / Ich habe ihn im laufenden Betrieb wieder eingesteckt
+(schraubkkemmen) und er wurde korrekt erkannt“.
+
+- Nach dem Spannungszyklus kein normaler Start (vom Owner als Boot-/Downloadmodus
+  eingeordnet), erst nach EN-Reset. Ursache nicht untersucht; ob der angeschlossene FT232
+  dabei beteiligt war, ist offen.
+- Start mit abgezogenem Produktfühler: Startseite zeigt `--.-`, bis zur Meldung kein
+  Whitescreen (Beobachtungsdauer nicht erfasst).
+- Wiederanstecken im laufenden Betrieb: Fühler laut Owner korrekt erkannt.
+- Owner-Einschätzung: Verkabelung eher nicht die Ursache, da der Whitescreen beide Male
+  nach dem Abziehen auftrat. Belegt ist nur diese zeitliche Folge; ob ein elektrischer
+  Effekt beim Abziehen oder eine Softwarereaktion auf den Fühlerverlust wirkt, ist offen.
+
 **Befund Home-Kachel (zur Reviewentscheidung, nicht behoben):** Laut Owner blieb auf der
 Startseite die Temperatur stehen, während die Diagnose den Ausfall anzeigte. Im Code
 gelesen, nicht getestet: `valueOf` in `fermentation_application.cpp` fällt von gefiltert
