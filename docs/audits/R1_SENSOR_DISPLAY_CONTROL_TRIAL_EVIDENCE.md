@@ -10,13 +10,14 @@ Plan: `docs/tasks/r1-sensor-display-and-control-trial-plan.md`, PR #221.
 | Umsetzung / Build-Source | S10 `a9c594a78e69c16de161407ec9237981c4c26179` (S8a: `e7077a4f72045eee3b7b3ca7d97cb2e9ecff734e`) |
 | Gerät | S10 `ec686f4b4bccfc897138a3901a607b2df811665dd65b3ab60e15580b0243cd6b` am 2026-12-05 App-only geschrieben und verifiziert |
 | C0 technischer Nachweis | `C0_TECHNICAL_EVIDENCE=PARTIAL`: Funktionsnachweis im belegten Umfang (gültige Werte, `Fehler` auf Home, Wiedererkennung, Rollen, Web im gültigen Zustand, Abrufalter); kein vollständiger technischer C0-Nachweis. [Gerätenachweis](#s10c0--realer-gerätenachweis-2026-12-05), [Gatepaket §6](R1_C0_GATE_PACKAGE.md#6-ergebnisprotokoll-s10) |
-| C0 Ownerabnahme | `C0_OWNER_ACCEPTANCE=ACCEPTED_WITH_DEVIATIONS` ([Ownerentscheid 2026-12-05](R1_C0_GATE_PACKAGE.md#ownerentscheid-2026-12-05)); P1 ist davon nicht erfasst |
+| C0 Ownerabnahme | `C0_OWNER_ACCEPTANCE=ACCEPTED_WITH_DEVIATIONS` ([Ownerentscheid 2026-12-05](R1_C0_GATE_PACKAGE.md#ownerentscheid-2026-12-05)); `P1_OWNER_DECISION=ACCEPTED_WITH_DEVIATIONS` ([Ownerentscheid P1](R1_C0_GATE_PACKAGE.md#ownerentscheid-p1-2026-12-05)) |
+| Evidence-Fix-Verification B1/B2 | `PASS` auf `bbe16d9e0390e2a53aa19332364fcfc03329db0b` (laut Owner-Mitteilung vom 2026-12-05) |
 | Historische C0-Läufe | 2026-12-02 (`bbaaa764…`) `NOT_PASS`; 2026-12-03 (`debe6e8f…`, `ad99beb5…`) `C0_RETEST=NOT_PASS` mit Whitescreen |
 | Software-Review S10 | `PASS` auf `7e708a80535371028b8e3c7431158ac57977fe2d` (laut Owner-Auftrag vom 2026-12-05); seit `a9c594a` nur Änderungen unter `docs/` |
 | Parameter und weitere Gates | Trial-Werte im Profil `PROPOSAL_NOT_APPROVED`; `G-P1`, `G-P2`, `G-C1`, `G-C2` `NOT_GRANTED` |
 | Review S8a/S9 | Review-HEAD `ea08938b129f02347615e2f0a7cd3f84939d0532`: `INDEPENDENT_FULL_REVIEW=PASS`, `FIX_VERIFICATION=PASS`, `OPEN_BLOCKERS=0`, `KISS_REVIEW=PASS` (Quelle: Owner-Auftrag vom 2026-12-03; auf GitHub kein eigener Review-Eintrag zu diesem HEAD) |
 | Software-Review S8a-Folgestand (2026-12-03, vor S10) | Review-HEAD `305ab3fc119f60c1ddda4c028869f72dba280883`: Software-Review `PASS`, keine offenen Software-Blocker (laut Owner-Auftrag) |
-| Offen | P1 (Gate-Evidence unvollständig); am Gerät `NOT_RUN`: `Stale` am Display, Diagnose und Web während der Sensortrennung; Ressourcen unter Web-Last; historische Whitescreens; `nvs`-Abweichung; Hashänderung seit 2026-12-03; Rohprobe 112,125 °C; sporadischer Web-Sitzungsbefund ([Nachverfolgung](#offene-punkte-nach-dem-gerätelauf)). `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN` |
+| Offen | am Gerät bzw. als Nachweis `NOT_RUN`: P1 (Abweichungen vom Owner akzeptiert), `Stale` am Display, Diagnose und Web während der Sensortrennung; Ressourcen unter Web-Last; historische Whitescreens (`FOLLOW-UP`); `nvs`-Abweichung; Hashänderung seit 2026-12-03; Rohprobe 112,125 °C; sporadischer Web-Sitzungsbefund ([Nachverfolgung](#offene-punkte-nach-dem-gerätelauf)). `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN` |
 
 Die datierten Abschnitte unten sind historische Schnittnachweise und geben den Stand ihres
 jeweiligen Zeitpunkts wieder (einschließlich damaliger Angaben zu Flash, Gates, `NOT_PASS`,
@@ -811,7 +812,8 @@ S2: Luft 22,00–22,19, Kühlung 35,00–35,19, Produkt 20,94–21,06 °C; `run_
 
 `S10_FUNCTION=PASS` für die belegten Zustände; `Stale` am Display sowie Diagnose und Web im
 Fehlerzustand `NOT_RUN`. `DISPLAY_STABILITY`: kein Whitescreen in den aufgenommenen
-Fenstern, historische Whitescreens offen. `NVS_DEVIATION=OPEN`, `RAW_SAMPLE_112C=OPEN`.
+Fenstern, historische Whitescreens als `FOLLOW-UP`. `NVS_DEVIATION=OPEN`,
+`RAW_SAMPLE_112C=OPEN`.
 
 `C0_TECHNICAL_EVIDENCE=PARTIAL`: Ein vollständiger technischer C0-Nachweis liegt nicht vor.
 P1 (vollständige §4-Bestätigung vor dem Flash), P11 sowie P21 und P23 (§8.2-Vergleich unter
@@ -819,15 +821,22 @@ Bedienung/Web-Last) sind `NOT_RUN`.
 
 `C0_OWNER_ACCEPTANCE=ACCEPTED_WITH_DEVIATIONS` (Ownerentscheid 2026-12-05): P20 und P22 vom
 Owner bewertet, P21 und P23 als Abweichung akzeptiert, auf die dort genannten
-Gerätenachweise verzichtet. P1 ist davon nicht erfasst und offen. Wortlaut und Abweichungsliste:
+Gerätenachweise verzichtet. Wortlaut und Abweichungsliste:
 [Gatepaket §6](R1_C0_GATE_PACKAGE.md#ownerentscheid-2026-12-05).
+`P1_OWNER_DECISION=ACCEPTED_WITH_DEVIATIONS`: funktionale Zuordnung der drei Sensoren
+bestätigt und mit den S1/S2-Aufnahmen abgeglichen, Whitescreen-Bewertung und nachträgliche
+Kenntnisnahme; P1 als Nachweis bleibt `NOT_RUN`.
+[Ownerentscheid P1 und Abgleich](R1_C0_GATE_PACKAGE.md#ownerentscheid-p1-2026-12-05).
 `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`; kein Programmstart, keine Parameter,
 kein Produktcode geändert. C1, C2 und die finale R1-Qualifikation bleiben eigene offene Gates.
 
 ### Offene Punkte nach dem Gerätelauf
 
 - **P1, Gate-Evidence:** §4 war beim Flash nicht vollständig bestätigt
-  ([Gatepaket §5](R1_C0_GATE_PACKAGE.md#5-freigabe)). Keine Ownerentscheidung dazu.
+  ([Gatepaket §5](R1_C0_GATE_PACKAGE.md#5-freigabe)). Abweichungen laut
+  [Ownerentscheid P1](R1_C0_GATE_PACKAGE.md#ownerentscheid-p1-2026-12-05) akzeptiert; nicht
+  nachgewiesen bleiben die unveränderte `state_store`-Bindung, eine stromlose
+  Whitescreen-Prüfung und die Kenntnisnahme vor dem Flash.
 - **Speicher unter Web-Last** (`FOLLOW-UP`, referenziert in
   [#27](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/27)): Heap-Tiefststand
   10704 / 8340 B, 37 / 1 ausgelassene UI-Schritte, Lastprofile nicht vergleichbar. Die reale
@@ -842,8 +851,13 @@ kein Produktcode geändert. C1, C2 und die finale R1-Qualifikation bleiben eigen
   Bediensitzungen wurden die Hashes nicht gelesen. Für eine spätere Integritätsbewertung
   (#36) zu berücksichtigen.
 - **`NVS_DEVIATION=OPEN`:** `nvs`-Änderung im Baseline-Lauf vom 2026-12-03.
-- **Historische Whitescreens** und **Rohprobe 112,125 °C `status=Ok`:** offen; in den
-  S10-Aufnahmen nicht aufgetreten, Ursache nicht belegt.
+- **Historische Whitescreens** (`FOLLOW-UP`, historisch): laut Owner kein aktueller
+  Funktionsmangel, wahrscheinlich Verkabelungsproblem; Ursache nicht abschließend
+  nachgewiesen, keine stromlose Prüfung dokumentiert. In den S10-Aufnahmen nicht aufgetreten.
+  Das Abbruchkriterium im [Gatepaket §3](R1_C0_GATE_PACKAGE.md#3-erwartungen-und-beobachtungen)
+  bleibt unverändert.
+- **Rohprobe 112,125 °C `status=Ok`:** offen; in den S10-Aufnahmen nicht aufgetreten,
+  Ursache nicht belegt.
 - **Web-Sitzung, sporadisch:** Direktaufruf der Temperatur-API im Handybrowser 2026-12-05
   17:01 `session-required` trotz kurz zuvor angemeldeter Oberfläche; nicht reproduziert,
   nicht untersucht.
