@@ -11,7 +11,7 @@ Plan: `docs/tasks/r1-sensor-display-and-control-trial-plan.md`, PR #221.
 | S10 (Anzeige bei Sensorausfall) | Plan Rev. 5 mit B1, D10 auf `e3d030bb407db09242cb6faf5adc76073134f135`; umgesetzt auf `a9c594a78e69c16de161407ec9237981c4c26179`, digital geprüft, **nicht geflasht**; Software-Review `PASS` auf `7e708a8` (laut Owner-Auftrag vom 2026-12-05); [Abnahmestand](#s10c0--artefaktprüfung-und-abnahmestand-2026-12-05) |
 | Parameter und weitere Gates | Trial-Werte im Profil `PROPOSAL_NOT_APPROVED`; `G-P1`, `G-P2`, `G-C1`, `G-C2` `NOT_GRANTED` |
 | Review S8a/S9 | Review-HEAD `ea08938b129f02347615e2f0a7cd3f84939d0532`: `INDEPENDENT_FULL_REVIEW=PASS`, `FIX_VERIFICATION=PASS`, `OPEN_BLOCKERS=0`, `KISS_REVIEW=PASS` (Quelle: Owner-Auftrag vom 2026-12-03; auf GitHub kein eigener Review-Eintrag zu diesem HEAD) |
-| Software-Review Folgestand | Review-HEAD `305ab3fc119f60c1ddda4c028869f72dba280883`: Software-Review `PASS`, keine offenen Software-Blocker (laut Owner-Auftrag) |
+| Software-Review S8a-Folgestand (2026-12-03, vor S10) | Review-HEAD `305ab3fc119f60c1ddda4c028869f72dba280883`: Software-Review `PASS`, keine offenen Software-Blocker (laut Owner-Auftrag) |
 | Offen | Whitescreen-Ursache (stromlose Hardwareprüfung), Sensorbefund 112,125 °C zur Reviewentscheidung, Gerätenachweis zu S10, Fehlerdarstellung am Display, Web, Schrankluft-Rolle, `nvs`-Abweichung; `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN` |
 
 Die Abschnitte vor „S8a/S9 – Umsetzung und Gerätevorlage“ sind historische Evidence und geben den
@@ -700,7 +700,7 @@ Projektion und Home-Darstellung; frühere Beobachtungen dazu werden nicht übert
 | Diagnose | PASS (UI-Modelle; von S10 unverändert) | Seiten 3/9, 5/9, 6/9; `Fehler` und Wiederkehr fotografiert | `NOT_RUN` | |
 | `Valid` / `Stale` / `Failed` | PASS (Fixtures) | `gueltig` und `Fehler` gesehen; `Stale` nicht belegt | `NOT_RUN` | |
 | Wiedererkennung | PASS (Fixtures T4, T7, Sensoridentität) | Produkt nach Wiederanstecken `Ok`/`gueltig` | `NOT_RUN` | |
-| Rollenzuordnung | PASS (Commissioning-/Identitätstests) | Produkt und Kühlkörper durch Anwärmen; Schrankluft nur durch Ausschluss | `NOT_RUN` | eindeutiger Schrankluft-Nachweis |
+| Rollenzuordnung | Bindungslogik PASS (Commissioning-/Identitätstests) | Produkt und Kühlkörper durch Anwärmen; Schrankluft nur durch Ausschluss | `NOT_RUN` | eindeutiger Schrankluft-Nachweis |
 | Web-API | PASS (`stale`/`failed`: `valid=false`, `valueCelsius=null`) | `NOT_RUN` | `NOT_RUN` | Antwort mit UART-Zeitbezug |
 | Browseranzeige | simuliert 95/95 | `NOT_RUN` | `NOT_RUN` | reale Browseranzeige |
 | Touch | Fixtures PASS | Ownerurteil: flüssig, leichte Verzögerung wie früher | `NOT_RUN` | keine Zeitmessung; Baseline-Touch `NOT_RUN` |
@@ -725,7 +725,7 @@ Die S8a-Referenz und die Baseline `debe6e8f…` werden weiterverwendet.
 In den digitalen Läufen dieses Tages ist kein neuer Softwarefehler aufgetreten; kein
 Code geändert.
 
-**Ergebnis:** `S10_ARTIFACT_VERIFICATION=PASS`, `S10_DIGITAL_ACCEPTANCE=PASS` (im oben
+**Ergebnis:** `S10_ARTIFACT_VERIFICATION=PASS`, `S10_DIGITAL_CHECKS=PASS` (im oben
 genannten Umfang), `S10_DEVICE_ACCEPTANCE=NOT_RUN`, **`C0=NOT_PASS`**. Nächster Schritt:
 Fachperson nach [Gatepaket](R1_C0_GATE_PACKAGE.md) §4–§6. `C1=NOT_RUN`, `C2=BLOCKED`,
 `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN`.
