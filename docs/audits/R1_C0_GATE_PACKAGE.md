@@ -274,7 +274,7 @@ Heatsink); ein Widerspruch zeigt sich nicht.
 |---|---|---|
 | Produkt | 14:45:09–14:47:39: Produkt 20,7 → 40,1 °C, Luft und Kühlung innerhalb von rund 0,6 °C. S2 17:03:58–17:04:23: nur Produkt `MissingSample`, Home `Fehler`, danach mittlere Kachel 21,0 | allein angeregt und allein getrennt |
 | Kühlkörper | 14:48:09–14:54:39: Kühlung 22,0 → 33,1 °C, während Luft von 38,3 auf 25,1 °C fällt; passt zur Ownerangabe zur Wärmequelle | gleichzeitig mit Schrank, gegenläufig |
-| Schrankluft | Zu Beginn von S1 rund 37 °C; Verlauf ab 14:48:09 wie oben. 14:54:39–14:55:09 (in der Hand): Luft +1,8 K, Produkt +4,6 K, Kühlung +0,2 K | gegenläufig bzw. gemeinsam mit Produkt, nicht allein angeregt |
+| Schrankluft | Zu Beginn von S1 rund 37 °C (Ownerangabe: Schrank lag an der Wärmequelle und wurde später weggenommen); ab 14:48 fällt Luft von 38,3 auf 25,1 °C, während Kühlung steigt. Der Anstieg um 14:55 (Luft +1,8 K, Produkt +4,6 K; Owner: in der Hand) ist damit konsistent, aber nicht unabhängig, weil die Rückfrage die Rollen aus den UART-Daten nannte | gegenläufig zum Kühlkörper, nicht allein angeregt |
 
 Der Abgleich betrifft die funktionale Zuordnung von Sonde, UART-Rolle und Anzeige am
 2026-12-05. Er belegt keine unveränderte Bindung im `state_store` gegenüber dem 03.12.
