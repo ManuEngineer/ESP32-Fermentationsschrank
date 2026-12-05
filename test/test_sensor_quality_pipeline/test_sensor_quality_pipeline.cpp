@@ -134,6 +134,13 @@ void test_start_without_any_sample_is_stale_with_no_derived_values() {
     TEST_ASSERT_EQUAL_UINT16(0U, snapshot.recoveryProgressCount);
 }
 
+void test_only_a_pipeline_snapshot_carries_the_quality_origin() {
+    const SensorQualityPipeline pipeline(makeTestConfig());
+
+    TEST_ASSERT_TRUE(pipeline.snapshot(0U).fromQualityPipeline);
+    TEST_ASSERT_FALSE(SensorQualitySnapshot{}.fromQualityPipeline);
+}
+
 void test_first_valid_sample_stays_stale_but_updates_raw_evidence() {
     SensorQualityPipeline pipeline(makeTestConfig());
 
@@ -1207,6 +1214,7 @@ void test_identical_input_sequence_yields_identical_snapshot() {
 int main() {
     UNITY_BEGIN();
 
+    RUN_TEST(test_only_a_pipeline_snapshot_carries_the_quality_origin);
     RUN_TEST(test_start_without_any_sample_is_stale_with_no_derived_values);
     RUN_TEST(test_first_valid_sample_stays_stale_but_updates_raw_evidence);
     RUN_TEST(test_min_consecutive_valid_samples_reach_valid);

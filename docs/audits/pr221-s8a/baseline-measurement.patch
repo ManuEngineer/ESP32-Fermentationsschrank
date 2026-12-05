@@ -1,0 +1,279 @@
+--- a/main/fermentation_ui_lvgl_renderer.cpp
++++ b/main/fermentation_ui_lvgl_renderer.cpp
+@@ -1,6 +1,9 @@
+ #include "fermentation_ui_lvgl_renderer.hpp"
+ 
+ #include <algorithm>
++#include <array>
++#include <cinttypes>
++#include <cstring>
+ #include <cstdint>
+ #include <memory>
+ #include <optional>
+@@ -12,6 +15,11 @@
+ #include "generated/manuengineer_logo_168x24.h"
+ #include "lvgl.h"
+ #include "touch_calibration.hpp"
++
++#ifdef APP_R1_CONTROL_TRIAL
++#include "esp_timer.h"
++#include "fermentation_ui_press_dispatcher.hpp"
++#endif
+ 
+ namespace fermentation::main_ui {
+ namespace {
+@@ -25,8 +33,83 @@
+                          static_cast<std::uint8_t>((blue * 255U) / 31U));
+ }
+ 
++// The trial reports cumulative operation counts and a bounded sample of
++// recent render durations through the existing periodic resource log.
++class RenderMeasurements {
++   public:
++    enum Event {
++        Rebuild,
++        Created,
++        Deleted,
++        Text,
++        Color,
++        Qr,
++        Feedback,
++        RootInvalidation,
++        EventCount
++    };
++
++    void count([[maybe_unused]] Event event,
++               [[maybe_unused]] std::uint32_t amount = 1U) noexcept {
++#ifdef APP_R1_CONTROL_TRIAL
++        counts_[event] += amount;
++        mutations_ += amount;
++#endif
++    }
++
++#ifdef APP_R1_CONTROL_TRIAL
++    void beginProjection() noexcept {
++        ++projections_;
++        startedUs_ = esp_timer_get_time();
++        before_ = mutations_;
++    }
++
++    void endProjection() noexcept {
++        const auto elapsed = esp_timer_get_time() - startedUs_;
++        durations_[samples_ % durations_.size()] =
++            static_cast<std::uint32_t>(elapsed);
++        ++samples_;
++        if (before_ == mutations_) ++withoutMutation_;
++    }
++
++    void log(const char* point) {
++        auto sorted = durations_;
++        const auto size = std::min<std::size_t>(samples_, sorted.size());
++        std::sort(sorted.begin(), sorted.begin() + size);
++        const auto percentile = [&](std::size_t percent) -> std::uint32_t {
++            return size == 0U ? 0U : sorted[(size * percent + 99U) / 100U - 1U];
++        };
++        ESP_LOGI("issue31_ui",
++                 "ui_render: point=%s projections=%" PRIu32
++                 " widget_rebuilds=%" PRIu32 " root_invalidations=%" PRIu32
++                 " created=%" PRIu32 " deleted=%" PRIu32 " text=%" PRIu32
++                 " color=%" PRIu32 " qr=%" PRIu32 " feedback=%" PRIu32
++                 " without_mutation=%" PRIu32 " samples=%zu median_us=%" PRIu32
++                 " p95_us=%" PRIu32,
++                 point, projections_, counts_[Rebuild],
++                 counts_[RootInvalidation], counts_[Created], counts_[Deleted],
++                 counts_[Text], counts_[Color], counts_[Qr], counts_[Feedback],
++                 withoutMutation_, size, percentile(50), percentile(95));
++        samples_ = 0;
++    }
++
++   private:
++    std::array<std::uint32_t, EventCount> counts_{};
++    std::array<std::uint32_t, 64> durations_{};
++    std::uint32_t projections_{0};
++    std::uint32_t samples_{0};
++    std::uint32_t mutations_{0};
++    std::uint32_t before_{0};
++    std::uint32_t withoutMutation_{0};
++    std::int64_t startedUs_{0};
++#endif
++};
++
+ void styleObject(lv_obj_t* object, device_platform::ThemeToken foreground,
+-                 device_platform::ThemeToken background) {
++                 device_platform::ThemeToken background,
++                 RenderMeasurements& measurements, bool hasText = true) {
++    // Count the dynamic palette fields on the same basis as the candidate.
++    measurements.count(RenderMeasurements::Color, hasText ? 2U : 1U);
+     lv_obj_set_style_text_color(object, color565ToLv(themeColor565(foreground)),
+                                 0U);
+     lv_obj_set_style_bg_color(object, color565ToLv(themeColor565(background)),
+@@ -37,16 +120,19 @@
+ }
+ 
+ void showQrUnavailable(lv_obj_t* parent,
+-                       const device_platform::DisplayRect& rect) {
++                       const device_platform::DisplayRect& rect,
++                       RenderMeasurements& measurements) {
+     auto* label = lv_label_create(parent);
+     if (label == nullptr) return;
++    measurements.count(RenderMeasurements::Created);
++    measurements.count(RenderMeasurements::Text);
+     lv_label_set_text(label, "QR unavailable");
+     lv_obj_set_pos(label, rect.left, rect.top);
+     lv_obj_set_style_text_font(label, LV_FONT_DEFAULT, 0U);
+     lv_obj_set_size(label, rect.width,
+                     lv_font_get_line_height(LV_FONT_DEFAULT));
+     styleObject(label, device_platform::ThemeToken::StatusWarning,
+-                device_platform::ThemeToken::Canvas);
++                device_platform::ThemeToken::Canvas, measurements);
+ }
+ 
+ std::uint16_t clampToDisplay(double value, std::uint16_t maxInclusive) {
+@@ -106,6 +192,7 @@
+     std::unique_ptr<device_platform_esp_idf::EspIdfDisplayTouchAdapter> adapter;
+     lv_display_t* display{nullptr};
+     lv_obj_t* root{nullptr};
++    RenderMeasurements measurements;
+     lv_indev_t* touchInput{nullptr};
+     bool portStarted{false};
+     bool initialized{false};
+@@ -339,12 +426,25 @@
+     // builds the screen model and rebuilds the widgets, so it is only called
+     // for a real visible change. It returns false without drawing when the
+     // LVGL lock cannot be taken, so the caller retries on the next loop.
++#ifdef APP_R1_CONTROL_TRIAL
++    state.measurements.beginProjection();
++#endif
+     const auto screen = makeRepresentativeScreen(
+         snapshot, workspace, textPacks, locale, pressedTarget, catalog,
+         networkStatus, clock, networkAccessPointInfo);
+-    if (!lvgl_port_lock(1000U)) return false;
+-
++    if (!lvgl_port_lock(1000U)) {
++#ifdef APP_R1_CONTROL_TRIAL
++        state.measurements.endProjection();
++#endif
++        return false;
++    }
++
++    auto& measurements = state.measurements;
++    measurements.count(RenderMeasurements::Rebuild);
++    measurements.count(RenderMeasurements::Deleted,
++                       lv_obj_get_child_count(state.root));
+     lv_obj_clean(state.root);
++    measurements.count(RenderMeasurements::Color);
+     lv_obj_set_style_bg_color(
+         state.root,
+         color565ToLv(themeColor565(device_platform::ThemeToken::Canvas)), 0U);
+@@ -359,31 +459,38 @@
+             // (it stays a renderer-independent model); this main-side
+             // compile-time constant is looked up here only.
+             auto* logo = lv_image_create(state.root);
++            if (logo != nullptr)
++                measurements.count(RenderMeasurements::Created);
+             lv_image_set_src(logo, &manuengineer_logo_168x24);
+             lv_obj_set_pos(logo, command.rect.left, command.rect.top);
+         } else if (command.kind == ScreenDrawKind::QrCode) {
+             auto* qrCode = lv_qrcode_create(state.root);
+             if (qrCode == nullptr) {
+-                showQrUnavailable(state.root, command.rect);
++                showQrUnavailable(state.root, command.rect, measurements);
+                 continue;
+             }
++            measurements.count(RenderMeasurements::Created);
+             lv_qrcode_set_size(qrCode, command.rect.width);
+             lv_qrcode_set_quiet_zone(qrCode, true);
+             lv_qrcode_set_dark_color(qrCode, lv_color_black());
+             lv_qrcode_set_light_color(qrCode, lv_color_white());
+             lv_obj_set_pos(qrCode, command.rect.left, command.rect.top);
++            measurements.count(RenderMeasurements::Qr);
+             const auto updateResult = lv_qrcode_update(
+                 qrCode, command.text.data(),
+                 static_cast<std::uint32_t>(command.text.size()));
+             if (updateResult != LV_RESULT_OK) {
+-                showQrUnavailable(state.root, command.rect);
++                showQrUnavailable(state.root, command.rect, measurements);
+             }
+         } else if (command.kind == ScreenDrawKind::Text ||
+                    command.kind == ScreenDrawKind::NetworkStatusIcon) {
+             auto* label = lv_label_create(state.root);
++            if (label != nullptr)
++                measurements.count(RenderMeasurements::Created);
+             const char* text = command.kind == ScreenDrawKind::NetworkStatusIcon
+                                    ? LV_SYMBOL_WIFI
+                                    : command.text.c_str();
++            measurements.count(RenderMeasurements::Text);
+             lv_label_set_text(label, text);
+             lv_obj_set_pos(label, command.rect.left, command.rect.top);
+             lv_obj_set_style_text_font(label, LV_FONT_DEFAULT, 0U);
+@@ -394,19 +501,44 @@
+             lv_label_set_long_mode(label, command.wrapText
+                                               ? LV_LABEL_LONG_WRAP
+                                               : LV_LABEL_LONG_CLIP);
+-            styleObject(label, command.token, command.backgroundToken);
++            styleObject(label, command.token, command.backgroundToken,
++                        measurements);
+         } else if (command.kind == ScreenDrawKind::Fill ||
+                    command.kind == ScreenDrawKind::PressFeedback) {
+             auto* fill = lv_obj_create(state.root);
++            if (fill != nullptr)
++                measurements.count(RenderMeasurements::Created);
++            if (command.kind == ScreenDrawKind::PressFeedback) {
++                measurements.count(RenderMeasurements::Feedback);
++            }
+             lv_obj_set_pos(fill, command.rect.left, command.rect.top);
+             lv_obj_set_size(fill, command.rect.width, command.rect.height);
+-            styleObject(fill, command.token, command.token);
++            styleObject(fill, command.token, command.token, measurements,
++                        false);
+         }
+     }
++    measurements.count(RenderMeasurements::RootInvalidation);
+     lv_obj_invalidate(state.root);
+     lvgl_port_unlock();
++#ifdef APP_R1_CONTROL_TRIAL
++    measurements.endProjection();
++#endif
+     return true;
+ }
++
++#ifdef APP_R1_CONTROL_TRIAL
++void ProductiveLvglRenderer::logRenderMeasurements(const char* point) const {
++    if (!initialized()) return;
++    impl_->measurements.log(point);
++    if (std::strcmp(point, "after_ui_init") == 0) {
++        ESP_LOGI("issue31_ui",
++                 "ui_render_memory: active_widgets_bytes=0 shape_bytes=0 "
++                 "render_key_bytes=%zu gate_bytes=%zu measurements_bytes=%zu",
++                 sizeof(ScreenRenderKey), sizeof(UiRenderGate),
++                 sizeof(RenderMeasurements));
++    }
++}
++#endif
+ 
+ bool ProductiveLvglRenderer::initialized() const noexcept {
+     return impl_ != nullptr && impl_->initialized;
+--- a/main/fermentation_ui_lvgl_renderer.hpp
++++ b/main/fermentation_ui_lvgl_renderer.hpp
+@@ -100,6 +100,9 @@
+         const std::optional<device_platform::NetworkAccessPointInfo>&
+             networkAccessPointInfo = std::nullopt);
+     [[nodiscard]] bool initialized() const noexcept;
++#ifdef APP_R1_CONTROL_TRIAL
++    void logRenderMeasurements(const char* point) const;
++#endif
+ 
+     // Reine Diagnose (R1-RAM-Baseline, Plan S2): Belegung des eingebauten
+     // LVGL-Speicherpools. nullopt, wenn LVGL nicht initialisiert ist, der
+--- a/main/app_main.cpp
++++ b/main/app_main.cpp
+@@ -339,6 +339,9 @@
+     if (displayRenderer == nullptr) {
+         return;
+     }
++#ifdef APP_R1_CONTROL_TRIAL
++    displayRenderer->logRenderMeasurements(samplePoint);
++#endif
+     // Nur bei aktivem eingebautem LVGL-Allocator und initialisiertem LVGL.
+     const auto pool = displayRenderer->lvglPoolStats();
+     if (pool.has_value()) {

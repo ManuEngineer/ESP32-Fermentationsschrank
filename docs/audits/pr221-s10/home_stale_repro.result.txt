@@ -1,0 +1,12 @@
+REPRO valid                  quality=quality-valid raw=21.300 corrected=21.300 filtered=21.300 value=21.300 | HOME heading='Status' value='21.3 C'
+REPRO 1x missing             quality=quality-stale raw=21.300 corrected=21.300 filtered=21.300 value=21.300 | HOME heading='Status' value='21.3 C'
+REPRO 11x missing            quality=quality-failed raw=21.300 corrected=-- filtered=-- value=21.300 | HOME heading='Status' value='21.3 C'
+test/test_zz_home_stale_repro/test_zz_home_stale_repro.cpp:155:test_home_after_sensor_loss:FAIL: Expected '--.- C' Was '21.3 C'
+REPRO valid                  quality=quality-valid raw=21.300 corrected=21.300 filtered=21.300 value=21.300 | HOME heading='Status' value='21.3 C'
+REPRO after 112.125 Ok       quality=quality-stale raw=112.125 corrected=21.300 filtered=21.300 value=21.300 | HOME heading='Status' value='21.3 C'
+REPRO 1x missing             quality=quality-stale raw=112.125 corrected=21.300 filtered=21.300 value=21.300 | HOME heading='Status' value='21.3 C'
+REPRO 11x missing            quality=quality-failed raw=112.125 corrected=-- filtered=-- value=112.125 | HOME heading='Status' value='112.1 C'
+test/test_zz_home_stale_repro/test_zz_home_stale_repro.cpp:155:test_home_after_implausible_sample_and_loss:FAIL: Expected '--.- C' Was '112.1 C'
+REPRO first sample 112.125   quality=quality-stale raw=112.125 corrected=-- filtered=-- value=112.125 | HOME heading='Status' value='112.1 C'
+test/test_zz_home_stale_repro/test_zz_home_stale_repro.cpp:164:test_home_first_sample_implausible:FAIL: Expected '--.- C' Was '112.1 C'
+3 Tests 3 Failures 0 Ignored

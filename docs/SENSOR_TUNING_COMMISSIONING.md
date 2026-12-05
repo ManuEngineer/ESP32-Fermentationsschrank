@@ -51,6 +51,20 @@ Diagnose zeigt getrennt:
 - Trend
 - Sensorrolle und Verwendung
 
+## Rohwertanzeige ohne Qualitätsfreigabe (R1)
+
+Solange keine Sensorqualitaetskonfiguration freigegeben ist, zeigt das lokale Display den
+aktuellen technischen Rohwert je Rolle **unqualifiziert** (Label `roh`/`raw`/`crudo`): nur bei
+erfolgreicher Probe und einem Alter von hoechstens 5 s, nie als `VALID`, nie als Regel-, Start-
+oder Sicherheitsevidenz. Fehlende, fehlerhafte oder zu alte Werte werden nicht angezeigt. Der
+Web-Vertrag bleibt unveraendert. Quelle: R1-Trial-Plan S1
+(`docs/tasks/r1-sensor-display-and-control-trial-plan.md`).
+
+Die Rohbasis gilt je Rolle nur, wenn keine Qualitaets-Pipeline diese Rolle bewertet
+(Herkunft des Snapshots, Plan S10). Eine bewertete Rolle zeigt auf Home und Statusseite nur
+den gefilterten, sonst den korrigierten Wert und nie den Rohwert; ohne solchen Wert
+erscheint der Platzhalter. Die Home-Kacheln nennen ausser bei `VALID` das Qualitaetslabel.
+
 ## Qualitätszustände
 
 ### `VALID`

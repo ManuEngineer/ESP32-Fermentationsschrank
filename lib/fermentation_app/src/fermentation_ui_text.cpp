@@ -156,17 +156,37 @@ device_platform::TextKey temperatureRoleTextKey(
     return fermentationTextKey("message-unknown");
 }
 
-device_platform::TextKey sensorQualityTextKey(
-    device_platform::SensorQuality quality) {
+namespace {
+
+const char* sensorQualityTextId(
+    device_platform::SensorQuality quality) noexcept {
     switch (quality) {
         case device_platform::SensorQuality::Valid:
-            return fermentationTextKey("quality-valid");
+            return "quality-valid";
         case device_platform::SensorQuality::Stale:
-            return fermentationTextKey("quality-stale");
+            return "quality-stale";
         case device_platform::SensorQuality::Failed:
-            return fermentationTextKey("quality-failed");
+            return "quality-failed";
     }
-    return fermentationTextKey("message-unknown");
+    return "message-unknown";
+}
+
+}  // namespace
+
+device_platform::TextKey sensorQualityTextKey(
+    device_platform::SensorQuality quality) {
+    return fermentationTextKey(sensorQualityTextId(quality));
+}
+
+const char* temperatureQualityTextId(const TemperatureView& view) noexcept {
+    return view.basis == TemperatureValueBasis::RawUnqualified
+               ? "quality-unqualified"
+               : sensorQualityTextId(view.quality.quality);
+}
+
+device_platform::TextKey temperatureQualityTextKey(
+    const TemperatureView& view) {
+    return fermentationTextKey(temperatureQualityTextId(view));
 }
 
 device_platform::TextKey resetCauseTextKey(device_platform::ResetCause cause) {
@@ -222,7 +242,7 @@ namespace {
 
 // Immutable firmware texts: constexpr tables of string-literal views, so they
 // stay in read-only flash and are never copied into the heap.
-constexpr std::size_t kTextCount = 227U;
+constexpr std::size_t kTextCount = 228U;
 using device_platform::TextTranslation;
 
 constexpr std::array<TextTranslation, kTextCount> kEnglishTexts{{
@@ -360,6 +380,7 @@ constexpr std::array<TextTranslation, kTextCount> kEnglishTexts{{
     {"quality-valid", "valid"},
     {"quality-stale", "stale"},
     {"quality-failed", "failed"},
+    {"quality-unqualified", "raw"},
     {"label-cooling", "Cooling: "},
     {"label-hold", "Hold: "},
     {"field-target", "Target temp."},
@@ -593,6 +614,7 @@ constexpr std::array<TextTranslation, kTextCount> kGermanTexts{{
     {"quality-valid", "gueltig"},
     {"quality-stale", "veraltet"},
     {"quality-failed", "Fehler"},
+    {"quality-unqualified", "roh"},
     {"label-cooling", "Kuehlziel: "},
     {"label-hold", "Halten: "},
     {"field-target", "Zieltemp."},
@@ -827,6 +849,7 @@ constexpr std::array<TextTranslation, kTextCount> kSpanishTexts{{
     {"quality-valid", "valido"},
     {"quality-stale", "obsoleto"},
     {"quality-failed", "fallo"},
+    {"quality-unqualified", "crudo"},
     {"label-cooling", "Frio: "},
     {"label-hold", "Mantener: "},
     {"field-target", "Temp. objetivo"},

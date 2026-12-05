@@ -578,6 +578,9 @@ class FermentationTouchWorkspace {
         return programListIntent_;
     }
     void setPage(FermentationUiPage page);
+    [[nodiscard]] std::size_t pagerIndex() const noexcept {
+        return pager_.currentIndex;
+    }
     // Monotonic render-invalidation counter (wraps). It is increased by every
     // public mutator that can change what view() returns for an unchanged
     // snapshot and catalog, and serves only as a cache key for the renderer;
