@@ -15,6 +15,8 @@ ohne angeschlossene Leistungsaktoren.
 
 **Bereitschaft:** Der Owner meldet am 2026-12-05 Anwesenheit und Bereitschaft des
 Aufbaus. Das ist weder G-T/G-C0 für den S10-Hash noch eine Bestätigung der Punkte in §4.
+Abnahmegegenstand ist der integrierte Aufbau; ein zusätzlicher Prüfstand ist keine
+Voraussetzung (Ergänzungsauftrag 2026-12-05).
 
 Frühere Läufe: 2026-12-02 (`bbaaa764…`) `NOT_PASS`, 2026-12-03 (S8a) `NOT_PASS`
 (Whitescreen). [Evidence](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#c0-gerätevergleich-nach-plan-8182).
@@ -128,7 +130,9 @@ Die Angaben vom 2026-12-03 galten für `debe6e8f…`/`ad99beb5…` und werden ni
    Das Trial-Image hängt die Aktorkette an; ohne Programmstart und ohne gültige Parameter gibt es keine Freigabe, das ersetzt keine physische Trennung.
 3. **Sensoren:** alle drei DS18B20 verdrahtet; Bindung im `state_store` unverändert.
 4. **Serieller Zugang:** FT232 verbunden und stabil. Nach dem Spannungszyklus am 2026-12-03 startete das Board erst nach EN-Reset (Ursache nicht untersucht).
-5. **Whitescreen:** Ergebnis der stromlosen Prüfung von Versorgung, GND, Display-Reset und Lötstellen (§3, steht aus).
+5. **Whitescreen:** Der Owner hält ein Kabel- bzw. Kontaktproblem für wahrscheinlich (Hypothese, nicht belegt). Eine durchgeführte
+   stromlose Prüfung (§3) mit Befund festhalten. Eine allgemeine Ursachenanalyse ist keine Voraussetzung für die Bewertung von S10.
+   Die Sicherheitsbeurteilung des Aufbaus bleibt bei der Fachperson; das Abbruchkriterium in §3 gilt unverändert.
 6. **Kenntnisnahme:** C0 belegt die aktorlose Anzeige und die beobachteten Ressourcen und Bedienung. Release-, Regel- und Peltiernachweise haben eigene Gates.
 
 ## 5. Freigabe
@@ -144,31 +148,45 @@ Ergebnis je Zeile: `PASS`, `FAIL` oder `NOT_RUN`. Fehlt ein Nachweis, bleibt es 
 
 | Nr. | Prüfpunkt | Zeit | Beobachtung | Log/Foto | Ergebnis |
 |---|---|---|---|---|---|
-| P1 | §4 bestätigt, G-T/G-C0 mit S10-Hash | | | | |
-| P2 | Partitionstabelle vorher gleich Build | | | | |
-| P3 | `nvs`/`state_store`-Hash vorher und nachher | | | | |
-| P4 | App-only-Flash und `verify-flash` | | | | |
-| P5 | Bootlog nach §3, `App version a9c594a` | | | | |
-| P6 | Home, alle Rollen, Werte und Kachelüberschrift | | | | |
-| P7 | Technical, alle Rollen | | | | |
-| P8 | Diagnose: Roh, korrigiert, gefiltert, Alter, Qualität | | | | |
-| P9 | Rollenzuordnung je Sonde einzeln (Schrankluft, Produkt, Kühlkörper) | | | | |
-| P10 | `Valid` am Gerät | | | | |
-| P11 | `Stale` am Gerät (sonst Verweis auf Fixtures) | | | | |
-| P12 | `Failed` am Gerät (sonst Verweis auf Fixtures) | | | | |
-| P13 | Wiedererkennung, Rolle unverändert, übrige Rollen stabil | | | | |
-| P14 | Web-API Read-only-Antwort, zeitlich zu UART | | | | |
-| P15 | Browseranzeige inkl. Abrufalter | | | | |
-| P16 | Touch-Reaktion | | | | |
-| P17 | Seitenwechsel und Diagnose-Pager | | | | |
-| P18 | Displaystabilität, Beobachtungsdauer, Whitescreen ja/nein | | | | |
-| P19 | UART: keine Panic/WDT, Rohwert-Ausreißer notieren | | | | |
-| P20 | Heartbeat Median/p95/Maximum | | | | |
-| P21 | Heap frei/Tiefststand/größter Block | | | | |
-| P22 | Main-Stack HWM | | | | |
-| P23 | LVGL-Pool, `ui_render`, `ui_skipped_low_memory` | | | | |
+| P1 | §4 bestätigt, G-T/G-C0 mit S10-Hash | | Owner meldet 2026-12-05 Anwesenheit/Bereitschaft; keine Bestätigung der Fachperson, G-T/G-C0 `NOT_GRANTED` | | `NOT_RUN` |
+| P2 | Partitionstabelle vorher gleich Build | | | | `NOT_RUN` |
+| P3 | `nvs`/`state_store`-Hash vorher und nachher | | | | `NOT_RUN` |
+| P4 | App-only-Flash und `verify-flash` | | | | `NOT_RUN` |
+| P5 | Bootlog nach §3, `App version a9c594a` | | | | `NOT_RUN` |
+| P6 | Home, alle Rollen, Werte und Kachelüberschrift | | | | `NOT_RUN` |
+| P7 | Technical, alle Rollen | | | | `NOT_RUN` |
+| P8 | Diagnose: Roh, korrigiert, gefiltert, Alter, Qualität | | | | `NOT_RUN` |
+| P9 | Rollenzuordnung je Sonde einzeln (Schrankluft, Produkt, Kühlkörper) | | | | `NOT_RUN` |
+| P10 | `Valid` am Gerät | | | | `NOT_RUN` |
+| P11 | `Stale` am Gerät (sonst Verweis auf Fixtures) | | | | `NOT_RUN` |
+| P12 | `Failed` am Gerät (sonst Verweis auf Fixtures) | | | | `NOT_RUN` |
+| P13 | Wiedererkennung, Rolle unverändert, übrige Rollen stabil | | | | `NOT_RUN` |
+| P14 | Web-API Read-only-Antwort, zeitlich zu UART | | | | `NOT_RUN` |
+| P15 | Browseranzeige inkl. Abrufalter | | | | `NOT_RUN` |
+| P16 | Touch-Reaktion | | | | `NOT_RUN` |
+| P17 | Seitenwechsel und Diagnose-Pager | | | | `NOT_RUN` |
+| P18 | Displaystabilität, Beobachtungsdauer, Whitescreen ja/nein | | | | `NOT_RUN` |
+| P19 | UART: keine Panic/WDT, Rohwert-Ausreißer notieren | | | | `NOT_RUN` |
+| P20 | Heartbeat Median/p95/Maximum | | | | `NOT_RUN` |
+| P21 | Heap frei/Tiefststand/größter Block | | | | `NOT_RUN` |
+| P22 | Main-Stack HWM | | | | `NOT_RUN` |
+| P23 | LVGL-Pool, `ui_render`, `ui_skipped_low_memory` | | | | `NOT_RUN` |
 
 Physische Fehlereingriffe (P11–P13) erfolgen nur nach Beurteilung der Fachperson. Die
 Fehlerzustände dürfen zusätzlich durch die digitalen Fixtures belegt werden; diese
 ersetzen keinen Gerätenachweis. C0 ist nur `PASS`, wenn die Abnahmekriterien aus §3 und
 Plan §8.1–8.2 tatsächlich erfüllt sind und der Owner die Messwerte bewertet hat.
+
+### Getrennte Bewertung
+
+| Bewertung | Grundlage | Stand 2026-12-05 |
+|---|---|---|
+| `S10_FUNCTION` (Anzeige, Qualitätszustände, Wiedererkennung, Web/Browser) | P6–P15 | `NOT_RUN` |
+| `DISPLAY_STABILITY` | P18; Historie und Hypothese in §4 Punkt 5 | `NOT_RUN` für S10; historische Whitescreens offen |
+| `NVS_DEVIATION` | P3 und Evidence 2026-12-03 | `OPEN` |
+| `RAW_SAMPLE_112C` | P19 und Evidence 2026-12-03 | `OPEN` |
+| `C0` gesamt | P1–P23, Kriterien aus §3 und Plan §8.1–8.2, Ownerbewertung der Messwerte | `NOT_PASS` |
+
+`S10_FUNCTION` kann bei belegten Punkten `PASS` sein, während ein Whitescreen
+`DISPLAY_STABILITY` verletzt und C0 `NOT_PASS` bleibt. Nur belegte Zustände werden
+bewertet; Beobachtungen auf S8a zählen nicht für S10.

@@ -729,3 +729,25 @@ Code geändert.
 genannten Umfang), `S10_DEVICE_ACCEPTANCE=NOT_RUN`, **`C0=NOT_PASS`**. Nächster Schritt:
 Fachperson nach [Gatepaket](R1_C0_GATE_PACKAGE.md) §4–§6. `C1=NOT_RUN`, `C2=BLOCKED`,
 `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN`.
+
+### Nachtrag 2026-12-05 – reale S10-Abnahme angefordert
+
+Aufträge „Realer S10-Gerätenachweis (C0)“ und „Ergänzungsauftrag zur realen
+S10-Abnahme“. Abnahmegegenstand ist der integrierte Aufbau. Der Owner hat Anwesenheit
+und Bereitschaft gemeldet; Freigabe und Firmwarewechsel dort liegen bei der
+qualifizierten erwachsenen Fachperson. G-T/G-C0 für `ec686f4b…` `NOT_GRANTED`.
+
+Geprüft (lesend): kein neuer PR-Kommentar seit dem Handover, keine neuen Dateien unter
+`../hw-evidence-pr221/`, keine Gerätenachweise unter den Uploads. Ein bereitgestellter
+S10-Stand ist nicht belegt. Kein Gerätezugriff, kein Build, kein digitaler Lauf, keine
+Codeänderung. P1–P23 stehen im [Protokoll](R1_C0_GATE_PACKAGE.md#6-ergebnisprotokoll-s10-von-der-fachperson-auszufüllen)
+auf `NOT_RUN`.
+
+**Whitescreen – Ownereinschätzung (Hypothese):** wahrscheinlich Kabel- bzw.
+Kontaktproblem. Frühere Aussagen vom 2026-12-03: zuerst eher nicht die Verkabelung, weil
+der Ausfall zweimal nach dem Abziehen des Fühlers kam; nach der dritten Trennung ohne
+Ausfall die Frage, ob es doch ein Kabel war. Weder belegt noch ausgeschlossen. Kein
+Renderer-Umbau.
+
+**Stand:** `S10_FUNCTION=NOT_RUN`, `DISPLAY_STABILITY=NOT_RUN` (S10), NVS-Abweichung und
+Rohprobe 112,125 °C `OPEN`, `C0=NOT_PASS`, `ACTUATOR_RELEASE=NO`.
