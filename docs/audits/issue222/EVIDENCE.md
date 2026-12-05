@@ -11,8 +11,9 @@
 | Gezielte Native-Tests | `PASS`, 511/511 in 15 Suites auf dem Stand von C2 |
 | Darstellungsnachweis mit gebautem LVGL (T222-10) | `PASS` am Host |
 | Profile und Trial-Build (T222-11) | `PASS` auf `9ac9fc8` |
-| Gerätenachweis | `NOT_RUN` (kein Flash, keine Gerätearbeiten) |
-| Independent Review, Pre-Ready | `NOT_RUN` |
+| Independent Full Review | `PASS`, `OPEN_BLOCKERS=0` auf `66e98f6b85c3b46f5635a012c4e24a1b057842a8` (laut Owner-Auftrag „Anzeigeabnahme“) |
+| Gerätenachweis `HW-222-01` | vorbereitet, `NOT_RUN`: [Ablauf, Checkliste und Protokoll](HW222_ABNAHME.md) (kein Flash, kein Portzugriff) |
+| Pre-Ready | `NOT_RUN` |
 | Aktoren | `ACTUATOR_RELEASE=NO`; keine Änderung an Regelung, Safety, Sensorqualität, Persistenz oder Web |
 
 ## Umsetzung
@@ -112,10 +113,10 @@ erzeugt ist. Ein Clean-Room-Build ist nicht betroffen.
 
 ## Offen
 
-- Gerätenachweis (`HW-222-01`): `NOT_RUN`. Lauf- und Recovery-abhängige Seiten wie der
-  STOP-Dialog sind ohne eigene Freigabe am Gerät nicht erreichbar. Jeder Flash braucht eine
-  eigene, an den Image-Hash gebundene Ownerfreigabe.
-- Independent Review, danach Pre-Ready nur auf Owneranweisung. Die schwere GitHub-CI ist
+- Gerätenachweis (`HW-222-01`): `NOT_RUN`, Durchführung durch die Fachperson nach
+  [HW222_ABNAHME](HW222_ABNAHME.md), gebunden an das Image `db7a1735…`. Lauf- und
+  Recovery-abhängige Seiten wie der STOP-Dialog bleiben am Gerät `NOT_RUN`.
+- Pre-Ready nur auf Owneranweisung. Die schwere GitHub-CI ist
   wegen `sdkconfig.defaults` bei Ready Pflicht.
 - Beobachtungen ohne Änderung (Plan §7): fester Home-Text „Meldungen“ im Warnton; geerbte
   Tasten auf Werksreset-, Sprach- und Web-Setup-Seite; englischer Rohtext `cancel  confirm`
