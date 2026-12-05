@@ -394,6 +394,7 @@ SensorQualitySnapshot SensorQualityPipeline::snapshot(
     SensorQualitySnapshot result;
     result.identity = lastKnownIdentity_;
     result.quality = derived.quality;
+    result.fromQualityPipeline = true;
     result.rawCelsius = rawCelsius_;
     // Bei Failed wird kein alter Filterwert als weiter nutzbarer Ausgang
     // ausgewiesen. Transientes Stale behaelt dagegen den letzten

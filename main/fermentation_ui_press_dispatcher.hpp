@@ -170,9 +170,10 @@ class UiRenderGate {
     }
 
     // 3. Call after a successful render() of the key last passed through
-    //    renderRequired(); a failed render keeps the old key so the next loop
-    //    tries again.
+    //    renderRequired(). A partially failed render can invalidate even the
+    //    previously confirmed view (including A -> failed B -> A).
     void markRendered() { renderedKey_ = pendingKey_; }
+    void markRenderFailed() { renderedKey_.reset(); }
 
     [[nodiscard]] const FermentationUiSnapshot& snapshot() const noexcept {
         return snapshot_;

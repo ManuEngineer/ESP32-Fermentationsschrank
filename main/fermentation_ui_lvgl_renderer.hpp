@@ -100,6 +100,9 @@ class ProductiveLvglRenderer final {
         const std::optional<device_platform::NetworkAccessPointInfo>&
             networkAccessPointInfo = std::nullopt);
     [[nodiscard]] bool initialized() const noexcept;
+#ifdef APP_R1_CONTROL_TRIAL
+    void logRenderMeasurements(const char* point) const;
+#endif
 
     // Reine Diagnose (R1-RAM-Baseline, Plan S2): Belegung des eingebauten
     // LVGL-Speicherpools. nullopt, wenn LVGL nicht initialisiert ist, der

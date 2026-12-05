@@ -64,8 +64,6 @@ bool equalQuality(const device_platform::SensorQualitySnapshot& left,
            left.correctedCelsius == right.correctedCelsius &&
            left.filteredCelsius == right.filteredCelsius &&
            left.appliedOffset == right.appliedOffset &&
-           left.lastAcceptedSampleAgeMs == right.lastAcceptedSampleAgeMs &&
-           left.lastValidSampleAgeMs == right.lastValidSampleAgeMs &&
            left.lastFaultReason == right.lastFaultReason &&
            left.consecutiveInvalidCount == right.consecutiveInvalidCount &&
            left.recoveryProgressCount == right.recoveryProgressCount &&
@@ -81,11 +79,8 @@ bool equalPresentation(const PresentationState& left,
                right.applicationAllocationFailure;
 }
 
-}  // namespace
-
-bool equalFermentationUiSemanticSnapshot(
-    const FermentationUiSnapshot& left,
-    const FermentationUiSnapshot& right) noexcept {
+bool equalNonTemperatureFields(const FermentationUiSnapshot& left,
+                               const FermentationUiSnapshot& right) noexcept {
     if (left.revisions.expectedStateSequence !=
             right.revisions.expectedStateSequence ||
         left.revisions.expectedRunRevision !=
@@ -109,7 +104,6 @@ bool equalFermentationUiSemanticSnapshot(
                               right.home.effectiveValues) ||
         left.home.primaryAction != right.home.primaryAction ||
         left.navigation.semanticActions != right.navigation.semanticActions ||
-        left.temperatures.size() != right.temperatures.size() ||
         left.messages.size() != right.messages.size() ||
         left.recovery.mode != right.recovery.mode ||
         left.recovery.canonicalRecoveryDisposition !=
@@ -133,18 +127,31 @@ bool equalFermentationUiSemanticSnapshot(
         left.service.unavailableReason != right.service.unavailableReason) {
         return false;
     }
+    for (std::size_t i = 0U; i < left.messages.size(); ++i) {
+        if (!equalRuntimeMessage(left.messages[i].message,
+                                 right.messages[i].message)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+}  // namespace
+
+bool equalFermentationUiSemanticSnapshot(
+    const FermentationUiSnapshot& left,
+    const FermentationUiSnapshot& right) noexcept {
+    if (!equalNonTemperatureFields(left, right) ||
+        left.temperatures.size() != right.temperatures.size()) {
+        return false;
+    }
     for (std::size_t i = 0U; i < left.temperatures.size(); ++i) {
         if (left.temperatures[i].role != right.temperatures[i].role ||
             left.temperatures[i].valueCelsius !=
                 right.temperatures[i].valueCelsius ||
+            left.temperatures[i].basis != right.temperatures[i].basis ||
             !equalQuality(left.temperatures[i].quality,
                           right.temperatures[i].quality)) {
-            return false;
-        }
-    }
-    for (std::size_t i = 0U; i < left.messages.size(); ++i) {
-        if (!equalRuntimeMessage(left.messages[i].message,
-                                 right.messages[i].message)) {
             return false;
         }
     }
@@ -155,7 +162,7 @@ device_platform::UiRefreshRevision
 FermentationUiRefreshRevisionTracker::publish(
     const FermentationUiSnapshot& snapshot) {
     if (!published_.has_value() ||
-        !equalFermentationUiSemanticSnapshot(*published_, snapshot)) {
+        !equalNonTemperatureFields(*published_, snapshot)) {
         if (revision_.value != std::numeric_limits<std::uint64_t>::max()) {
             ++revision_.value;
         }

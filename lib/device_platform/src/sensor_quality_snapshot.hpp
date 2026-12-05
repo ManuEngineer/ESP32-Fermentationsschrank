@@ -32,6 +32,11 @@ struct SensorQualitySnapshot {
     // mit bekannter Identitaet vorlag.
     std::optional<SensorIdentity> identity;
     SensorQuality quality{SensorQuality::Stale};
+    // Herkunft: true nur, wenn der Snapshot aus SensorQualityPipeline::
+    // snapshot() stammt, also eine Qualitaetsbewertung dieser Quelle vorliegt
+    // (auch ohne verwertbaren Wert). Der Standard-Snapshot bleibt false.
+    // Keine eigene Bewertung; wird weder persistiert noch uebertragen.
+    bool fromQualityPipeline{false};
     // Wert der letzten AKZEPTIERTEN Probe mit Messwert (status == Ok),
     // unabhaengig von Plausibilitaet; nullopt vor der allerersten solchen
     // Probe. Ein extremer Rohwert bleibt dadurch immer sichtbar, auch wenn

@@ -1,0 +1,183 @@
+// Reproduktion (PR #221): Home-Kachel bei Ausfall qualifizierter Sensorevidenz.
+// Temporaerer Nachweis, kein Bestandteil der Testsuite.
+#include <unity.h>
+
+#include <cstdint>
+#include <cstdio>
+#include <optional>
+#include <string>
+
+#include "../../main/r1_control_trial_profile.hpp"
+#include "control_sensor_evidence.hpp"
+#include "device_platform.hpp"
+#include "fermentation_application.hpp"
+#include "fermentation_ui_text.hpp"
+#include "mock_time_zone_resolver.hpp"
+#include "simulated_persistent_state_store.hpp"
+#include "temperature_source.hpp"
+#include "virtual_time_source.hpp"
+
+#include "../../main/fermentation_ui_renderer.hpp"
+
+namespace {
+
+using namespace fermentation;
+
+class ScriptedSource final : public device_platform::ITemperatureSource {
+   public:
+    explicit ScriptedSource(const device_platform::VirtualTimeSource& time)
+        : time_(time) {}
+    void set(double celsius) {
+        celsius_ = celsius;
+        status_ = device_platform::TemperatureSampleStatus::Ok;
+        stamp_ = time_.monotonicMillis();
+    }
+    void fail(device_platform::TemperatureSampleStatus status) {
+        status_ = status;
+        stamp_ = time_.monotonicMillis();
+    }
+    [[nodiscard]] device_platform::TemperatureReading read() const override {
+        const bool ok = status_ == device_platform::TemperatureSampleStatus::Ok;
+        return device_platform::TemperatureReading::create(
+                   device_platform::SensorIdentity::create(rom_).identity,
+                   stamp_, status_,
+                   ok ? std::optional<double>{celsius_} : std::nullopt)
+            .reading.value();
+    }
+    std::uint64_t rom_{0x28A60000006C7248ULL};
+
+   private:
+    const device_platform::VirtualTimeSource& time_;
+    double celsius_{20.0};
+    device_platform::TemperatureSampleStatus status_{
+        device_platform::TemperatureSampleStatus::MissingSample};
+    std::uint64_t stamp_{0U};
+};
+
+struct Rig {
+    device_platform::DevicePlatform platform;
+    device_platform_test_support::SimulatedPersistentStateStore store;
+    device_platform_test_support::MockTimeZoneResolver timeZoneResolver;
+    device_platform::VirtualTimeSource time;
+    ScriptedSource air{time};
+    ScriptedSource cooling{time};
+    ScriptedSource product{time};
+    ControlSensorEvidenceProducer producer{
+        air, cooling, product, time, r1_trial::trialSensorQualityConfigs()};
+    FermentationApplication application;
+
+    Rig() {
+        time.setUnixTimeSeconds(1'700'000'000LL);
+        time.advanceMonotonicMillis(10'000U);
+        TEST_ASSERT_TRUE(platform.begin({true}));
+        TEST_ASSERT_TRUE(
+            application.begin(platform, store, timeZoneResolver, time));
+    }
+    // One sampler period (2 s) with the product reading given by `product_`.
+    template <typename F>
+    void step(F product_) {
+        time.advanceMonotonicMillis(2'000U);
+        air.set(39.0);
+        cooling.set(21.1);
+        product_();
+        application.publishRawTemperatureSamples(producer.readRawSamples());
+        const auto evidence = producer.sample(ProcessState::Standby);
+        TEST_ASSERT_TRUE(evidence.has_value());
+        application.publishOwningRuntimeEvidence(*evidence);
+    }
+    void ok(double celsius) {
+        step([&] { product.set(celsius); });
+    }
+    void missing() {
+        step([&] {
+            product.fail(device_platform::TemperatureSampleStatus::MissingSample);
+        });
+    }
+};
+
+std::string number(const std::optional<double>& value) {
+    if (!value.has_value()) return "--";
+    char text[16];
+    std::snprintf(text, sizeof(text), "%.3f", *value);
+    return text;
+}
+
+// Prints what the projection and the Home page show for the product role and
+// returns the Home tile text.
+std::string report(Rig& rig, const char* phase) {
+    const auto snapshot = rig.application.uiSnapshot();
+    const TemperatureView* view = nullptr;
+    std::size_t index = 0U;
+    for (std::size_t i = 0U; i < snapshot.temperatures.size(); ++i) {
+        if (snapshot.temperatures[i].role ==
+            FermentationTemperatureRole::Product) {
+            view = &snapshot.temperatures[i];
+            index = i;
+        }
+    }
+    TEST_ASSERT_NOT_NULL(view);
+    FermentationTouchWorkspace workspace;
+    const auto screen = main_ui::makeRepresentativeScreen(
+        snapshot, workspace, makeFermentationUiTextPacks(),
+        device_platform::LocaleId{"de"});
+    const auto left = static_cast<unsigned>(8U + index * 104U + 4U);
+    std::string heading;
+    std::string value;
+    for (const auto& command : screen.commands) {
+        if (command.rect.left != left) continue;
+        if (command.rect.top == 72U) heading = command.text;
+        if (command.rect.top == 90U) value = command.text;
+    }
+    std::printf(
+        "REPRO %-22s quality=%s raw=%s corrected=%s filtered=%s value=%s | "
+        "HOME heading='%s' value='%s'\n",
+        phase, temperatureQualityTextId(*view),
+        number(view->quality.rawCelsius).c_str(),
+        number(view->quality.correctedCelsius).c_str(),
+        number(view->quality.filteredCelsius).c_str(),
+        number(view->valueCelsius).c_str(), heading.c_str(), value.c_str());
+    return value;
+}
+
+void run(bool implausibleSample) {
+    Rig rig;
+    for (int i = 0; i < 10; ++i) rig.ok(21.3);
+    report(rig, "valid");
+    if (implausibleSample) {
+        rig.ok(112.125);
+        report(rig, "after 112.125 Ok");
+    }
+    rig.missing();
+    report(rig, "1x missing");
+    for (int i = 0; i < 10; ++i) rig.missing();
+    const auto home = report(rig, "11x missing");
+    // Expected by plan section 5: no old value without warning.
+    TEST_ASSERT_EQUAL_STRING("--.- C", home.c_str());
+}
+
+// Fresh composition whose very first product sample is implausible: Stale
+// without any filtered or corrected value.
+void test_home_first_sample_implausible() {
+    Rig rig;
+    rig.ok(112.125);
+    const auto home = report(rig, "first sample 112.125");
+    TEST_ASSERT_EQUAL_STRING("--.- C", home.c_str());
+}
+
+void test_home_after_sensor_loss() { run(false); }
+void test_home_after_implausible_sample_and_loss() { run(true); }
+
+}  // namespace
+
+void setUp() {}
+void tearDown() {}
+
+int main(int, char**) {
+    UNITY_BEGIN();
+    RUN_TEST(test_home_after_sensor_loss);
+    RUN_TEST(test_home_after_implausible_sample_and_loss);
+    RUN_TEST(test_home_first_sample_implausible);
+    return UNITY_END();
+}
+
+#include "../../main/fermentation_ui_renderer.cpp"

@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -92,8 +94,6 @@ constexpr device_platform::DisplayRect kNetworkPasswordRect{8U, 110U, 140U,
 constexpr device_platform::DisplayRect kNetworkIpRect{
     8U, 166U, 140U, RepresentativeScreen::kTextLineHeight};
 constexpr device_platform::DisplayRect kNetworkQrRect{156U, 34U, 164U, 164U};
-constexpr char kLogoAssetPath[] =
-    "assets/branding/manuengineer/ManuEngineer.svg";
 
 std::uint16_t rgb565(std::uint32_t rgb) noexcept {
     const auto red = static_cast<std::uint16_t>((rgb >> 16U) & 0xFFU);
@@ -247,53 +247,84 @@ device_platform::TextKey homeModeKey(FermentationHomeMode mode) {
     return appKey("unavailable");
 }
 
-std::string celsiusText(const std::optional<double>& value) {
-    if (!value.has_value()) return "--.- C";
-    const auto scaled = static_cast<int>(value.value() * 10.0);
-    const auto absolute = scaled < 0 ? -scaled : scaled;
-    std::string result;
-    if (scaled < 0) result.push_back('-');
-    result += std::to_string(absolute / 10);
-    result.push_back('.');
-    result.push_back(static_cast<char>('0' + absolute % 10));
-    result += " C";
+// One scratch field fits the longest possible diagnostic age (uint64
+// milliseconds in whole seconds) as well as a signed temperature.
+using TemperatureText = std::array<char, 24U>;
+using DiagnosticValueText = std::array<char, 8U>;
+
+char* writeTenths(char* out, char* end, std::int64_t tenths) noexcept {
+    if (tenths < 0) {
+        *out++ = '-';
+        tenths = -tenths;
+    }
+    out = std::to_chars(out, end, tenths / 10).ptr;
+    *out++ = '.';
+    *out++ = static_cast<char>('0' + tenths % 10);
+    return out;
+}
+
+TemperatureText formatCelsius(const std::optional<double>& value) noexcept {
+    static_assert(sizeof(int) <= sizeof(std::int32_t));
+    const auto scaled = value.value_or(0.0) * 10.0;
+    TemperatureText result{};
+    if (!value.has_value() || !std::isfinite(scaled) ||
+        scaled < std::numeric_limits<int>::min() ||
+        scaled > std::numeric_limits<int>::max()) {
+        std::copy_n("--.- C", 6, result.data());
+        return result;
+    }
+    // Preserve the temperature tile's truncation towards zero.
+    auto* out = writeTenths(result.data(), result.data() + result.size(),
+                            static_cast<int>(scaled));
+    *out++ = ' ';
+    *out = 'C';
     return result;
+}
+
+std::string celsiusText(const std::optional<double>& value) {
+    return formatCelsius(value).data();
 }
 
 std::string temperatureText(const TemperatureView& temperature) {
     return celsiusText(temperature.valueCelsius);
 }
 
-// Diagnostics page (#28 D1): value text that fits the fixed 5-glyph field next
-// to its label ("R" + at most 4 glyphs). One decimal below |99.95| ("21.3",
-// "-99.9"), no decimals up to |999.5| ("100", "-127"), and an explicit
-// "+OVF"/"-OVF" marker for finite values that cannot be shown; a number is
-// never truncated or cut to a buffer prefix. No value (or a non-finite one) is
-// "--.-", never 0.
-std::string diagnosticValueText(const std::optional<double>& value) {
-    if (!value.has_value() || !std::isfinite(*value)) return "--.-";
-    const double number = *value;
-    if (number >= 999.5) return "+OVF";
-    if (number <= -999.5) return "-OVF";
-    char buffer[8];
-    int written = 0;
-    if (number >= 99.95 || number <= -99.95) {
-        written = std::snprintf(buffer, sizeof(buffer), "%.0f", number);
+DiagnosticValueText diagnosticValueText(
+    const std::optional<double>& value) noexcept {
+    if (!value.has_value() || !std::isfinite(*value)) return {"--.-"};
+    if (*value >= 999.5) return {"+OVF"};
+    if (*value <= -999.5) return {"-OVF"};
+
+    DiagnosticValueText result{};
+    auto* end = result.data() + result.size();
+    if (std::abs(*value) >= 99.95) {
+        // The former "%.0f" uses nearest-even ties in the default rounding
+        // mode. Avoid float printf and its C-library allocations.
+        std::to_chars(result.data(), end,
+                      static_cast<int>(std::nearbyint(*value)));
     } else {
-        double rounded = std::round(number * 10.0) / 10.0;
-        if (rounded == 0.0) rounded = 0.0;  // no "-0.0"
-        written = std::snprintf(buffer, sizeof(buffer), "%.1f", rounded);
+        // Converting rounded tenths to an integer also suppresses "-0.0".
+        writeTenths(result.data(), end,
+                    static_cast<int>(std::round(*value * 10.0)));
     }
-    if (written <= 0 || static_cast<std::size_t>(written) >= sizeof(buffer)) {
-        return "+OVF";
-    }
-    return buffer;
+    return result;
 }
 
-// Age of the last valid sample in whole seconds, "--" when unknown.
-std::string diagnosticAgeText(const std::optional<std::uint64_t>& ageMs) {
-    if (!ageMs.has_value()) return "--";
-    return std::to_string(*ageMs / 1000U) + " s";
+TemperatureText diagnosticAgeText(
+    const std::optional<std::uint64_t>& ageMs) noexcept {
+    if (!ageMs.has_value()) return {"--"};
+    TemperatureText result{};
+    auto* out = std::to_chars(result.data(), result.data() + result.size(),
+                              *ageMs / 1000U)
+                    .ptr;
+    *out++ = ' ';
+    *out = 's';
+    return result;
+}
+
+std::size_t visibleRowCount(std::size_t count, std::size_t first) noexcept {
+    return std::min(count - std::min(count, first),
+                    kFermentationUiListVisibleRows);
 }
 
 constexpr FermentationTemperatureRole kDiagnosticRoles[] = {
@@ -304,6 +335,71 @@ constexpr FermentationTemperatureRole kDiagnosticRoles[] = {
 static_assert(
     kFermentationUiDiagnosticsRowCount == 3U + 2U * std::size(kDiagnosticRoles),
     "diagnostics rows: three fixed rows and two per temperature role");
+
+struct DiagnosticSensorRow {
+    FermentationTemperatureRole role;
+    const TemperatureView* view;
+    bool showsAge;
+
+    [[nodiscard]] const char* qualityTextId() const noexcept {
+        return view != nullptr ? temperatureQualityTextId(*view)
+                               : "unavailable";
+    }
+
+    [[nodiscard]] device_platform::ThemeToken tone() const noexcept {
+        return view != nullptr && view->quality.quality ==
+                                      device_platform::SensorQuality::Valid
+                   ? device_platform::ThemeToken::TextPrimary
+                   : device_platform::ThemeToken::StatusWarning;
+    }
+
+    [[nodiscard]] TemperatureText age() const noexcept {
+        return diagnosticAgeText(view != nullptr
+                                     ? view->quality.lastValidSampleAgeMs
+                                     : std::nullopt);
+    }
+
+    [[nodiscard]] std::array<DiagnosticValueText, 3> values() const noexcept {
+        if (view == nullptr) {
+            const auto missing = diagnosticValueText(std::nullopt);
+            return {missing, missing, missing};
+        }
+        return {diagnosticValueText(view->quality.rawCelsius),
+                diagnosticValueText(view->quality.correctedCelsius),
+                diagnosticValueText(view->quality.filteredCelsius)};
+    }
+};
+
+constexpr std::size_t kFirstDiagnosticSensorRow = 3U;
+
+DiagnosticSensorRow diagnosticSensorRow(const FermentationUiSnapshot& snapshot,
+                                        std::size_t row) noexcept {
+    const auto sensorRow = row - kFirstDiagnosticSensorRow;
+    const auto role = kDiagnosticRoles[sensorRow / 2U];
+    const TemperatureView* view = nullptr;
+    for (const auto& candidate : snapshot.temperatures) {
+        if (candidate.role == role) view = &candidate;
+    }
+    return {role, view, sensorRow % 2U == 0U};
+}
+
+// Home tile heading: "status" only for a qualified Valid role, otherwise the
+// quality label of the role. Shared by the tile and the Home render key, so
+// the key changes exactly when the visible heading changes.
+[[nodiscard]] const char* homeTileHeadingId(
+    const TemperatureView& view) noexcept {
+    const bool valid =
+        view.basis == TemperatureValueBasis::Qualified &&
+        view.quality.quality == device_platform::SensorQuality::Valid;
+    return valid ? "status" : temperatureQualityTextId(view);
+}
+
+device_platform::ThemeToken temperatureStatusTone(
+    const TemperatureView& view) noexcept {
+    return view.quality.quality == device_platform::SensorQuality::Valid
+               ? device_platform::ThemeToken::TextSecondary
+               : device_platform::ThemeToken::StatusWarning;
+}
 
 // One visible diagnostics row (absolute row index in [0, row count)). Rows 0-2
 // are label/value rows; every sensor value row (second row per role) carries
@@ -323,7 +419,7 @@ void addDiagnosticsRow(
             {kContentRowLeft, top, kContentRowWidth,
              static_cast<std::uint16_t>(kContentRowHeight - 2U)},
             ThemeToken::Surface);
-    if (row < 3U) {
+    if (row < kFirstDiagnosticSensorRow) {
         const char* label = row == 0U   ? "label-reset-cause"
                             : row == 1U ? "label-fault-code"
                                         : "label-state";
@@ -385,30 +481,17 @@ void addDiagnosticsRow(
         }
         return;
     }
-    const auto sensorRow = row - 3U;
-    const auto role = kDiagnosticRoles[sensorRow / 2U];
-    const TemperatureView* view = nullptr;
-    for (const auto& candidate : snapshot.temperatures) {
-        if (candidate.role == role) view = &candidate;
-    }
-    const bool valid =
-        view != nullptr &&
-        view->quality.quality == device_platform::SensorQuality::Valid;
-    const auto tone =
-        valid ? ThemeToken::TextPrimary : ThemeToken::StatusWarning;
-    const auto qualityKey = view != nullptr
-                                ? sensorQualityTextKey(view->quality.quality)
-                                : fermentationTextKey("unavailable");
-    if (sensorRow % 2U == 0U) {
+    const auto sensor = diagnosticSensorRow(snapshot, row);
+    const auto role = sensor.role;
+    const auto tone = sensor.tone();
+    const auto qualityKey = fermentationTextKey(sensor.qualityTextId());
+    if (sensor.showsAge) {
         addText(commands, packs, locale, temperatureRoleTextKey(role),
                 {12U, textTop, 112U, kLine}, ThemeToken::TextPrimary,
                 ThemeToken::Surface);
         addText(commands, packs, locale, qualityKey,
                 {128U, textTop, 84U, kLine}, tone, ThemeToken::Surface);
-        addRawText(commands, {216U, textTop, 92U, kLine},
-                   view != nullptr
-                       ? diagnosticAgeText(view->quality.lastValidSampleAgeMs)
-                       : std::string("--"),
+        addRawText(commands, {216U, textTop, 92U, kLine}, sensor.age().data(),
                    ThemeToken::TextSecondary, ThemeToken::Surface);
         return;
     }
@@ -419,16 +502,12 @@ void addDiagnosticsRow(
             tone, ThemeToken::Surface);
     const char* const labels[3] = {"value-raw", "value-corrected",
                                    "value-filtered"};
-    const std::optional<double> values[3] = {
-        view != nullptr ? view->quality.rawCelsius : std::nullopt,
-        view != nullptr ? view->quality.correctedCelsius : std::nullopt,
-        view != nullptr ? view->quality.filteredCelsius : std::nullopt};
+    const auto values = sensor.values();
     constexpr std::uint16_t kValueLeft[3] = {136U, 194U, 252U};
     constexpr std::uint16_t kValueWidth[3] = {56U, 56U, 60U};
     for (std::size_t index = 0U; index < 3U; ++index) {
         addLabeledRawText(
-            commands, packs, locale, labels[index],
-            diagnosticValueText(values[index]),
+            commands, packs, locale, labels[index], values[index].data(),
             {kValueLeft[index], textTop, kValueWidth[index], kLine}, tone,
             ThemeToken::Surface);
     }
@@ -788,16 +867,17 @@ RepresentativeScreen makeRepresentativeScreen(
                 device_platform::ThemeToken::StatusInformation,
                 device_platform::ThemeToken::Canvas);
 
-        const auto temperatureCount =
-            std::min<std::size_t>(snapshot.temperatures.size(), 3U);
-        for (std::size_t index = 0U; index < temperatureCount; ++index) {
+        const auto count = visibleRowCount(snapshot.temperatures.size(), 0U);
+        for (std::size_t index = 0U; index < count; ++index) {
             const auto left = static_cast<std::uint16_t>(8U + index * 104U);
             addFill(commands, {left, 68U, 96U, 48U},
                     device_platform::ThemeToken::Surface);
-            addText(commands, textPacks, locale, appKey("status"),
+            const auto& view = snapshot.temperatures[index];
+            addText(commands, textPacks, locale,
+                    appKey(homeTileHeadingId(view)),
                     {static_cast<std::uint16_t>(left + 4U), 72U, 88U,
                      RepresentativeScreen::kTextLineHeight},
-                    device_platform::ThemeToken::TextSecondary,
+                    temperatureStatusTone(view),
                     device_platform::ThemeToken::Surface);
             commands.push_back({ScreenDrawKind::Text,
                                 {static_cast<std::uint16_t>(left + 4U), 90U,
@@ -1388,12 +1468,9 @@ RepresentativeScreen makeRepresentativeScreen(
             // currentIndex + r (same geometry as the other lists, no touch
             // target). The value stays "--.- C" without a sensor producer.
             const auto first = screen.workspace.pager.currentIndex;
-            const auto rowCount =
-                std::min<std::size_t>(snapshot.temperatures.size() > first
-                                          ? snapshot.temperatures.size() - first
-                                          : 0U,
-                                      kFermentationUiListVisibleRows);
-            for (std::size_t index = 0U; index < rowCount; ++index) {
+            const auto count =
+                visibleRowCount(snapshot.temperatures.size(), first);
+            for (std::size_t index = 0U; index < count; ++index) {
                 const auto& temperature = snapshot.temperatures[first + index];
                 const auto top = static_cast<std::uint16_t>(
                     kContentRowTop + index * kContentRowHeight);
@@ -1420,13 +1497,10 @@ RepresentativeScreen makeRepresentativeScreen(
                      temperatureText(temperature),
                      {}});
                 addText(commands, textPacks, locale,
-                        sensorQualityTextKey(temperature.quality.quality),
+                        temperatureQualityTextKey(temperature),
                         {204U, textTop, 104U,
                          RepresentativeScreen::kTextLineHeight},
-                        temperature.quality.quality ==
-                                device_platform::SensorQuality::Valid
-                            ? device_platform::ThemeToken::TextSecondary
-                            : device_platform::ThemeToken::StatusWarning,
+                        temperatureStatusTone(temperature),
                         device_platform::ThemeToken::Surface);
             }
         } else if (screen.workspace.page == FermentationUiPage::Status) {
@@ -1561,11 +1635,8 @@ RepresentativeScreen makeRepresentativeScreen(
             // #28 D1: read-only window over the fixed diagnostics rows, same
             // geometry as the Technical page (no touch target per row).
             const auto first = screen.workspace.pager.currentIndex;
-            const auto rowCount = std::min<std::size_t>(
-                kFermentationUiDiagnosticsRowCount > first
-                    ? kFermentationUiDiagnosticsRowCount - first
-                    : 0U,
-                kFermentationUiListVisibleRows);
+            const auto rowCount =
+                visibleRowCount(kFermentationUiDiagnosticsRowCount, first);
             for (std::size_t index = 0U; index < rowCount; ++index) {
                 addDiagnosticsRow(
                     commands, textPacks, locale, snapshot, first + index,
@@ -1774,6 +1845,55 @@ std::uint64_t localeFingerprint(
     return hash;
 }
 
+namespace {
+
+void fillTemperatureRenderKey(ScreenRenderKey& key,
+                              const FermentationUiSnapshot& snapshot,
+                              std::size_t first) noexcept {
+    if (key.page == FermentationUiPage::Diagnostics) {
+        const auto count =
+            visibleRowCount(kFermentationUiDiagnosticsRowCount, first);
+        for (std::size_t index = 0U; index < count; ++index) {
+            if (first + index < kFirstDiagnosticSensorRow) continue;
+            const auto sensor = diagnosticSensorRow(snapshot, first + index);
+            auto& row = key.temperatureRows[index];
+            row.role = sensor.role;
+            row.qualityTextId = sensor.qualityTextId();
+            row.qualityTone = sensor.tone();
+            if (sensor.showsAge) {
+                row.values = sensor.age();
+            } else {
+                const auto values = sensor.values();
+                static_assert(sizeof(values) == sizeof(row.values));
+                auto out = row.values.begin();
+                for (const auto& value : values) {
+                    out = std::copy(value.begin(), value.end(), out);
+                }
+            }
+        }
+        return;
+    }
+    const bool technical = key.page == FermentationUiPage::Technical;
+    if (!technical && key.page != FermentationUiPage::Home) return;
+
+    if (!technical) first = 0U;
+    const auto count = visibleRowCount(snapshot.temperatures.size(), first);
+    // Technical displays the full item count and derives its slot enablement
+    // from that count. Home only displays the number of visible tiles.
+    key.temperatureCount = technical ? snapshot.temperatures.size() : count;
+    for (std::size_t index = 0U; index < count; ++index) {
+        const auto& view = snapshot.temperatures[first + index];
+        auto& row = key.temperatureRows[index];
+        row.values = formatCelsius(view.valueCelsius);
+        if (technical) row.role = view.role;
+        row.qualityTextId = technical ? temperatureQualityTextId(view)
+                                      : homeTileHeadingId(view);
+        row.qualityTone = temperatureStatusTone(view);
+    }
+}
+
+}  // namespace
+
 ScreenRenderKey makeScreenRenderKey(
     const FermentationUiSnapshot& snapshot,
     const FermentationTouchWorkspace& workspace,
@@ -1807,6 +1927,7 @@ ScreenRenderKey makeScreenRenderKey(
     key.timeZoneOffsetMinutes =
         presentation.timeZoneRule().standardOffsetMinutes;
     key.accessPointRevision = accessPointRevision;
+    fillTemperatureRenderKey(key, snapshot, workspace.pagerIndex());
     return key;
 }
 
