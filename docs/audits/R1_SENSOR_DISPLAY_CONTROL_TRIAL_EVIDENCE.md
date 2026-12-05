@@ -2,13 +2,13 @@
 
 Plan: `docs/tasks/r1-sensor-display-and-control-trial-plan.md`, PR #221.
 
-| Gegenstand | Aktueller Stand (S8a/S9, 2026-12-03) |
+| Gegenstand | Stand |
 |---|---|
 | Plan | Revision 4 mit B1, D8 (Owner) auf Plan-SHA `42819f9aad6b84838c94ca4cd57c92abc172edc2`; D1 für S1–S6 bleibt an Rev. 2 `ae68a14ef611cf69b3765a2438b90ab0840107c5` gebunden |
 | Umsetzung / Build-Source | S8a `c16e3c3c20829303fb6da96bb132b481a6fd795b`; Build-Source `e7077a4f72045eee3b7b3ca7d97cb2e9ecff734e` |
 | Historisches C0 | Image `bbaaa7643fc60786eeeb9b44daa3ffddcae8643d6bf88b06dd5c844f86004cec` am 2026-12-02 geflasht (App-only): **`C0=NOT_PASS`**. G-T/G-C0 galten nur für diesen Hash |
 | C0-Wiederholung 2026-12-03 | Baseline `debe6e8f…` und S8a `ad99beb5…` app-only geflasht: **`C0_RETEST=NOT_PASS`** (erneuter Whitescreen mit S8a in der Bediensitzung); ruhige Ansicht gemessen; S8a ist auf dem Gerät |
-| S10 (Anzeige bei Sensorausfall) | Plan Rev. 5 mit B1, D10 auf `e3d030bb407db09242cb6faf5adc76073134f135`; umgesetzt auf `a9c594a78e69c16de161407ec9237981c4c26179`, digital geprüft, **nicht geflasht**, Review offen |
+| S10 (Anzeige bei Sensorausfall) | Plan Rev. 5 mit B1, D10 auf `e3d030bb407db09242cb6faf5adc76073134f135`; umgesetzt auf `a9c594a78e69c16de161407ec9237981c4c26179`, digital geprüft, **nicht geflasht**; Software-Review `PASS` auf `7e708a8` (laut Owner-Auftrag vom 2026-12-05); [Abnahmestand](#s10c0--artefaktprüfung-und-abnahmestand-2026-12-05) |
 | Parameter und weitere Gates | Trial-Werte im Profil `PROPOSAL_NOT_APPROVED`; `G-P1`, `G-P2`, `G-C1`, `G-C2` `NOT_GRANTED` |
 | Review S8a/S9 | Review-HEAD `ea08938b129f02347615e2f0a7cd3f84939d0532`: `INDEPENDENT_FULL_REVIEW=PASS`, `FIX_VERIFICATION=PASS`, `OPEN_BLOCKERS=0`, `KISS_REVIEW=PASS` (Quelle: Owner-Auftrag vom 2026-12-03; auf GitHub kein eigener Review-Eintrag zu diesem HEAD) |
 | Software-Review Folgestand | Review-HEAD `305ab3fc119f60c1ddda4c028869f72dba280883`: Software-Review `PASS`, keine offenen Software-Blocker (laut Owner-Auftrag) |
@@ -650,3 +650,82 @@ Nicht ausgeführt: Gerätenachweis, esp-clang-Analyse aus dem Pre-Ready-Lauf, Pr
 **Weiter offen:** Whitescreen, `nvs`-Hashabweichung, Geräte- und Webnachweise,
 `status=Ok` mit 112,125 °C am Treiber-/Samplingpfad und dessen Wirkung auf S6.
 `C0=NOT_PASS`, `ACTUATOR_RELEASE=NO`. Auf dem Gerät ist weiterhin S8a (`ad99beb5…`).
+
+## S10/C0 – Artefaktprüfung und Abnahmestand 2026-12-05
+
+Auftrag „PR #221 – S10/C0: Geräteabnahme der Anzeige“. Review-HEAD
+`7e708a80535371028b8e3c7431158ac57977fe2d`; S10-Software-Review `PASS` ohne offene
+Software-Blocker laut Auftrag (auf GitHub kein eigener Review-Eintrag zu diesem HEAD).
+Der Owner meldet Anwesenheit und Bereitschaft des Aufbaus. Dadurch ist keine
+Voraussetzung aus Gatepaket §4 verifiziert und kein Gate erteilt.
+
+**Kein Gerätezugriff durch den Agenten:** Der bekannte Aufbau ist integriert. Kein
+Flash, kein Lesen vom Gerät, kein Öffnen des seriellen Ports.
+
+### Artefakte (ohne Rebuild der Images)
+
+| Prüfung | Ergebnis |
+|---|---|
+| `s10/SHA256SUMS` (SHA-256 `caae81383a6163cabd71d3b3a809a2f0d90025d393af6ed4aade73ab35e035e6`) und `SHA256SUMS-native-clean` | alle Einträge `OK` |
+| App SHA-256 / Größe | `ec686f4b4bccfc897138a3901a607b2df811665dd65b3ab60e15580b0243cd6b` / 1840240 B |
+| `esptool` 5.3.1 `image-info` (offline) | Version `a9c594a`, ESP-IDF `v6.1`, Build 2026-12-03 21:52:01, Checksumme und angehängter Hash gültig |
+| ELF-SHA-256 im Deskriptor gleich lokaler ELF | `3a48e893924b15c2e78aaa0c9873b974b4c0a1ae4f72dbd4809af44ad352f2f1`, gleich |
+| Partitionstabelle (Build-Kopie) | `d7f180e4ea98d457222bf134454694937dc7d3ca31a80623765ad5d18d7ccd9d`; installierte Tabelle nicht gelesen |
+| Source-Bindung `a9c594a..7e708a8` | keine Änderung unter `main`, `lib`, `scripts`, `include`, `src`, `CMakeLists.txt`, `platformio.ini`, `sdkconfig.defaults*`, `partitions`, `dependencies.lock`, `test`; nur drei Dateien unter `docs/` |
+
+Nicht geprüft: Gleichheit mit dem aktuellen Build-Verzeichnis, `sdkconfig`-Hash des S10-Builds.
+
+### Digitale Läufe am 2026-12-05 (HEAD `7e708a8`, sauberer Baum)
+
+| Lauf | Ergebnis | Log-SHA-256 |
+|---|---|---|
+| 15 gezielte native Suiten (Anzeigegültigkeit, Rohanzeige, Qualität, Identität, Commissioning, Evidenz, DS18B20-Sampling, UI-Modelle, Touch-UI, Press-Dispatcher, Renderergrenze, Allokationen, Web-Routen, Raw-Touch, Regelkette) | 550/550 PASS | `14c44431254620792b9e1f718f8aa514b90616257be9ff192f0e6c48de5f5e2f` |
+| Web-Polling-Runner (simuliertes Netz, keine Browser-Hardware) | 95/95 PASS | `d3ecc529637d7c2c3a6108fe32c993ead9377693b60e9d35a55192d19256d912` |
+| Host-LVGL-Replay (Rezept aus S8a, nur Zielverzeichnis angepasst; LVGL 9.6.0~1 mit `LV_CONF_SKIP`) | 7/7 PASS | `d2cbc56bbe02ef72892f19f02112be11652348ded1e4f3dd907e5f5d9f470db4` |
+
+Logs: `../hw-evidence-pr221/s10/c0-2026-12-05/`, `SHA256SUMS`
+(`3dd91abcb5752c9d601447ed0c9e02d537314a5c63cfa5823434035bf7562d21`). Der Replay prüft
+die Widget-Schicht, nicht Panel, Treiber oder ESP-IDF-Konfiguration. Die Gesamtsuite
+1960/1960 vom S10-Stand wurde nicht wiederholt.
+
+### Bewertung gegen den C0-Vertrag
+
+„S8a“ ist ein Gerätenachweis eines anderen Images und kein S10-Nachweis. S10 ändert
+Projektion und Home-Darstellung; frühere Beobachtungen dazu werden nicht übertragen.
+
+| Kriterium | Digital (S10) | Gerät (Referenz S8a, 2026-12-03) | S10 am Gerät | Offen / Messgrenze |
+|---|---|---|---|---|
+| Home | PASS (T1–T8, DE/EN/ES) | Home vollständig; alter Wert ohne Warnung bei Ausfall (durch S10 adressiert) | `NOT_RUN` | Label, Warnton und `--.- C` am Panel |
+| Technical | PASS (Screenmodell T1–T8) | nicht eigens belegt | `NOT_RUN` | |
+| Diagnose | PASS (UI-Modelle; von S10 unverändert) | Seiten 3/9, 5/9, 6/9; `Fehler` und Wiederkehr fotografiert | `NOT_RUN` | |
+| `Valid` / `Stale` / `Failed` | PASS (Fixtures) | `gueltig` und `Fehler` gesehen; `Stale` nicht belegt | `NOT_RUN` | |
+| Wiedererkennung | PASS (Fixtures T4, T7, Sensoridentität) | Produkt nach Wiederanstecken `Ok`/`gueltig` | `NOT_RUN` | |
+| Rollenzuordnung | PASS (Commissioning-/Identitätstests) | Produkt und Kühlkörper durch Anwärmen; Schrankluft nur durch Ausschluss | `NOT_RUN` | eindeutiger Schrankluft-Nachweis |
+| Web-API | PASS (`stale`/`failed`: `valid=false`, `valueCelsius=null`) | `NOT_RUN` | `NOT_RUN` | Antwort mit UART-Zeitbezug |
+| Browseranzeige | simuliert 95/95 | `NOT_RUN` | `NOT_RUN` | reale Browseranzeige |
+| Touch | Fixtures PASS | Ownerurteil: flüssig, leichte Verzögerung wie früher | `NOT_RUN` | keine Zeitmessung; Baseline-Touch `NOT_RUN` |
+| Seitenwechsel | Replay PASS | bedient, nicht gemessen | `NOT_RUN` | Vergleich nach Plan §8.2, Diagnose-Pager |
+| Displaystabilität | nicht digital belegbar | **Whitescreen** | `NOT_RUN` | siehe unten |
+| UART / Heartbeat | – | ruhig 1000/1010/1040 ms; Bediensitzung 1000/1020/1310 ms | `NOT_RUN` | |
+| Heap | – | ruhig Tiefststand 22532/21192 B; Bediensitzung 14384 B | `NOT_RUN` | Reservebewertung durch Owner offen |
+| Stack | ELF-Strukturgrößen S8a→S10 unverändert (statisch) | Main-HWM ruhig 7376 B; Bediensitzung 5600 B | `NOT_RUN` | statisches Indiz, keine Messung |
+| LVGL | Replay und 0-Allokations-Test PASS | ruhig 0 Vollaufbauten; Pool-Peak 13844 B, Bediensitzung 15816 B; kein RAM-Skip | `NOT_RUN` | |
+
+Die S8a-Referenz und die Baseline `debe6e8f…` werden weiterverwendet.
+
+### Offene Befunde (unverändert)
+
+- **Whitescreen:** intermittierend, bei zwei von drei dokumentierten Trennungen des
+  Produktfühlers; Ursache offen. Die dritte Trennung ohne Auftreten schließt ihn nicht.
+- **112,125 °C mit `status=Ok`:** S10 verhindert den Wert auf Home und Technical
+  (T2/T3, digital). Treiber-/Samplingpfad und Wirkung auf S6 bleiben offen.
+- **`nvs`-Abweichung** im Baseline-Lauf: `phy_init`-Erklärung nicht bewiesen.
+- Startverhalten nach 12-V-Aus/Ein (erst nach EN-Reset): nicht untersucht.
+
+In den digitalen Läufen dieses Tages ist kein neuer Softwarefehler aufgetreten; kein
+Code geändert.
+
+**Ergebnis:** `S10_ARTIFACT_VERIFICATION=PASS`, `S10_DIGITAL_ACCEPTANCE=PASS` (im oben
+genannten Umfang), `S10_DEVICE_ACCEPTANCE=NOT_RUN`, **`C0=NOT_PASS`**. Nächster Schritt:
+Fachperson nach [Gatepaket](R1_C0_GATE_PACKAGE.md) §4–§6. `C1=NOT_RUN`, `C2=BLOCKED`,
+`ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `PRE_READY_LOCAL_GATES=NOT_RUN`.
