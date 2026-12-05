@@ -1,14 +1,14 @@
 # R1 – Temperaturanzeige, Firmware-Temperaturschutz und erster integrierter Regelversuch (Plan, Revision 5 mit Korrektur B1)
 
-Status **Revision 5 mit Korrektur B1 (S10) zur Plan-Fix-Verification und anschliessenden
-Ownerfreigabe der exakten Plan-SHA (D10 offen)**.
-S1–S6 sind nach Rev. 2 (`ae68a14ef611cf69b3765a2438b90ab0840107c5`, D1), S8a und S9
-nach Rev. 4 (`42819f9aad6b84838c94ca4cd57c92abc172edc2`, D8) umgesetzt und reviewt.
-Zur Freigabe steht allein S10 (§5.2): Anzeigewert auf Home und Statusseite, Qualitätslabel
-auf Home und ein Herkunftsmerkmal im Qualitäts-Snapshot von `device_platform`. Bis D10 keine
-Produktcodeänderung. C0-Läufe 2026-12-02 und 2026-12-03 `NOT_PASS`;
+Status **Revision 5 mit Korrektur B1; S10 unter D10 auf
+`e3d030bb407db09242cb6faf5adc76073134f135` freigegeben und umgesetzt.** Für den Abschluss von
+PR #221 gilt der [Nachtrag zum Scopeabschluss](#nachtrag-2026-12-05--ownerentscheid-zum-scopeabschluss-von-pr-221):
+S1–S10 und C0 mit akzeptierten Abweichungen; C1 und C2 bleiben offene, separate Schritte.
+S1–S6 wurden nach Rev. 2 (`ae68a14ef611cf69b3765a2438b90ab0840107c5`, D1), S8a und S9 nach
+Rev. 4 (`42819f9aad6b84838c94ca4cd57c92abc172edc2`, D8) umgesetzt und reviewt. C0-Läufe
+2026-12-02 und 2026-12-03 `NOT_PASS`.
 `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`, `C2_PHYSICAL_PRECONDITIONS=NOT_VERIFIED`.
-[Evidence](../audits/R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#c0-gerätevergleich-nach-plan-8182)
+[Evidence](../audits/R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#s10c0--realer-gerätenachweis-2026-12-05)
 
 Basis: `origin/main` `124418acfbe61b364c416261d476e3b80b5f4840` (Merge PR #220;
 Issue #190 `CLOSED`). Betroffene bestehende Issues: #32, #33, #34, #35; spaetere
@@ -881,3 +881,44 @@ fehlender produktiver Fault-Reset bleibt ausdruecklich offen (#35/#36).
   Trial-Image/Versuch), Schutzgrenzen und Abloesebedingung durch #34/#35 dokumentiert;
   die konkreten Zahlen erscheinen erstmals im S5-/S6-Commit nach den digitalen
   Validierungstests und werden am jeweiligen Gate vom Owner freigegeben.
+
+## Nachtrag 2026-12-05 – Ownerentscheid zum Scopeabschluss von PR #221
+
+Quelle: Owner-Auftrag „PR #221 – Scopeabschluss nach C0 und Pre-Ready“ vom 2026-12-05,
+Ausgangs-HEAD `fe6d58dabce9dea991592acdc026e39f0b02b8aa`. Der Nachtrag ist keine neue
+Planrevision; der genehmigte Implementierungsplan bleibt
+`e3d030bb407db09242cb6faf5adc76073134f135`. Er ändert allein den Abschlussumfang von
+PR #221 und geht den Abschnitten §1, §8, §10 und §11 vor, soweit sie C1 und C2 als Teil
+dieses PR führen. Wortlaut:
+
+> Der Owner genehmigt den Abschluss von PR #221 nach dem bisherigen Softwareumfang S1–S10 und der C0-Abnahme mit akzeptierten Abweichungen. C1 und C2 werden aus dem Abschlussumfang dieses PR herausgelöst und als separate, offene Inbetriebnahmeschritte weitergeführt. Das ist keine Freigabe der Aktoren, keine vollständige technische C0-Abnahme und keine Freigabe eines Regelversuchs.
+
+**Stand beim Abschluss.** Software-Review und abschließende Evidence-Fix-Verification
+`PASS`, keine offenen Software- oder Dokumentationsblocker (laut Owner-Auftrag).
+`C0_TECHNICAL_EVIDENCE=PARTIAL`, `C0_OWNER_ACCEPTANCE=ACCEPTED_WITH_DEVIATIONS`,
+`P1_OWNER_DECISION=ACCEPTED_WITH_DEVIATIONS`, `C1=NOT_RUN`, `C2=BLOCKED`,
+`ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`. `G-P1`, `G-P2`, `G-C1` und `G-C2` sind
+`NOT_GRANTED`. Die offenen C0-Abweichungen bleiben wie in der
+[Evidence](../audits/R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#offene-punkte-nach-dem-gerätelauf)
+geführt offen.
+
+**Zuordnung des offenen Umfangs** (nach §8 und §9). Nichts davon gilt durch den
+Softwareabschluss als bestanden oder erledigt.
+
+| Issue | Weitergeführter offener Umfang |
+|---|---|
+| #32 | C1 (`HW-R1-C1`, `NOT_RUN`) unter `G-P1` und `G-C1`, Peltier-Leistungspfad stromlos: Programmstart mit C1-Parametern inkl. Thermalschutzkonfiguration, echte `ControlRequest`, Planner→Driver-Signale, produktive Lüfteransteuerung, Außenlüfter-Nachlauf, Fail-closed bei Sensorverlust und Trip, Admission G4 |
+| #33 | C2 (`HW-R1-C2`, `NOT_RUN`) für BTS7960/Peltier: Heiz-/Kühlanforderung, Richtungswechsel/Totzeit, Sicherheitsabschaltung, C2-Vorbedingungen (a)–(d) aus §8; offene `HW-33-01` bis `-05` gemäß §9 |
+| #34 | C2, thermischer Anteil: Sollwert erreichen und halten mit dokumentierten Messdaten, im Rahmen von Sensorvergleich, Offsets und thermischer Grundvermessung |
+| #35 | Parameter und Grenzen für C1 und C2 (`G-P1`, `G-P2`), einschließlich Thermalschutzgrenzen; die Trial-Werte bleiben `PROPOSAL_NOT_APPROVED`. Der offene produktive Fault-Reset bleibt bei #35/#36 |
+| #36 / #37 | weitere Systemqualifikation (vollständige Fehlerinjektionen, Dauerlauf); bleiben offen |
+
+Jeder weitere Flash benötigt eine eigene Hash-Bindung (G-T); `G-T`/`G-C0` für S10 sind
+verbraucht. Die Sicherheitsbeurteilung der Hardware bleibt bei einer qualifizierten
+erwachsenen Fachperson. Der Abschluss umfasst keine Gerätearbeiten, keinen Flash und keine
+Aktorversuche.
+
+**Reihenfolge nach dem Merge.** Zuerst
+[#222](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/222) als
+eigenständiger nächster UI-Schnitt; danach die ausstehenden Inbetriebnahme- (#32–#35) und
+Qualifikationsschritte (#36/#37) separat.
