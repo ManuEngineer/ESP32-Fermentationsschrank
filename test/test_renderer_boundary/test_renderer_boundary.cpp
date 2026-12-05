@@ -1712,6 +1712,72 @@ void test_network_page_missing_softap_info_is_explicit() {
     TEST_ASSERT_EQUAL_UINT64(0U, screen.localNetworkInfoFingerprint);
 }
 
+// #222 T222-07: Home in every sensor state and locale. Texts never overlap,
+// stay above the bottom slots, the tiles stay above the label row, and Home
+// content offers no touch target.
+void test_issue222_home_geometry_in_every_state_and_locale() {
+    using device_platform::SensorQuality;
+    using fermentation::FermentationTemperatureRole;
+    std::vector<fermentation::FermentationUiSnapshot> states;
+    for (const auto quality :
+         {SensorQuality::Valid, SensorQuality::Stale, SensorQuality::Failed}) {
+        fermentation::FermentationUiSnapshot snapshot;
+        snapshot.home.mode = fermentation::FermentationHomeMode::Standby;
+        for (const auto role : {FermentationTemperatureRole::CabinetAir,
+                                FermentationTemperatureRole::Product,
+                                FermentationTemperatureRole::Cooling}) {
+            fermentation::TemperatureView view;
+            view.role = role;
+            view.valueCelsius = -127.9;
+            view.quality.quality = quality;
+            snapshot.temperatures.push_back(view);
+        }
+        states.push_back(snapshot);
+        for (auto& view : snapshot.temperatures) {
+            view.basis = fermentation::TemperatureValueBasis::RawUnqualified;
+        }
+        states.push_back(snapshot);
+    }
+    states.push_back({});
+    states.back().home.mode = fermentation::FermentationHomeMode::Standby;
+
+    const auto packs = fermentation::makeFermentationUiTextPacks();
+    for (const auto& snapshot : states) {
+        for (const char* locale : {"de", "en", "es"}) {
+            fermentation::FermentationTouchWorkspace workspace;
+            const auto screen = fermentation::main_ui::makeRepresentativeScreen(
+                snapshot, workspace, packs, device_platform::LocaleId{locale});
+            std::vector<device_platform::DisplayRect> texts;
+            for (const auto& command : screen.commands) {
+                assertWithinDisplay(command.rect);
+                if (command.rect.top == 62U) {
+                    TEST_ASSERT_LESS_THAN_UINT16(
+                        128U, command.rect.top + command.rect.height);
+                }
+                if (command.kind !=
+                        fermentation::main_ui::ScreenDrawKind::Text ||
+                    command.rect.top < 34U || command.rect.top >= 200U ||
+                    command.text.empty()) {
+                    continue;
+                }
+                TEST_ASSERT_LESS_OR_EQUAL_UINT16(
+                    200U, command.rect.top + command.rect.height);
+                for (const auto& other : texts) {
+                    TEST_ASSERT_FALSE(overlaps(other, command.rect));
+                }
+                texts.push_back(command.rect);
+            }
+            for (std::uint16_t y = 40U; y < 200U; y += 4U) {
+                for (std::uint16_t x = 4U; x < 320U; x += 12U) {
+                    TEST_ASSERT_FALSE(
+                        fermentation::main_ui::targetAt(screen, x, y)
+                            .has_value());
+                }
+            }
+        }
+    }
+}
+
 }  // namespace
 
 // The native test target does not compile the ESP-IDF main component.  Include
@@ -3363,6 +3429,7 @@ int main() {
     RUN_TEST(test_all_pages_draw_vector_stays_within_structural_bound);
     RUN_TEST(
         test_representative_screen_uses_existing_workspace_and_three_locales);
+    RUN_TEST(test_issue222_home_geometry_in_every_state_and_locale);
     RUN_TEST(test_bottom_press_returns_existing_target);
     RUN_TEST(test_network_header_target_matches_rendered_status_icon_rect);
     RUN_TEST(test_empty_home_omits_empty_pager_and_messages_pager_is_rendered);

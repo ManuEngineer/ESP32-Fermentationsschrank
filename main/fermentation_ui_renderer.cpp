@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <iterator>
 #include <limits>
 #include <optional>
@@ -20,6 +21,8 @@ namespace fermentation::main_ui {
 namespace {
 
 constexpr std::uint16_t kHeaderHeight = 32U;
+// Home: two tiles of 148 px at x=8 and x=164.
+constexpr std::uint16_t kHomeTilePitch = 156U;
 constexpr std::uint16_t kHeaderLocaleLeft = 188U;
 constexpr std::uint16_t kHeaderLocaleWidth = 32U;
 constexpr device_platform::DisplayRect kHeaderNetworkRect{
@@ -383,22 +386,82 @@ DiagnosticSensorRow diagnosticSensorRow(const FermentationUiSnapshot& snapshot,
     return {role, view, sensorRow % 2U == 0U};
 }
 
-// Home tile heading: "status" only for a qualified Valid role, otherwise the
-// quality label of the role. Shared by the tile and the Home render key, so
-// the key changes exactly when the visible heading changes.
-[[nodiscard]] const char* homeTileHeadingId(
-    const TemperatureView& view) noexcept {
-    const bool valid =
-        view.basis == TemperatureValueBasis::Qualified &&
-        view.quality.quality == device_platform::SensorQuality::Valid;
-    return valid ? "status" : temperatureQualityTextId(view);
-}
-
 device_platform::ThemeToken temperatureStatusTone(
     const TemperatureView& view) noexcept {
     return view.quality.quality == device_platform::SensorQuality::Valid
                ? device_platform::ThemeToken::TextSecondary
                : device_platform::ThemeToken::StatusWarning;
+}
+
+// What Home shows for one sensor role. Shared by the drawn tiles, the cooling
+// warning line and the Home render key, so the key changes exactly when the
+// visible content changes. Forming it never allocates.
+struct HomeSensorProjection {
+    TemperatureText value{};         // empty for the cooling warning line
+    std::string_view qualityTextId;  // empty: no warning, never from nullptr
+    device_platform::ThemeToken tone{
+        device_platform::ThemeToken::TextSecondary};
+};
+
+[[nodiscard]] const TemperatureView* findTemperature(
+    const FermentationUiSnapshot& snapshot,
+    FermentationTemperatureRole role) noexcept {
+    for (const auto& candidate : snapshot.temperatures) {
+        if (candidate.role == role) return &candidate;
+    }
+    return nullptr;
+}
+
+[[nodiscard]] bool hasDisplayValue(const TemperatureView& view) noexcept {
+    return view.valueCelsius.has_value() && std::isfinite(*view.valueCelsius);
+}
+
+// Empty only for a qualified Valid role with a value. A missing role or a
+// state without the value it promises is reported as unavailable.
+[[nodiscard]] std::string_view homeQualityTextId(
+    const TemperatureView* view) noexcept {
+    if (view == nullptr) return "unavailable";
+    const bool raw = view->basis == TemperatureValueBasis::RawUnqualified;
+    if (raw || view->quality.quality == device_platform::SensorQuality::Valid) {
+        if (!hasDisplayValue(*view)) return "unavailable";
+        return raw ? temperatureQualityTextId(*view) : std::string_view{};
+    }
+    return temperatureQualityTextId(*view);
+}
+
+[[nodiscard]] HomeSensorProjection homeTileProjection(
+    const FermentationUiSnapshot& snapshot,
+    FermentationTemperatureRole role) noexcept {
+    const auto* view = findTemperature(snapshot, role);
+    // A failed qualified role never shows a value.
+    const bool withheld =
+        view == nullptr ||
+        (view->basis == TemperatureValueBasis::Qualified &&
+         view->quality.quality == device_platform::SensorQuality::Failed);
+    HomeSensorProjection result;
+    result.value =
+        formatCelsius(withheld ? std::optional<double>{} : view->valueCelsius);
+    result.qualityTextId = homeQualityTextId(view);
+    if (!result.qualityTextId.empty()) {
+        result.tone = device_platform::ThemeToken::StatusWarning;
+    }
+    return result;
+}
+
+// The cooling-body sensor has no tile on Home. Its line names a disturbance
+// without a value; a fresh unqualified raw reading is no disturbance.
+[[nodiscard]] HomeSensorProjection homeCoolingWarningProjection(
+    const FermentationUiSnapshot& snapshot) noexcept {
+    const auto* view =
+        findTemperature(snapshot, FermentationTemperatureRole::Cooling);
+    HomeSensorProjection result;
+    result.tone = device_platform::ThemeToken::StatusWarning;
+    if (view == nullptr ||
+        view->basis != TemperatureValueBasis::RawUnqualified ||
+        !hasDisplayValue(*view)) {
+        result.qualityTextId = homeQualityTextId(view);
+    }
+    return result;
 }
 
 // One visible diagnostics row (absolute row index in [0, row count)). Rows 0-2
@@ -867,25 +930,39 @@ RepresentativeScreen makeRepresentativeScreen(
                 device_platform::ThemeToken::StatusInformation,
                 device_platform::ThemeToken::Canvas);
 
-        const auto count = visibleRowCount(snapshot.temperatures.size(), 0U);
-        for (std::size_t index = 0U; index < count; ++index) {
-            const auto left = static_cast<std::uint16_t>(8U + index * 104U);
-            addFill(commands, {left, 68U, 96U, 48U},
+        // Two role-bound tiles. Every state and locale produces the same
+        // command sequence, so a quality change is a partial update.
+        const auto warningText = [&](std::string_view qualityTextId) {
+            if (qualityTextId.empty()) return std::string{};
+            return std::string{kWarningSymbol} + " " +
+                   resolve(textPacks, locale, appKey(qualityTextId)).value;
+        };
+        constexpr std::pair<FermentationTemperatureRole, const char*> kTiles[] =
+            {{FermentationTemperatureRole::CabinetAir, "home-role-cabinet"},
+             {FermentationTemperatureRole::Product, "temperature-product"}};
+        for (std::size_t index = 0U; index < std::size(kTiles); ++index) {
+            const auto left =
+                static_cast<std::uint16_t>(8U + index * kHomeTilePitch);
+            const auto projection =
+                homeTileProjection(snapshot, kTiles[index].first);
+            addFill(commands, {left, 62U, 148U, 62U},
                     device_platform::ThemeToken::Surface);
-            const auto& view = snapshot.temperatures[index];
-            addText(commands, textPacks, locale,
-                    appKey(homeTileHeadingId(view)),
-                    {static_cast<std::uint16_t>(left + 4U), 72U, 88U,
+            addText(commands, textPacks, locale, appKey(kTiles[index].second),
+                    {static_cast<std::uint16_t>(left + 4U), 66U, 140U,
                      RepresentativeScreen::kTextLineHeight},
-                    temperatureStatusTone(view),
+                    device_platform::ThemeToken::TextSecondary,
                     device_platform::ThemeToken::Surface);
-            commands.push_back({ScreenDrawKind::Text,
-                                {static_cast<std::uint16_t>(left + 4U), 90U,
-                                 88U, RepresentativeScreen::kTextLineHeight},
-                                device_platform::ThemeToken::StatusInformation,
-                                device_platform::ThemeToken::Surface,
-                                temperatureText(snapshot.temperatures[index]),
-                                {}});
+            addRawText(commands,
+                       {static_cast<std::uint16_t>(left + 4U), 84U, 140U,
+                        RepresentativeScreen::kTextLineHeight},
+                       projection.value.data(),
+                       device_platform::ThemeToken::StatusInformation,
+                       device_platform::ThemeToken::Surface);
+            addRawText(commands,
+                       {static_cast<std::uint16_t>(left + 1U), 102U, 146U,
+                        RepresentativeScreen::kTextLineHeight},
+                       warningText(projection.qualityTextId), projection.tone,
+                       device_platform::ThemeToken::Surface);
         }
         addText(commands, textPacks, locale, appKey("messages"),
                 {8U, 128U, 88U, RepresentativeScreen::kTextLineHeight},
@@ -903,6 +980,18 @@ RepresentativeScreen makeRepresentativeScreen(
                 {224U, 128U, 88U, RepresentativeScreen::kTextLineHeight},
                 device_platform::ThemeToken::StatusInformation,
                 device_platform::ThemeToken::Canvas);
+        const auto cooling = homeCoolingWarningProjection(snapshot);
+        auto coolingLine = warningText(cooling.qualityTextId);
+        if (!coolingLine.empty()) {
+            coolingLine.insert(
+                std::strlen(kWarningSymbol) + 1U,
+                resolve(textPacks, locale, appKey("home-heatsink")).value +
+                    ": ");
+        }
+        addRawText(commands,
+                   {8U, 152U, 304U, RepresentativeScreen::kTextLineHeight},
+                   std::move(coolingLine), cooling.tone,
+                   device_platform::ThemeToken::Canvas);
     } else if (screen.workspace.page == FermentationUiPage::HeaderClock) {
         // The single shared time screen: trust state, canonical zone id and
         // the local time of the owner. It only shows existing values.
@@ -1873,21 +1962,36 @@ void fillTemperatureRenderKey(ScreenRenderKey& key,
         }
         return;
     }
-    const bool technical = key.page == FermentationUiPage::Technical;
-    if (!technical && key.page != FermentationUiPage::Home) return;
+    if (key.page == FermentationUiPage::Home) {
+        // Fixed layout (no pager): cabinet tile, product tile and the cooling
+        // warning line. A cooling value alone is not visible on Home.
+        static_assert(kFermentationUiListVisibleRows >= 3U,
+                      "Home needs three render key rows");
+        const HomeSensorProjection projections[] = {
+            homeTileProjection(snapshot,
+                               FermentationTemperatureRole::CabinetAir),
+            homeTileProjection(snapshot, FermentationTemperatureRole::Product),
+            homeCoolingWarningProjection(snapshot)};
+        for (std::size_t index = 0U; index < std::size(projections); ++index) {
+            auto& row = key.temperatureRows[index];
+            row.values = projections[index].value;
+            row.qualityTextId = projections[index].qualityTextId;
+            row.qualityTone = projections[index].tone;
+        }
+        return;
+    }
+    if (key.page != FermentationUiPage::Technical) return;
 
-    if (!technical) first = 0U;
     const auto count = visibleRowCount(snapshot.temperatures.size(), first);
     // Technical displays the full item count and derives its slot enablement
-    // from that count. Home only displays the number of visible tiles.
-    key.temperatureCount = technical ? snapshot.temperatures.size() : count;
+    // from that count.
+    key.temperatureCount = snapshot.temperatures.size();
     for (std::size_t index = 0U; index < count; ++index) {
         const auto& view = snapshot.temperatures[first + index];
         auto& row = key.temperatureRows[index];
         row.values = formatCelsius(view.valueCelsius);
-        if (technical) row.role = view.role;
-        row.qualityTextId = technical ? temperatureQualityTextId(view)
-                                      : homeTileHeadingId(view);
+        row.role = view.role;
+        row.qualityTextId = temperatureQualityTextId(view);
         row.qualityTone = temperatureStatusTone(view);
     }
 }

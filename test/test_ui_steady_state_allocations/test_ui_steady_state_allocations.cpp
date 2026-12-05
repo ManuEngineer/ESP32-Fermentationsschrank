@@ -276,23 +276,26 @@ void test_visible_sensor_changes_and_restore_after_render_failure() {
     TEST_ASSERT_TRUE(fixture.step());
 }
 
+// T222-06: the Home key follows the two tiles and the cooling warning line,
+// nothing else: one redraw per visible change, none (and no allocation) for
+// cooling values, diagnostic fields or an unchanged view.
 void test_home_key_tracks_the_quality_label_at_an_unchanged_value() {
     AppFixture fixture;
     CrossRolePlausibilityContext evidence;
-    evidence.air.fromQualityPipeline = true;
-    evidence.air.quality = device_platform::SensorQuality::Valid;
-    evidence.air.filteredCelsius = 21.412;
+    for (auto* role : {&evidence.air, &evidence.product, &evidence.cooling}) {
+        role->fromQualityPipeline = true;
+        role->quality = device_platform::SensorQuality::Valid;
+        role->filteredCelsius = 21.412;
+        role->lastValidSampleAgeMs = 1000U;
+    }
     fixture.application.publishOwningRuntimeEvidence(evidence);
     fixture.workspace.setPage(FermentationUiPage::Home);
     fixture.settle();
 
-    for (const auto quality : {device_platform::SensorQuality::Stale,
-                               device_platform::SensorQuality::Failed,
-                               device_platform::SensorQuality::Valid}) {
-        evidence.air.quality = quality;
+    const auto expectRedraw = [&](bool expected) {
         fixture.application.publishOwningRuntimeEvidence(evidence);
-        TEST_ASSERT_TRUE(fixture.step());
-        fixture.settle();
+        TEST_ASSERT_TRUE(fixture.step() == expected);
+        if (expected) fixture.gate.markRendered();
         bool requestedRender = false;
         startCounting();
         for (int loop = 0; loop < 100; ++loop) {
@@ -302,7 +305,31 @@ void test_home_key_tracks_the_quality_label_at_an_unchanged_value() {
         const auto allocations = stopCounting();
         TEST_ASSERT_FALSE(requestedRender);
         TEST_ASSERT_EQUAL_UINT32(0U, static_cast<std::uint32_t>(allocations));
+    };
+    for (auto* role : {&evidence.air, &evidence.product, &evidence.cooling}) {
+        for (const auto quality : {device_platform::SensorQuality::Stale,
+                                   device_platform::SensorQuality::Failed,
+                                   device_platform::SensorQuality::Valid}) {
+            role->quality = quality;
+            expectRedraw(true);
+        }
     }
+    // The cooling body has no value on Home.
+    evidence.cooling.filteredCelsius = 48.9;
+    expectRedraw(false);
+    // Diagnostic fields of any role are not drawn on Home.
+    for (auto* role : {&evidence.air, &evidence.product, &evidence.cooling}) {
+        role->rawCelsius = 77.7;
+        role->lastValidSampleAgeMs = 4000U;
+    }
+    expectRedraw(false);
+    // A tile value below the display resolution, then a visible change.
+    evidence.air.filteredCelsius = 21.449;
+    expectRedraw(false);
+    evidence.air.filteredCelsius = 21.612;
+    expectRedraw(true);
+    evidence.product.filteredCelsius = 30.0;
+    expectRedraw(true);
 }
 
 void test_diagnostic_key_tracks_only_drawn_fields_at_display_resolution() {

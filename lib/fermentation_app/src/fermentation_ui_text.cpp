@@ -242,7 +242,7 @@ namespace {
 
 // Immutable firmware texts: constexpr tables of string-literal views, so they
 // stay in read-only flash and are never copied into the heap.
-constexpr std::size_t kTextCount = 228U;
+constexpr std::size_t kTextCount = 230U;
 using device_platform::TextTranslation;
 
 constexpr std::array<TextTranslation, kTextCount> kEnglishTexts{{
@@ -377,6 +377,8 @@ constexpr std::array<TextTranslation, kTextCount> kEnglishTexts{{
     {"temperature-cabinet-air", "Cabinet air"},
     {"temperature-product", "Product"},
     {"temperature-cooling", "Cooling"},
+    {"home-role-cabinet", "Cabinet"},
+    {"home-heatsink", "Heatsink"},
     {"quality-valid", "valid"},
     {"quality-stale", "stale"},
     {"quality-failed", "failed"},
@@ -611,6 +613,8 @@ constexpr std::array<TextTranslation, kTextCount> kGermanTexts{{
     {"temperature-cabinet-air", "Schrankluft"},
     {"temperature-product", "Produkt"},
     {"temperature-cooling", "Kuehlung"},
+    {"home-role-cabinet", "Schrank"},
+    {"home-heatsink", "Kuehlkoerper"},
     {"quality-valid", "gueltig"},
     {"quality-stale", "veraltet"},
     {"quality-failed", "Fehler"},
@@ -846,6 +850,8 @@ constexpr std::array<TextTranslation, kTextCount> kSpanishTexts{{
     {"temperature-cabinet-air", "Aire del armario"},
     {"temperature-product", "Producto"},
     {"temperature-cooling", "Enfriamiento"},
+    {"home-role-cabinet", "Armario"},
+    {"home-heatsink", "Disipador"},
     {"quality-valid", "valido"},
     {"quality-stale", "obsoleto"},
     {"quality-failed", "fallo"},

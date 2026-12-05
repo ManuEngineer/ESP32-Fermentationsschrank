@@ -23,6 +23,11 @@ namespace fermentation::main_ui {
 inline constexpr char kLogoAssetPath[] =
     "assets/branding/manuengineer/ManuEngineer.svg";
 
+// UTF-8 form of LVGL's LV_SYMBOL_WARNING, prefixed to every Home warning line.
+// Kept here because this model renderer is LVGL-free; the LVGL renderer
+// asserts that it matches the macro.
+inline constexpr char kWarningSymbol[] = "\xEF\x81\xB1";
+
 enum class ScreenDrawKind : std::uint8_t {
     Fill,
     Text,
