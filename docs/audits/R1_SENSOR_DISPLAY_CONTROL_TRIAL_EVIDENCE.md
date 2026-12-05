@@ -751,3 +751,63 @@ Renderer-Umbau.
 
 **Stand:** `S10_FUNCTION=NOT_RUN`, `DISPLAY_STABILITY=NOT_RUN` (S10), NVS-Abweichung und
 Rohprobe 112,125 °C `OPEN`, `C0=NOT_PASS`, `ACTUATOR_RELEASE=NO`.
+
+## S10/C0 – Realer Gerätenachweis 2026-12-05
+
+Image S10 `ec686f4b4bccfc897138a3901a607b2df811665dd65b3ab60e15580b0243cd6b` (Source
+`a9c594a`), Repository-HEAD beim Lauf `135cf2b` (nach S10 nur Dokumentation). Freigabe,
+Rollenverteilung (Agent führt aus, Owner beobachtet und bedient) und Punkt-für-Punkt-Ergebnis:
+[Gatepaket §5/§6](R1_C0_GATE_PACKAGE.md#5-freigabe). Logs, Fotos, Ownerangaben und Skripte:
+`../hw-evidence-pr221/s10/c0-real/`, `SHA256SUMS`
+`d6c0b8eaeedc1163f1e0860a8068d240925f5feae7a68f117431daca3d2408e4`. Ersetzt den Stand
+„S10 am Gerät `NOT_RUN`“ der Abschnitte davor.
+
+### Messwerte
+
+| Messwert | S8a Boot 1/2 | S10 Boot 1/2 | S8a Bedienung (ohne Web) | S10 Sitzung 1 | S10 Sitzung 2 |
+|---|---|---|---|---|---|
+| Heartbeat Median/p95/max (ms) | 1000/1010/1040 beide | 1000/1010/1040, 1000/1010/1050 | 1000/1020/1310 | 1000/1010/1320 | 1000/1010/1310 |
+| Interner Heap Tiefststand (B) | 22532/21192 | 22820/22844 | 14384 | 10704 | 8340 |
+| Main-Stack HWM (B) | 7376 | 7376 | 5600 | 7200 | 6592 |
+| LVGL-Pool Peak (B) | 13844 | 13844 | 15816 | 14504 | 15052 |
+| `ui_skipped_low_memory` (kumuliert) | 0 | 0 | 0 | 37 | 1 |
+
+Ruhige Boots S10, 90-s-Fenster: Projektionen 14/6, Vollaufbauten, Anlage und Löschung 0
+(S8a Projektionen 9/3). Renderzeit Median/p95 18099/21100 und 18082/21202 µs (S8a
+17493/18919 und 16215/18207).
+
+Sitzung 2, `ui_render`-Fenster mit Seitenwechseln: Median 17,5–18,1 ms, p95 235–345 ms.
+S8a-Fenster mit Navigation: p95 233–324 ms. Abfolge und Anzahl sind verschieden.
+Angelegte minus gelöschte Widgets am Ende 28, wie nach dem UI-Aufbau.
+
+### RAM-Befund unter Bedienung und Web
+
+- Das RAM-Gate lässt den UI-Schritt (Darstellung und Touch) aus, wenn der größte freie
+  interne Block unter die Schwelle fällt. S1: Zähler 1, 3, 33, 37 bei 68,8 / 106,5 / 119,1 /
+  656,2 s; S2: 1 bei 390,4 s (17:02:30). Zeitlich überwiegend neben Web-Nutzung; Ursache
+  nicht belegt. Das Gate stammt aus PR #203 und ist im S10-Diff unverändert.
+- Heap-Tiefststand S2 fortschreitend 22800 (5 s), 21128 (33 s), 14796 (245 s), 10048 (522 s),
+  8340 (787 s). Das letzte Fenster enthält den Login des Agenten vom PC um 17:08:57
+  einschließlich Schlüsselableitung und zugleich weitere Bedienung; eine Zuordnung ist nicht belegt.
+- Frühere Messung mit anderem Image und anderer Last, nur als Anhaltspunkt: PR #209,
+  Browser-Phase `internal_min` 17104 B, größter Block 18432 B
+  ([PR209-Evidence](PR209_Q4_HTTPD_8704_HW_20261024.md)).
+- Der Owner meldete flüssige Bedienung von Web und Display.
+
+### Sensortrennung und Web
+
+Produkt `MissingSample` von 478,8 bis 503,8 s, ab 508,8 s `Ok` (5-s-Raster). Davor bei
+473,8 s `E ds18b20: ds18b20_get_temperature(170): reset bus error` beim Eingriff. Sensorwerte
+S2: Luft 22,00–22,19, Kühlung 35,00–35,19, Produkt 20,94–21,06 °C; `run_active=0`,
+`fault_code=0x0000` in S1 und S2. Zwei `httpd_sock_err … recv : 104` in S2 (581,0 und
+637,0 s), drei in S1.
+
+### Ergebnis
+
+`S10_FUNCTION=PASS` für die belegten Zustände; `Stale` am Display sowie Diagnose und Web im
+Fehlerzustand `NOT_RUN`. `DISPLAY_STABILITY`: kein Whitescreen in den aufgenommenen
+Fenstern, historische Whitescreens offen. `NVS_DEVIATION=OPEN`, `RAW_SAMPLE_112C=OPEN`.
+RAM-Werte `OWNERBEWERTUNG`. **`C0=NOT_PASS`**, `ACTUATOR_RELEASE=NO`,
+`REAL_PELTIER_TEST=NOT_RUN`; kein Programmstart, keine Parameter, kein Produktcode geändert.
+Home-Beschriftung als Follow-up
+[#222](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/222).
