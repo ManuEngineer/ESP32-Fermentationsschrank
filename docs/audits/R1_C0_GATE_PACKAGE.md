@@ -1,8 +1,11 @@
 # R1 – Gatepaket C0 für Anzeige und Renderer, PR #221
 
 **Stand 2026-12-05 (nach zwei Gerätesitzungen):** S10 (`ec686f4b…`) ist geschrieben und
-verifiziert. **`C0=PASS` mit akzeptierten Abweichungen** (Ownerentscheid 2026-12-05, §6).
-Historischer Whitescreen, NVS-Abweichung und 112,125-°C-Rohwert bleiben offen.
+verifiziert. `C0_TECHNICAL_EVIDENCE=PARTIAL`, `C0_OWNER_ACCEPTANCE=ACCEPTED_WITH_DEVIATIONS`
+(Ownerentscheid 2026-12-05, §6): Der Owner hat den Lauf mit Abweichungen abgenommen; ein
+vollständiger technischer C0-Nachweis liegt nicht vor. P1 ist unvollständig und ohne
+Ownerentscheidung offen. Historischer Whitescreen, NVS-Abweichung, Hashänderung seit dem
+03.12. und 112,125-°C-Rohwert bleiben offen.
 `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`.
 [Gerätenachweis](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#s10c0--realer-gerätenachweis-2026-12-05),
 [Artefaktprüfung vor dem Flash](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#s10c0--artefaktprüfung-und-abnahmestand-2026-12-05).
@@ -40,7 +43,7 @@ Frühere Läufe: 2026-12-02 (`bbaaa764…`) `NOT_PASS`, 2026-12-03 (S8a) `NOT_PA
 | SHA-256 ELF (gleich Wert im App-Deskriptor) | `3a48e893924b15c2e78aaa0c9873b974b4c0a1ae4f72dbd4809af44ad352f2f1` |
 | SHA-256 Partitionstabelle (Build) | `d7f180e4ea98d457222bf134454694937dc7d3ca31a80623765ad5d18d7ccd9d` |
 | Software-Review S10 | `PASS`, keine offenen Software-Blocker (laut Owner-Auftrag vom 2026-12-05, Review-HEAD `7e708a80535371028b8e3c7431158ac57977fe2d`) |
-| Gerätevergleich S10 | 2026-12-05 durchgeführt, Bewertung in §6 |
+| Gerätevergleich S10 | 2026-12-05 durchgeführt, `C0_TECHNICAL_EVIDENCE=PARTIAL`, Bewertung in §6 |
 | Referenzmessungen (nicht S10) | S8a `ad99beb53db645b92c24f13faf87d1732043701eedc3c4aed9e3e7d9c78af4f0`, instrumentierte Baseline `debe6e8fff9e4977ca7aa7f2d94c086a3fde3dcd8e1a24595411cac0083dd697`; [Messwerte](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#messwerte-je-boot-1--boot-2). Allein wegen S10 wird die Baseline nicht erneut geflasht. |
 
 ## 2. Ablauf C0 nach Freigabe (App-only, kein Erase)
@@ -131,6 +134,7 @@ Lötstellen stromlos prüfen. Die Ursache des historischen Whitescreens ist offe
 ## 4. Von der Fachperson am Gerät zu bestätigen (nicht vermutet; offen)
 
 Die Angaben vom 2026-12-03 galten für `debe6e8f…`/`ad99beb5…` und werden nicht übernommen.
+Stand der Angaben für den Lauf vom 2026-12-05, einschließlich Lücken: §5 und §6 P1.
 
 1. **Peltier-Leistungspfad physisch getrennt oder stromlos** (nicht Software, nicht `EN`/Reset, nicht das Buildflag): wie genau (Klemmen/Versorgung)?
 2. **Versorgung/Lasten:** welche Quellen liegen an, welche Lasten sind angeschlossen (Lüfter OUT1/OUT2; kein Summer in R1).
@@ -144,22 +148,35 @@ Die Angaben vom 2026-12-03 galten für `debe6e8f…`/`ad99beb5…` und werden ni
 
 ## 5. Freigabe
 
-G-T/G-C0 für `ec686f4b4bccfc897138a3901a607b2df811665dd65b3ab60e15580b0243cd6b`: **`GRANTED`**
-am 2026-12-05 für die an diesem Tag bestätigten Bedingungen, Flash **verbraucht**. Erteilt
-durch den Owner als Antwort auf eine Rückfrage im Chat; den Freigabetext hat der Agent in
-dessen Auftrag in das Skript eingetragen. Bestätigt: Peltier-Leistung physisch nicht
-angeschlossen; nur 12 V; angeschlossen zwei kleine Lüfter, BTS7960 nur Logikleitungen,
-Display, RTC, drei DS18B20; FT232 an USB; kein Programmstart. Nicht angegeben: eine
-stromlose Whitescreen-Prüfung (§4 Punkt 5). §4 Punkt 6 wurde vor dem Flash nicht gesondert
-abgefragt und nach dem Lauf mit dem Ownerentscheid (§6) bestätigt.
-Ein weiterer Flash ist damit nicht freigegeben.
+Regel: Die Freigabe muss den Hash nennen und §4 bestätigen. Ohne sie: `FLASH=NO`.
+
+Tatsächlich erfolgt: G-T/G-C0 für
+`ec686f4b4bccfc897138a3901a607b2df811665dd65b3ab60e15580b0243cd6b` wurde am 2026-12-05
+um 14:19 durch den Owner als Antwort auf eine Rückfrage im Chat erteilt (**`GRANTED`**), für
+die an diesem Tag genannten Bedingungen; der Flash ist **verbraucht**. Den Freigabetext hat
+der Agent in dessen Auftrag in das Skript eingetragen. Genannt und bestätigt: Peltier-Leistung
+physisch nicht angeschlossen; nur 12 V; angeschlossen zwei kleine Lüfter, BTS7960 nur
+Logikleitungen, Display, RTC, drei DS18B20; FT232 an USB; kein Programmstart.
+
+Die §4-Bestätigung war beim Flash **nicht vollständig**:
+
+- Punkt 3: drei DS18B20 angeschlossen bestätigt; „Bindung im `state_store` unverändert“
+  nicht bestätigt. Der `state_store`-Hash vor dem Flash (`07f4d551…`) weicht vom zuletzt am
+  2026-12-03 erfassten (`8c89180d…`) ab. Die Rollenzuordnung wurde erst im Lauf beobachtet (P9).
+- Punkt 5: keine stromlose Whitescreen-Prüfung angegeben oder belegt.
+- Punkt 6: vor dem Flash nicht abgefragt. Die Einordnung wurde dem Owner erst nach dem Lauf
+  vorgelegt und ist Teil seiner Antwort in §6.
+
+Eine nachträgliche Antwort ersetzt keine Bestätigung vor dem Flash.
+Ein weiterer Flash ist nicht freigegeben.
 C1 erfordert zusätzlich G-P1 (Parameter inkl. Thermal-Schutz) bei weiterhin stromlosem Peltier; C2 zusätzlich G-P2 und die bestätigte unabhängige Absicherung.
 
 ## 6. Ergebnisprotokoll S10
 
 Funktion: Owner (Selbsterklärung als Fachperson). Datum: 2026-12-05. Aufbau: integriert,
 Bedingungen nach §5. Ausgefüllt vom Agenten aus Logs, Fotos und Ownerangaben; vom Owner
-am 2026-12-05 mit dem unten zitierten Entscheid angenommen.
+am 2026-12-05 mit dem unten zitierten Entscheid mit Abweichungen abgenommen (P1 davon nicht
+erfasst).
 
 Ergebnis je Zeile: `PASS`, `FAIL` oder `NOT_RUN`. Fehlt ein Nachweis, bleibt es `NOT_RUN`.
 Logs und Fotos: `../hw-evidence-pr221/s10/c0-real/`, `SHA256SUMS`
@@ -170,7 +187,7 @@ Logs und Fotos: `../hw-evidence-pr221/s10/c0-real/`, `SHA256SUMS`
 
 | Nr. | Prüfpunkt | Zeit | Beobachtung | Log/Foto | Ergebnis |
 |---|---|---|---|---|---|
-| P1 | §4 bestätigt, G-T/G-C0 mit S10-Hash | 14:19 | Siehe §5; §4 Punkt 5 ohne Prüfbefund; Punkt 6 nach dem Lauf bestätigt | F `authorization.txt` | `PASS` |
+| P1 | §4 bestätigt, G-T/G-C0 mit S10-Hash | 14:19 | Hash-Freigabe tatsächlich erteilt (Rückfrage im Chat) und für den Flash verbraucht. Vollständiger §4-Nachweis fehlt: Punkt 3 teilweise, Punkt 5 nicht belegt, Punkt 6 erst nach dem Lauf (§5) | F `authorization.txt` | `NOT_RUN` (vollständiger Nachweis) |
 | P2 | Partitionstabelle vorher gleich Build | 14:19 | byteweise gleich | F `pt.bin` | `PASS` |
 | P3 | `nvs`/`state_store`-Hash vorher und nachher | 14:19–14:32 | Nur Flashlauf: vor dem Flash gleich nach Boot 2 (`aea77702…` / `07f4d551…`). Die Sitzungen mit Web-Anmeldungen sind davon nicht erfasst | F `persist-*.sha` | `PASS` (Flashlauf) |
 | P4 | App-only-Flash und `verify-flash` | 14:19 | `0x10000`, ohne Erase, Digest gleich | F `write.log`, `verify.log` | `PASS` |
@@ -197,9 +214,10 @@ Logs und Fotos: `../hw-evidence-pr221/s10/c0-real/`, `SHA256SUMS`
 Physische Fehlereingriffe (P11–P13) erfolgen nur nach Beurteilung der Fachperson. Die
 Fehlerzustände dürfen zusätzlich durch die digitalen Fixtures belegt werden; diese
 ersetzen keinen Gerätenachweis. C0 ist nur `PASS`, wenn die Abnahmekriterien aus §3 und
-Plan §8.1–8.2 tatsächlich erfüllt sind und der Owner die Messwerte bewertet hat. Wo
-Nachweise fehlen, gilt der folgende Ownerentscheid; die betroffenen Punkte bleiben als
-nicht am Gerät belegt ausgewiesen.
+Plan §8.1–8.2 tatsächlich erfüllt sind und der Owner die Messwerte bewertet hat. Dieser
+vollständige technische Nachweis liegt nicht vor. Der folgende Ownerentscheid ist eine
+Abnahme mit Abweichungen; er ersetzt keinen Nachweis, und die betroffenen Punkte bleiben
+`NOT_RUN`.
 
 ### Ownerentscheid 2026-12-05
 
@@ -219,8 +237,14 @@ Wortlaut nach dem Ergebnisbericht mit den Messwerten und offenen Punkten:
 - Ressourcenvergleich unter Bedienung und Web-Last (§8.2): S8a-Bediensitzung ohne Web und
   mit anderer Abfolge, **nicht vergleichbar**. Gleichartig sind nur die ruhigen Boots.
 - RAM-Skip-Verhalten und Heap-Tiefststände (P21/P23): akzeptiert. Folge: Unter Web-Last
-  können Anzeige und Touch kurz aussetzen. Speicher unter Web-Last bleibt `FOLLOW-UP`,
-  kein Issue angelegt.
+  können Anzeige und Touch kurz aussetzen. Speicher unter Web-Last: `FOLLOW-UP`,
+  referenziert in [#27](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/27);
+  die reale R1-Ressourcenqualifikation bleibt offen (#36/#37).
+
+### Offene Abweichung von der Gate-Evidence (keine Ownerentscheidung)
+
+- P1: vollständiger §4-Nachweis vor dem Flash fehlt (§5). P1 wurde dem Owner nicht als
+  Abweichung zur Entscheidung vorgelegt und ist von der Liste oben **nicht** erfasst. Offen.
 
 ### Getrennte Bewertung
 
@@ -228,9 +252,11 @@ Wortlaut nach dem Ergebnisbericht mit den Messwerten und offenen Punkten:
 |---|---|---|
 | `S10_FUNCTION` (Anzeige, Qualitätszustände, Wiedererkennung, Web/Browser) | P6–P15 | `PASS` für die belegten Zustände (gültig, `Fehler` auf Home, Wiedererkennung, Web gültig, Abrufalter); P11 und Diagnose/Web im Fehlerzustand am Gerät `NOT_RUN` |
 | `DISPLAY_STABILITY` | P18; Historie und Hypothese in §4 Punkt 5 | kein Whitescreen in den S10-Fenstern; historische Whitescreens offen |
-| `NVS_DEVIATION` | P3 und Evidence 2026-12-03 | `OPEN`; zusätzlich: `nvs` und `state_store` vor diesem Flash (`aea77702…`/`07f4d551…`) weichen von den zuletzt am 2026-12-03 erfassten Werten (`b17f76df…`/`8c89180d…`) ab, Zeitpunkt und Ursache unbekannt, kein Kriterium dieses Laufs |
+| `NVS_DEVIATION` | Evidence 2026-12-03 (`nvs`-Änderung im Baseline-Lauf) | `OPEN` |
+| `PERSIST_HASH_CHANGE_SINCE_20261203` | [Evidence](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#offene-punkte-nach-dem-gerätelauf) | `OPEN`; getrennt von P3, das nur das S10-Flashfenster belegt |
 | `RAW_SAMPLE_112C` | P19 und Evidence 2026-12-03 | `OPEN`; in den S10-Aufnahmen nicht aufgetreten, Ursache ungeklärt |
-| `C0` gesamt | P1–P23, Kriterien aus §3 und Plan §8.1–8.2, Ownerbewertung der Messwerte | **`PASS` mit akzeptierten Abweichungen** (Ownerentscheid 2026-12-05, Liste oben); schliesst `DISPLAY_STABILITY`-Historie, `NVS_DEVIATION` und `RAW_SAMPLE_112C` nicht |
+| `C0_TECHNICAL_EVIDENCE` | P1–P23, Kriterien aus §3 und Plan §8.1–8.2 | **`PARTIAL`**: P1 (vollständiger Nachweis) und P11 `NOT_RUN`; Diagnose und Web während der Sensortrennung `NOT_RUN`; Display-Sprachen nur DE; Ressourcenvergleich unter Bedienung/Web-Last nicht vergleichbar |
+| `C0_OWNER_ACCEPTANCE` | Ownerentscheid 2026-12-05 | **`ACCEPTED_WITH_DEVIATIONS`** (Liste oben, ohne P1); schliesst `DISPLAY_STABILITY`-Historie, `NVS_DEVIATION`, `PERSIST_HASH_CHANGE_SINCE_20261203` und `RAW_SAMPLE_112C` nicht |
 
 Weitere Beobachtungen: Fehlende Rollenbeschriftung auf Home ist laut Ownerentscheid kein
 C0-Blocker ([#222](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/222)).
