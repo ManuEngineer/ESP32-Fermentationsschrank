@@ -41,6 +41,13 @@ der Hauptansicht ist `Home` sichtbar, auf tieferen Ebenen ersetzt `Zurueck` es
 und steigt genau eine Ebene auf. Ungespeicherte Aenderungen und kritische
 Abläufe duerfen dadurch weder still verworfen noch umgangen werden.
 
+Jede Beschriftung der vier unteren Slots ist auf allen Seiten und Zustaenden in
+DE, EN und ES vollstaendig lesbar, auch bei deaktivierten Slots (Ownerentscheid
+2026-12-05, Issue #222). Standardschrift bleibt Montserrat 14; Montserrat 12 und
+eine zweite Zeile werden nur eingesetzt, wo sie dafuer noetig sind. Abschneiden,
+Auslassungszeichen und Lauftext sind fuer Aktionsbeschriftungen unzulaessig. Eine
+kuerzere Beschriftung darf keine andere Aktion nahelegen.
+
 Nur Splashscreen, Touchkalibrierung, kritische Recoverybildschirme und
 ausdruecklich nicht unterbrechbare Sicherheits- oder Bestaetigungsablaeufe
 duerfen die Shell voruebergehend vollflaechig ersetzen. Status und Service sind
@@ -61,8 +68,10 @@ Beispiel:
 ```text
 Fermentationsschrank
 
-Schrank:    22,4 °C
-Produkt:    nicht angeschlossen
+Schrank       Produkt
+22,4 °C       --.- C
+              ! Fehler
+! Kuehlkoerper: veraltet
 
 [Programm starten]
 [Manueller Betrieb]
@@ -71,10 +80,19 @@ Produkt:    nicht angeschlossen
 
 Verbindliche Inhalte:
 
-- aktuelle Schranktemperatur; die technische Sensorrolle bleibt
-  `Schrankluftfuehler`
-- Produkttemperatur oder klarer Status `nicht angeschlossen`
-- sichtbarer Sensorfehler, falls ein erkannter Sensor ungueltig ist
+- genau zwei gleich grosse Temperaturkacheln, beschriftet `Schrank` und
+  `Produkt` und der Sensorrolle zugeordnet, nicht der Position; die technische
+  Sensorrolle bleibt `Schrankluftfuehler` (Ownerentscheid 2026-12-05, #222)
+- bei gueltigem Wert nur Rollenname und Temperatur; veraltet: letzter gueltiger
+  Wert (ohne Wert `--.- C`) mit Zeile `veraltet`; Fehler: `--.- C` mit `Fehler`;
+  frischer unqualifizierter Rohwert: Wert mit `roh`; nicht verfuegbare Werte
+  bleiben gekennzeichnet; kein Rohwert bei qualifizierter Rolle. Ein eigener
+  Zustand `nicht angeschlossen` wird nicht gezeigt, solange die vorhandenen
+  Zustaende ihn nicht zuverlaessig von einem Fehler unterscheiden
+- Warnzeilen nennen Warnsymbol und Text, nie nur eine Farbe
+- eine Stoerung des Kuehlkoerperfuehlers (veraltet, Fehler, nicht verfuegbar)
+  erscheint als Warnzeile ohne Temperaturwert, mit und ohne aktiven Lauf; der
+  Kuehlkoerperwert selbst steht nicht auf der Hauptansicht
 - Start eines gespeicherten Programms
 - Start eines manuellen Betriebs
 - Zugang zu Menue, Einstellungen und Servicefunktionen

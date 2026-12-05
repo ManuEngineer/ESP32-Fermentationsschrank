@@ -1,4 +1,7 @@
-"""Textbreiten fuer Issue #222 aus den Glyphentabellen der LVGL-Fonts.
+"""Textbreiten und Tastenlayout fuer Issue #222 aus den Glyphentabellen der LVGL-Fonts.
+
+Planungsnachweis, kein Darstellungsnachweis: der Umbruch ist eine Naeherung; die
+abschliessende Pruefung erfolgt mit gebautem LVGL (Plan, T222-10).
 
 Nachbildung von lv_font_get_glyph_dsc_fmt_txt / lv_text_get_width (LVGL 9.6.0,
 letter_space wie angegeben) auf managed_components/lvgl__lvgl. Reine
@@ -70,6 +73,92 @@ def packs():
     return result
 
 
+# Alle Textschluessel, die FermentationTouchWorkspace in eine untere Taste setzt
+# (setSlot-Literale, Tastaturmodi und der Ersatztext "messages").
+SLOT_KEYS = """start programs status settings stop details continue messages ok resume-fallback
+factory-reset recovery service unavailable back up down home manual new edit confirm reset cancel
+backspace clear copy discard delete save manual-holding manual-timed technical stop-turn-off
+stop-and-cool acknowledge mute fault-reset cool-now diagnostics sign-out pin forgot-pin
+factory-reset-hold kbd-lower kbd-upper kbd-digits kbd-symbols network clock network-ap-only
+network-home-wifi network-reconfigure web-access-open language""".split()
+# Vorschlag Plan Rev. 2 mit den Empfehlungen zu O1-O3 (noch nicht in den Textpaketen).
+PROPOSED = {
+    ('stop-turn-off', 'de'): 'Stop und ausschalten',   # O1
+    ('stop-and-cool', 'de'): 'Stop und kuehlen',       # O1 (Paar im STOP-Dialog)
+    ('reset', 'de'): 'Reset',                          # O2
+    ('acknowledge', 'es'): 'Enterado',                 # O3
+    ('factory-reset', 'es'): 'Reset fabrica',          # O3
+    ('acknowledge', 'en'): 'Acknowl-edge',
+    ('mute', 'de'): 'Stumm-schalten',
+    ('manual-holding', 'es'): 'Mantener manual',
+    ('recovery', 'de'): 'Wieder-herstellung',          # eigener Tastenschluessel
+    ('recovery', 'es'): 'Recupe-racion',               # eigener Tastenschluessel
+}
+# Alternativen zu O1-O3 fuer die Ownerentscheidung: (Text, Textbreite).
+ALTERNATIVES = [
+    ('O1', 'Stoppen und aus', 76), ('O1', 'Stoppen und kuehlen', 76), ('O1', 'Stoppen und kuehlen', 78),
+    ('O1', 'Stoppen und ausschalten', 76), ('O1', 'Stoppen und ausschalten', 78),
+    ('O2', 'Zurueck-setzen', 76), ('O3', 'Reconocer', 76), ('O3', 'Borrar todo', 76), ('O3', 'Config. WiFi', 76),
+]
+NEW_HOME = {'de': ('Schrank', 'Kuehlkoerper'), 'en': ('Cabinet', 'Heatsink'), 'es': ('Armario', 'Disipador')}
+SLOT_TEXT_WIDTH = 76   # Taste 80 px, 2 px Einzug je Seite
+SLOT_MAX_LINES = 2     # 2 x 16 px (Montserrat 14) bzw. 2 x 15 px in 40 px Tastenhoehe
+BREAK_CHARS = ' ,.;:-_)]}'  # CONFIG_LV_TXT_BREAK_CHARS
+
+
+def wrap(font, text, width=SLOT_TEXT_WIDTH):
+    """Gierige Umbruchnaeherung wie lv_text_get_next_line; None, wenn ein Wort
+    allein nicht passt (LVGL wuerde es mitten im Wort trennen)."""
+    tokens = re.findall('[^%s]+|[%s]' % (re.escape(BREAK_CHARS), re.escape(BREAK_CHARS)), text)
+    if any(font.width(t) > width for t in tokens):
+        return None
+    lines, current, spaces = [], '', ''
+    for token in tokens:
+        if token == ' ':
+            spaces += token
+            continue
+        candidate = current + spaces + token if current else token
+        if font.width(candidate) <= width:
+            current = candidate
+        else:
+            lines.append(current)
+            current = token
+        spaces = ''
+    lines.append(current)
+    return lines
+
+
+def fit(fonts, text, width=SLOT_TEXT_WIDTH):
+    """Darstellungsregel: Montserrat 14 (bis zwei Zeilen), sonst Montserrat 12."""
+    for size, font in fonts:
+        lines = wrap(font, text, width)
+        if lines and len(lines) <= SLOT_MAX_LINES:
+            return size, lines, [font.width(line) for line in lines]
+    return None
+
+
+def slot_report(text, m14, m12, proposed):
+    fonts = ((14, m14), (12, m12))
+    counts, unfit = {}, []
+    print('\nUntere Tasten, %s Texte: Darstellung ausser "Montserrat 14 einzeilig"' %
+          ('vorgeschlagene' if proposed else 'heutige'))
+    for key in SLOT_KEYS:
+        for loc in ('de', 'en', 'es'):
+            value = PROPOSED.get((key, loc), text[loc][key]) if proposed else text[loc][key]
+            result = fit(fonts, value)
+            if result is None:
+                unfit.append((key, loc, value))
+                tag = 'passt nicht'
+            else:
+                tag = 'M%d, %d Zeile(n)' % (result[0], len(result[1]))
+            counts[tag] = counts.get(tag, 0) + 1
+            if tag != 'M14, 1 Zeile(n)':
+                shown = '' if result is None else '  %s  %s' % (' | '.join(result[1]), result[2])
+                print(('  %-20s %s %-24s %-17s%s' % (key, loc, '"%s"' % value, tag, shown)).rstrip())
+    print('  Summe (%d Schluessel x 3 Sprachen):' % len(SLOT_KEYS),
+          ', '.join('%s: %d' % kv for kv in sorted(counts.items())))
+
+
 def main():
     m14, m12, text = Font(14), Font(12), packs()
     for font in (m14, m12):
@@ -77,48 +166,48 @@ def main():
         print('font', font.path.split('/')[-1], 'sha256', digest)
 
     def row(label, value):
-        print('  %-44s %s' % (label, value))
+        print('  %-52s %s' % (label, value))
 
-    print('\nUntere Tasten (Slot 80 px, Label heute 68 px):')
-    for key in ('messages', 'diagnostics', 'technical'):
-        for loc in ('de', 'en', 'es'):
-            t = text[loc][key]
-            row('%s %s "%s"' % (key, loc, t),
-                'm14=%d  m14/ls-1=%d  m12=%d' % (m14.width(t), m14.width(t, -1), m12.width(t)))
-    for t in ('Meldung', 'Hinweise'):
-        row('Alternativtext de "%s"' % t, 'm14=%d' % m14.width(t))
+    for font in (m14, m12):
+        height = re.search(r'\.line_height = (\d+)', read(font.path))[1]
+        print('zeilenhoehe', font.path.split('/')[-1], height)
 
-    print('\nHome-Kachel Titel (Rechteck 140 px), m14:')
-    for t in ('Schrank', 'Cabinet', 'Armario'):
-        row('neuer Kurztext "%s"' % t, m14.width(t))
-    for key in ('temperature-cabinet-air', 'temperature-product'):
-        for loc in ('de', 'en', 'es'):
-            row('%s %s "%s"' % (key, loc, text[loc][key]), m14.width(text[loc][key]))
+    slot_report(text, m14, m12, False)
+    slot_report(text, m14, m12, True)
 
+    print('\nAlternativen zu O1-O3:')
+    for decision, value, width in ALTERNATIVES:
+        result = fit(((14, m14), (12, m12)), value, width)
+        shown = 'passt nicht' if result is None else 'M%d  %s  %s' % (result[0], ' | '.join(result[1]), result[2])
+        row('%s "%s" bei Textbreite %d' % (decision, value, width), shown)
+
+    print('\nGleiche Tastentexte fuer verschiedene Aktionen (heutige Texte):')
+    for loc in ('de', 'en', 'es'):
+        groups = {}
+        for key in SLOT_KEYS:
+            groups.setdefault(text[loc][key], []).append(key)
+        row(loc, ', '.join('"%s": %s' % (v, '/'.join(k)) for v, k in groups.items() if len(k) > 1) or 'keine')
+
+    print('\nHome-Kachel Rollenname (Rechteck 140 px), m14:')
+    for loc in ('de', 'en', 'es'):
+        for t in (NEW_HOME[loc][0], text[loc]['temperature-product']):
+            row('%s "%s"' % (loc, t), m14.width(t))
     print('\nWerte (Rechteck 140 px), m14:')
     for t in ('--.- C', '-55.0 C', '125.0 C', '-127.9 C'):
         row(t, m14.width(t))
 
     labels = ('quality-stale', 'quality-failed', 'quality-unqualified', 'unavailable')
-    print('\nQualitaetszeile (Rechteck 144 px), m14: ohne / mit Warnsymbol')
+    print('\nQualitaetszeile mit Warnsymbol (Rechteck 146 px), m14:')
     for key in labels:
         for loc in ('de', 'en', 'es'):
             t = text[loc][key]
-            row('%s %s "%s"' % (key, loc, t), '%d / %d' % (m14.width(t), m14.width(WARN + ' ' + t)))
+            row('%s %s "%s"' % (key, loc, t), m14.width(WARN + ' ' + t))
 
-    print('\nKuehlkoerperzeile "<Symbol> <temperature-cooling>: <Qualitaet>" (Rechteck 304 px), m14:')
+    print('\nKuehlkoerperzeile "<Symbol> <Name>: <Qualitaet>" (Rechteck 304 px), m14:')
     for key in ('quality-stale', 'quality-failed', 'unavailable'):
         for loc in ('de', 'en', 'es'):
-            t = '%s %s: %s' % (WARN, text[loc]['temperature-cooling'], text[loc][key])
+            t = '%s %s: %s' % (WARN, NEW_HOME[loc][1], text[loc][key])
             row('%s %s' % (loc, t.replace(WARN, '[!]')), m14.width(t))
-
-    print('\nAlle Slot-Schluessel mit Vorschubbreite > 68 px (Befund, nicht Scope):')
-    workspace = read(REPO + '/lib/fermentation_app/src/fermentation_touch_workspace.cpp')
-    keys = sorted(set(re.findall(r'setSlot\(\s*(?:view,\s*)?\w+,\s*"([a-z0-9-]+)"', workspace)))
-    for loc in ('de', 'en', 'es'):
-        over = sorted(((m14.width(text[loc][k]), text[loc][k]) for k in keys
-                       if m14.width(text[loc][k]) > 68), reverse=True)
-        row(loc, ', '.join('%s %d' % (t, w) for w, t in over))
 
 
 main()

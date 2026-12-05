@@ -1,62 +1,160 @@
 font lv_font_montserrat_14.c sha256 636304b5f5ff30deea36893c17c701b20c310afb15ee7fe31bf85dceca05b397
 font lv_font_montserrat_12.c sha256 0f3a9178e0fa2b9dd69ad90b0ebbfe6ed01292b1523d7f307156c736946ce16e
+zeilenhoehe lv_font_montserrat_14.c 16
+zeilenhoehe lv_font_montserrat_12.c 15
 
-Untere Tasten (Slot 80 px, Label heute 68 px):
-  messages de "Meldungen"                      m14=85  m14/ls-1=77  m12=68
-  messages en "Messages"                       m14=70  m14/ls-1=63  m12=58
-  messages es "Mensajes"                       m14=67  m14/ls-1=60  m12=55
-  diagnostics de "Diagnose"                    m14=69  m14/ls-1=62  m12=57
-  diagnostics en "Diagnostics"                 m14=85  m14/ls-1=75  m12=71
-  diagnostics es "Diagnostico"                 m14=87  m14/ls-1=77  m12=73
-  technical de "Technik"                       m14=57  m14/ls-1=51  m12=46
-  technical en "Technical"                     m14=68  m14/ls-1=60  m12=56
-  technical es "Tecnico"                       m14=55  m14/ls-1=49  m12=46
-  Alternativtext de "Meldung"                  m14=66
-  Alternativtext de "Hinweise"                 m14=65
+Untere Tasten, heutige Texte: Darstellung ausser "Montserrat 14 einzeilig"
+  messages             de "Meldungen"              M12, 1 Zeile(n)    Meldungen  [68]
+  resume-fallback      de "Fallback fortsetzen"    M14, 2 Zeile(n)    Fallback | fortsetzen  [60, 74]
+  resume-fallback      en "Resume fallback"        M14, 2 Zeile(n)    Resume | fallback  [60, 56]
+  resume-fallback      es "Reanudar respaldo"      M14, 2 Zeile(n)    Reanudar | respaldo  [70, 63]
+  factory-reset        de "Werksreset"             M12, 1 Zeile(n)    Werksreset  [68]
+  factory-reset        en "Factory reset"          M14, 2 Zeile(n)    Factory | reset  [54, 37]
+  factory-reset        es "Restablecer"            M12, 1 Zeile(n)    Restablecer  [71]
+  recovery             de "Wiederherstellung"      passt nicht
+  recovery             es "Recuperacion"           passt nicht
+  unavailable          de "Nicht verfuegbar"       M12, 2 Zeile(n)    Nicht | verfuegbar  [33, 66]
+  unavailable          en "Unavailable"            M12, 1 Zeile(n)    Unavailable  [70]
+  unavailable          es "No disponible"          M12, 2 Zeile(n)    No | disponible  [18, 62]
+  edit                 de "Bearbeiten"             M12, 1 Zeile(n)    Bearbeiten  [66]
+  confirm              de "Bestaetigen"            M12, 1 Zeile(n)    Bestaetigen  [72]
+  reset                de "Zuruecksetzen"          passt nicht
+  reset                es "Restablecer"            M12, 1 Zeile(n)    Restablecer  [71]
+  cancel               de "Abbrechen"              M12, 1 Zeile(n)    Abbrechen  [67]
+  manual-holding       de "Manuelles Halten"       M14, 2 Zeile(n)    Manuelles | Halten  [74, 48]
+  manual-holding       en "Manual holding"         M14, 2 Zeile(n)    Manual | holding  [53, 57]
+  manual-holding       es "Mantenimiento manual"   passt nicht
+  manual-timed         de "Manueller Zeitlauf"     M14, 2 Zeile(n)    Manueller | Zeitlauf  [73, 55]
+  manual-timed         en "Manual timed"           M14, 2 Zeile(n)    Manual | timed  [53, 44]
+  manual-timed         es "Tiempo manual"          M14, 2 Zeile(n)    Tiempo | manual  [55, 55]
+  stop-turn-off        de "Stoppen und ausschalten" passt nicht
+  stop-turn-off        en "Stop and turn off"      M14, 2 Zeile(n)    Stop and | turn off  [66, 55]
+  stop-turn-off        es "Detener y apagar"       M14, 2 Zeile(n)    Detener y | apagar  [73, 50]
+  stop-and-cool        de "Stoppen und kuehlen"    M12, 2 Zeile(n)    Stoppen | und kuehlen  [51, 75]
+  stop-and-cool        en "Stop and cool"          M14, 2 Zeile(n)    Stop and | cool  [66, 30]
+  stop-and-cool        es "Detener y enfriar"      M14, 2 Zeile(n)    Detener y | enfriar  [73, 49]
+  acknowledge          en "Acknowledge"            passt nicht
+  mute                 de "Stummschalten"          passt nicht
+  fault-reset          de "Fehlerreset"            M12, 1 Zeile(n)    Fehlerreset  [67]
+  fault-reset          en "Reset fault"            M14, 2 Zeile(n)    Reset | fault  [41, 33]
+  fault-reset          es "Restablecer fallo"      M12, 2 Zeile(n)    Restablecer | fallo  [71, 25]
+  cool-now             de "Jetzt kuehlen"          M14, 2 Zeile(n)    Jetzt | kuehlen  [35, 61]
+  cool-now             es "Enfriar ahora"          M14, 2 Zeile(n)    Enfriar | ahora  [49, 41]
+  diagnostics          en "Diagnostics"            M12, 1 Zeile(n)    Diagnostics  [71]
+  diagnostics          es "Diagnostico"            M12, 1 Zeile(n)    Diagnostico  [73]
+  sign-out             de "Abmelden"               M12, 1 Zeile(n)    Abmelden  [63]
+  sign-out             es "Cerrar sesion"          M14, 2 Zeile(n)    Cerrar | sesion  [45, 46]
+  forgot-pin           de "PIN vergessen?"         M12, 2 Zeile(n)    PIN | vergessen?  [23, 68]
+  forgot-pin           en "PIN forgotten?"         M12, 2 Zeile(n)    PIN | forgotten?  [23, 65]
+  forgot-pin           es "PIN olvidado?"          M14, 2 Zeile(n)    PIN | olvidado?  [25, 69]
+  network-home-wifi    en "Home WiFi"              M14, 2 Zeile(n)    Home | WiFi  [44, 33]
+  network-reconfigure  en "WiFi setup"             M14, 2 Zeile(n)    WiFi | setup  [33, 42]
+  web-access-open      de "Web-Setup"              M14, 2 Zeile(n)    Web- | Setup  [39, 44]
+  web-access-open      en "Web setup"              M14, 2 Zeile(n)    Web | setup  [34, 42]
+  web-access-open      es "Config. web"            M14, 2 Zeile(n)    Config. | web  [52, 31]
+  Summe (55 Schluessel x 3 Sprachen): M12, 1 Zeile(n): 12, M12, 2 Zeile(n): 6, M14, 1 Zeile(n): 117, M14, 2 Zeile(n): 23, passt nicht: 7
 
-Home-Kachel Titel (Rechteck 140 px), m14:
-  neuer Kurztext "Schrank"                     60
-  neuer Kurztext "Cabinet"                     57
-  neuer Kurztext "Armario"                     58
-  temperature-cabinet-air de "Schrankluft"     85
-  temperature-cabinet-air en "Cabinet air"     79
-  temperature-cabinet-air es "Aire del armario" 116
-  temperature-product de "Produkt"             60
-  temperature-product en "Product"             59
-  temperature-product es "Producto"            68
+Untere Tasten, vorgeschlagene Texte: Darstellung ausser "Montserrat 14 einzeilig"
+  messages             de "Meldungen"              M12, 1 Zeile(n)    Meldungen  [68]
+  resume-fallback      de "Fallback fortsetzen"    M14, 2 Zeile(n)    Fallback | fortsetzen  [60, 74]
+  resume-fallback      en "Resume fallback"        M14, 2 Zeile(n)    Resume | fallback  [60, 56]
+  resume-fallback      es "Reanudar respaldo"      M14, 2 Zeile(n)    Reanudar | respaldo  [70, 63]
+  factory-reset        de "Werksreset"             M12, 1 Zeile(n)    Werksreset  [68]
+  factory-reset        en "Factory reset"          M14, 2 Zeile(n)    Factory | reset  [54, 37]
+  factory-reset        es "Reset fabrica"          M14, 2 Zeile(n)    Reset | fabrica  [41, 49]
+  recovery             de "Wieder-herstellung"     M12, 2 Zeile(n)    Wieder- | herstellung  [48, 68]
+  recovery             es "Recupe-racion"          M14, 2 Zeile(n)    Recupe- | racion  [61, 45]
+  unavailable          de "Nicht verfuegbar"       M12, 2 Zeile(n)    Nicht | verfuegbar  [33, 66]
+  unavailable          en "Unavailable"            M12, 1 Zeile(n)    Unavailable  [70]
+  unavailable          es "No disponible"          M12, 2 Zeile(n)    No | disponible  [18, 62]
+  edit                 de "Bearbeiten"             M12, 1 Zeile(n)    Bearbeiten  [66]
+  confirm              de "Bestaetigen"            M12, 1 Zeile(n)    Bestaetigen  [72]
+  reset                es "Restablecer"            M12, 1 Zeile(n)    Restablecer  [71]
+  cancel               de "Abbrechen"              M12, 1 Zeile(n)    Abbrechen  [67]
+  manual-holding       de "Manuelles Halten"       M14, 2 Zeile(n)    Manuelles | Halten  [74, 48]
+  manual-holding       en "Manual holding"         M14, 2 Zeile(n)    Manual | holding  [53, 57]
+  manual-holding       es "Mantener manual"        M14, 2 Zeile(n)    Mantener | manual  [71, 55]
+  manual-timed         de "Manueller Zeitlauf"     M14, 2 Zeile(n)    Manueller | Zeitlauf  [73, 55]
+  manual-timed         en "Manual timed"           M14, 2 Zeile(n)    Manual | timed  [53, 44]
+  manual-timed         es "Tiempo manual"          M14, 2 Zeile(n)    Tiempo | manual  [55, 55]
+  stop-turn-off        de "Stop und ausschalten"   M12, 2 Zeile(n)    Stop und | ausschalten  [55, 73]
+  stop-turn-off        en "Stop and turn off"      M14, 2 Zeile(n)    Stop and | turn off  [66, 55]
+  stop-turn-off        es "Detener y apagar"       M14, 2 Zeile(n)    Detener y | apagar  [73, 50]
+  stop-and-cool        de "Stop und kuehlen"       M14, 2 Zeile(n)    Stop und | kuehlen  [68, 61]
+  stop-and-cool        en "Stop and cool"          M14, 2 Zeile(n)    Stop and | cool  [66, 30]
+  stop-and-cool        es "Detener y enfriar"      M14, 2 Zeile(n)    Detener y | enfriar  [73, 49]
+  acknowledge          en "Acknowl-edge"           M14, 2 Zeile(n)    Acknowl- | edge  [68, 38]
+  mute                 de "Stumm-schalten"         M14, 2 Zeile(n)    Stumm- | schalten  [60, 62]
+  fault-reset          de "Fehlerreset"            M12, 1 Zeile(n)    Fehlerreset  [67]
+  fault-reset          en "Reset fault"            M14, 2 Zeile(n)    Reset | fault  [41, 33]
+  fault-reset          es "Restablecer fallo"      M12, 2 Zeile(n)    Restablecer | fallo  [71, 25]
+  cool-now             de "Jetzt kuehlen"          M14, 2 Zeile(n)    Jetzt | kuehlen  [35, 61]
+  cool-now             es "Enfriar ahora"          M14, 2 Zeile(n)    Enfriar | ahora  [49, 41]
+  diagnostics          en "Diagnostics"            M12, 1 Zeile(n)    Diagnostics  [71]
+  diagnostics          es "Diagnostico"            M12, 1 Zeile(n)    Diagnostico  [73]
+  sign-out             de "Abmelden"               M12, 1 Zeile(n)    Abmelden  [63]
+  sign-out             es "Cerrar sesion"          M14, 2 Zeile(n)    Cerrar | sesion  [45, 46]
+  forgot-pin           de "PIN vergessen?"         M12, 2 Zeile(n)    PIN | vergessen?  [23, 68]
+  forgot-pin           en "PIN forgotten?"         M12, 2 Zeile(n)    PIN | forgotten?  [23, 65]
+  forgot-pin           es "PIN olvidado?"          M14, 2 Zeile(n)    PIN | olvidado?  [25, 69]
+  network-home-wifi    en "Home WiFi"              M14, 2 Zeile(n)    Home | WiFi  [44, 33]
+  network-reconfigure  en "WiFi setup"             M14, 2 Zeile(n)    WiFi | setup  [33, 42]
+  web-access-open      de "Web-Setup"              M14, 2 Zeile(n)    Web- | Setup  [39, 44]
+  web-access-open      en "Web setup"              M14, 2 Zeile(n)    Web | setup  [34, 42]
+  web-access-open      es "Config. web"            M14, 2 Zeile(n)    Config. | web  [52, 31]
+  Summe (55 Schluessel x 3 Sprachen): M12, 1 Zeile(n): 11, M12, 2 Zeile(n): 7, M14, 1 Zeile(n): 118, M14, 2 Zeile(n): 29
+
+Alternativen zu O1-O3:
+  O1 "Stoppen und aus" bei Textbreite 76               M14  Stoppen | und aus  [63, 59]
+  O1 "Stoppen und kuehlen" bei Textbreite 76           M12  Stoppen | und kuehlen  [51, 75]
+  O1 "Stoppen und kuehlen" bei Textbreite 78           M12  Stoppen und | kuehlen  [78, 48]
+  O1 "Stoppen und ausschalten" bei Textbreite 76       passt nicht
+  O1 "Stoppen und ausschalten" bei Textbreite 78       M12  Stoppen und | ausschalten  [78, 73]
+  O2 "Zurueck-setzen" bei Textbreite 76                M14  Zurueck- | setzen  [65, 48]
+  O3 "Reconocer" bei Textbreite 76                     M12  Reconocer  [66]
+  O3 "Borrar todo" bei Textbreite 76                   M14  Borrar | todo  [46, 34]
+  O3 "Config. WiFi" bei Textbreite 76                  M14  Config. | WiFi  [52, 33]
+
+Gleiche Tastentexte fuer verschiedene Aktionen (heutige Texte):
+  de                                                   keine
+  en                                                   keine
+  es                                                   "Ajustes": settings/network-reconfigure, "Restablecer": factory-reset/reset, "Confirmar": confirm/acknowledge
+
+Home-Kachel Rollenname (Rechteck 140 px), m14:
+  de "Schrank"                                         60
+  de "Produkt"                                         60
+  en "Cabinet"                                         57
+  en "Product"                                         59
+  es "Armario"                                         58
+  es "Producto"                                        68
 
 Werte (Rechteck 140 px), m14:
-  --.- C                                       32
-  -55.0 C                                      47
-  125.0 C                                      47
-  -127.9 C                                     52
+  --.- C                                               32
+  -55.0 C                                              47
+  125.0 C                                              47
+  -127.9 C                                             52
 
-Qualitaetszeile (Rechteck 144 px), m14: ohne / mit Warnsymbol
-  quality-stale de "veraltet"                  56 / 76
-  quality-stale en "stale"                     34 / 54
-  quality-stale es "obsoleto"                  63 / 83
-  quality-failed de "Fehler"                   47 / 67
-  quality-failed en "failed"                   40 / 60
-  quality-failed es "fallo"                    30 / 50
-  quality-unqualified de "roh"                 25 / 45
-  quality-unqualified en "raw"                 27 / 47
-  quality-unqualified es "crudo"               43 / 63
-  unavailable de "Nicht verfuegbar"            124 / 144
-  unavailable en "Unavailable"                 84 / 104
-  unavailable es "No disponible"               101 / 121
+Qualitaetszeile mit Warnsymbol (Rechteck 146 px), m14:
+  quality-stale de "veraltet"                          76
+  quality-stale en "stale"                             54
+  quality-stale es "obsoleto"                          83
+  quality-failed de "Fehler"                           67
+  quality-failed en "failed"                           60
+  quality-failed es "fallo"                            50
+  quality-unqualified de "roh"                         45
+  quality-unqualified en "raw"                         47
+  quality-unqualified es "crudo"                       63
+  unavailable de "Nicht verfuegbar"                    144
+  unavailable en "Unavailable"                         104
+  unavailable es "No disponible"                       121
 
-Kuehlkoerperzeile "<Symbol> <temperature-cooling>: <Qualitaet>" (Rechteck 304 px), m14:
-  de [!] Kuehlung: veraltet                    156
-  en [!] Cooling: stale                        117
-  es [!] Enfriamiento: obsoleto                186
-  de [!] Kuehlung: Fehler                      147
-  en [!] Cooling: failed                       123
-  es [!] Enfriamiento: fallo                   153
-  de [!] Kuehlung: Nicht verfuegbar            224
-  en [!] Cooling: Unavailable                  167
-  es [!] Enfriamiento: No disponible           224
-
-Alle Slot-Schluessel mit Vorschubbreite > 68 px (Befund, nicht Scope):
-  de                                           Stoppen und ausschalten 188, Stoppen und kuehlen 162, Wiederherstellung 139, Fallback fortsetzen 138, Manueller Zeitlauf 132, Manuelles Halten 126, Nicht verfuegbar 124, Stummschalten 117, PIN vergessen? 111, Zuruecksetzen 108, Jetzt kuehlen 100, Bestaetigen 89, Meldungen 85, Fehlerreset 84, Web-Setup 83, Werksreset 82, Abbrechen 82, Bearbeiten 81, Abmelden 77, Quittieren 76, Verwerfen 75, Speichern 75, Heimnetz 71, Loeschen 70, Diagnose 69
-  en                                           Stop and turn off 125, Resume fallback 120, Manual holding 114, PIN forgotten? 106, Manual timed 101, Acknowledge 101, Stop and cool 100, Factory reset 95, Diagnostics 85, Unavailable 84, Home WiFi 81, Web setup 80, WiFi setup 79, Reset fault 78, Language 73, Messages 70
-  es                                           Mantenimiento manual 172, Reanudar respaldo 137, Detener y apagar 127, Detener y enfriar 126, Restablecer fallo 120, Tiempo manual 114, Recuperacion 101, No disponible 101, PIN olvidado? 98, Cerrar sesion 95, Enfriar ahora 94, Diagnostico 87, Config. web 87, Restablecer 86, Restablecer 86, Confirmar 74, Confirmar 74, Continuar 73, Mantener 71, Descartar 70
+Kuehlkoerperzeile "<Symbol> <Name>: <Qualitaet>" (Rechteck 304 px), m14:
+  de [!] Kuehlkoerper: veraltet                        183
+  en [!] Heatsink: stale                               124
+  es [!] Disipador: obsoleto                           160
+  de [!] Kuehlkoerper: Fehler                          174
+  en [!] Heatsink: failed                              130
+  es [!] Disipador: fallo                              127
+  de [!] Kuehlkoerper: Nicht verfuegbar                251
+  en [!] Heatsink: Unavailable                         174
+  es [!] Disipador: No disponible                      198
