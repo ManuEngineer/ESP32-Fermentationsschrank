@@ -1,8 +1,9 @@
 # R1 – Gatepaket C0 für Anzeige und Renderer, PR #221
 
 **Stand 2026-12-05 (nach zwei Gerätesitzungen):** S10 (`ec686f4b…`) ist geschrieben und
-verifiziert. Gerätepunkte sind in §6 belegt; offen sind Ownerbewertungen und einzelne
-Nachweise. `C0=NOT_PASS`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`.
+verifiziert. **`C0=PASS` mit akzeptierten Abweichungen** (Ownerentscheid 2026-12-05, §6).
+Historischer Whitescreen, NVS-Abweichung und 112,125-°C-Rohwert bleiben offen.
+`ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`.
 [Gerätenachweis](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#s10c0--realer-gerätenachweis-2026-12-05),
 [Artefaktprüfung vor dem Flash](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#s10c0--artefaktprüfung-und-abnahmestand-2026-12-05).
 
@@ -149,27 +150,27 @@ durch den Owner als Antwort auf eine Rückfrage im Chat; den Freigabetext hat de
 dessen Auftrag in das Skript eingetragen. Bestätigt: Peltier-Leistung physisch nicht
 angeschlossen; nur 12 V; angeschlossen zwei kleine Lüfter, BTS7960 nur Logikleitungen,
 Display, RTC, drei DS18B20; FT232 an USB; kein Programmstart. Nicht angegeben: eine
-stromlose Whitescreen-Prüfung (§4 Punkt 5). §4 Punkt 6 wurde nicht gesondert abgefragt.
+stromlose Whitescreen-Prüfung (§4 Punkt 5). §4 Punkt 6 wurde vor dem Flash nicht gesondert
+abgefragt und nach dem Lauf mit dem Ownerentscheid (§6) bestätigt.
 Ein weiterer Flash ist damit nicht freigegeben.
 C1 erfordert zusätzlich G-P1 (Parameter inkl. Thermal-Schutz) bei weiterhin stromlosem Peltier; C2 zusätzlich G-P2 und die bestätigte unabhängige Absicherung.
 
 ## 6. Ergebnisprotokoll S10
 
 Funktion: Owner (Selbsterklärung als Fachperson). Datum: 2026-12-05. Aufbau: integriert,
-Bedingungen nach §5. Ausgefüllt vom Agenten aus Logs, Fotos und Ownerangaben; die
-Bestätigung durch den Owner steht aus.
+Bedingungen nach §5. Ausgefüllt vom Agenten aus Logs, Fotos und Ownerangaben; vom Owner
+am 2026-12-05 mit dem unten zitierten Entscheid angenommen.
 
-Ergebnis je Zeile: `PASS`, `FAIL`, `NOT_RUN` oder `OWNERBEWERTUNG` (gemessen, Bewertung
-steht aus). Fehlt ein Nachweis, bleibt es `NOT_RUN`. Logs und Fotos:
-`../hw-evidence-pr221/s10/c0-real/`, `SHA256SUMS`
-`SHA-256 d6c0b8eaeedc1163f1e0860a8068d240925f5feae7a68f117431daca3d2408e4`.
+Ergebnis je Zeile: `PASS`, `FAIL` oder `NOT_RUN`. Fehlt ein Nachweis, bleibt es `NOT_RUN`.
+Logs und Fotos: `../hw-evidence-pr221/s10/c0-real/`, `SHA256SUMS`
+`SHA-256 95f2734f05c6b193d20702f41b8523164bd3b5d415353a02b013b7f212b5dc54`.
 `F` = Flashlauf `20261205-141903-flash` (zwei ruhige Boots je 300 s), `S1` =
 `20261205-144136-session`, `S2` = `20261205-165600-session` (je 900 s). Foto-Nummern in
 `photos/`.
 
 | Nr. | Prüfpunkt | Zeit | Beobachtung | Log/Foto | Ergebnis |
 |---|---|---|---|---|---|
-| P1 | §4 bestätigt, G-T/G-C0 mit S10-Hash | 14:19 | Siehe §5; §4 Punkt 5 ohne Prüfbefund, Punkt 6 nicht gesondert abgefragt | F `authorization.txt` | `PASS` |
+| P1 | §4 bestätigt, G-T/G-C0 mit S10-Hash | 14:19 | Siehe §5; §4 Punkt 5 ohne Prüfbefund; Punkt 6 nach dem Lauf bestätigt | F `authorization.txt` | `PASS` |
 | P2 | Partitionstabelle vorher gleich Build | 14:19 | byteweise gleich | F `pt.bin` | `PASS` |
 | P3 | `nvs`/`state_store`-Hash vorher und nachher | 14:19–14:32 | Nur Flashlauf: vor dem Flash gleich nach Boot 2 (`aea77702…` / `07f4d551…`). Die Sitzungen mit Web-Anmeldungen sind davon nicht erfasst | F `persist-*.sha` | `PASS` (Flashlauf) |
 | P4 | App-only-Flash und `verify-flash` | 14:19 | `0x10000`, ohne Erase, Digest gleich | F `write.log`, `verify.log` | `PASS` |
@@ -179,7 +180,7 @@ steht aus). Fehlt ein Nachweis, bleibt es `NOT_RUN`. Logs und Fotos:
 | P8 | Diagnose: Roh, korrigiert, gefiltert, Alter, Qualität | 14:42, 16:57 | alle drei Rollen im Zustand gültig | 03, 10, 11 | `PASS` |
 | P9 | Rollenzuordnung je Sonde einzeln | 14:45–14:55 | Owner am Gerät: links Schrank, Mitte Produkt, rechts Heatsink. UART: Produkt allein erwärmt; Heatsink erwärmt, während Schrank gleichzeitig von der Wärmequelle genommen wurde (gegenläufig); 14:55 Produkt und Schrank in der Hand | S1, 05–07 | `PASS` (Schrank/Heatsink gleichzeitig, gegenläufig) |
 | P10 | `Valid` am Gerät | 14:24–17:09 | Home, Technik, Diagnose, Web | wie P6–P8 | `PASS` |
-| P11 | `Stale` am Gerät | | Der kurze Zustand am Display wurde nicht erfasst; digital durch S10-Fixtures belegt (kein Geräteersatz) | | `NOT_RUN` |
+| P11 | `Stale` am Gerät | | Der kurze Zustand am Display wurde nicht erfasst; digital durch S10-Fixtures belegt (kein Geräteersatz). Owner verzichtet auf den Gerätenachweis | | `NOT_RUN` (akzeptiert) |
 | P12 | `Failed` am Gerät | 17:03:58 | Produkt getrennt: Home `Fehler`, `--.- C`; Schrank und Heatsink bleiben gültig. UART `MissingSample`. Diagnose und Web im Fehlerzustand nicht beobachtet | S2, 17 | `PASS` (Home) |
 | P13 | Wiedererkennung, Rolle unverändert, übrige Rollen stabil | 17:04:28 | Produkt wieder `Ok`, mittlere Kachel 21,0; übrige stabil | S2, 18 | `PASS` |
 | P14 | Web-API Read-only-Antwort, zeitlich zu UART | 17:08:57–17:09:09 | Abruf vom PC mit Ownererlaubnis: ein Login, nur GET, Logout; alle Rollen `valid`, Werte passen zu UART/Technik; ohne Sitzung 401. Im Fehlerzustand nicht abgerufen | `api/read-*.log` | `PASS` (gültiger Zustand) |
@@ -188,23 +189,38 @@ steht aus). Fehlt ein Nachweis, bleibt es `NOT_RUN`. Logs und Fotos:
 | P17 | Seitenwechsel und Diagnose-Pager | S1, S2 | Home, Status, Diagnose 4/9 und 7/9, Technik 1/3 | 03, 08–11, 22 | `PASS` |
 | P18 | Displaystabilität, Whitescreen ja/nein | F, S1, S2 | kein Whitescreen gemeldet; aufgenommen 2 × 300 s und 2 × 900 s, dazwischen nicht beobachtet | Ownerangaben | `PASS` (diese Fenster) |
 | P19 | UART: keine Panic/WDT, Rohwert-Ausreißer | F, S1, S2 | keine Panic/WDT, je ein Reset beim Start, kein Ausreißer. S2: eine `E`-Zeile `ds18b20 … reset bus error` bei 473,8 s, rund 5 s vor dem ersten `MissingSample` der absichtlichen Trennung; das Aufnahmeskript markiert sie als `abort`, die Aufnahme lief 900 s. Als erwartete Zeile bei Sensoreingriff gewertet, nicht als Abbruch nach §3 | S2, `session2-run.out` | `PASS` |
-| P20 | Heartbeat Median/p95/Maximum (ms) | | Boot 1 1000/1010/1040, Boot 2 1000/1010/1050, S1 1000/1010/1320, S2 1000/1010/1310; keine Lücke über 3000, kein Abbruchkriterium verletzt; p95 bewertet der Owner | F, S1, S2 | `OWNERBEWERTUNG` |
-| P21 | Heap frei/Tiefststand/größter Block (B) | | Tiefststand intern: Boots 22820/22844 (S8a 22532/21192); S1 10704; S2 8340. Größter Block an den Messpunkten mindestens 29696 (Boots), 26624 (S1, S2) | F, S1, S2 | `OWNERBEWERTUNG` |
-| P22 | Main-Stack HWM (B) | | Boots 7376, S1 7200, S2 6592 (S8a-Bediensitzung 5600) | F, S1, S2 | `OWNERBEWERTUNG` |
-| P23 | LVGL-Pool, `ui_render`, `ui_skipped_low_memory` | | Pool-Peak 13844/14504/15052 (Boots/S1/S2), Frag 2–3 %; ruhig keine Vollaufbauten; **UI-Schritte ausgelassen: S1 37, S2 1** (Boots 0) | F, S1, S2 | `OWNERBEWERTUNG` |
+| P20 | Heartbeat Median/p95/Maximum (ms) | | Boot 1 1000/1010/1040, Boot 2 1000/1010/1050, S1 1000/1010/1320, S2 1000/1010/1310; keine Lücke über 3000, kein Abbruchkriterium verletzt; p95 vom Owner akzeptiert | F, S1, S2 | `PASS` (Ownerbewertung) |
+| P21 | Heap frei/Tiefststand/größter Block (B) | | Tiefststand intern: Boots 22820/22844 (S8a 22532/21192); S1 10704; S2 8340. Größter Block an den Messpunkten mindestens 29696 (Boots), 26624 (S1, S2) | F, S1, S2 | `PASS` (Ownerbewertung) |
+| P22 | Main-Stack HWM (B) | | Boots 7376, S1 7200, S2 6592 (S8a-Bediensitzung 5600) | F, S1, S2 | `PASS` (Ownerbewertung) |
+| P23 | LVGL-Pool, `ui_render`, `ui_skipped_low_memory` | | Pool-Peak 13844/14504/15052 (Boots/S1/S2), Frag 2–3 %; ruhig keine Vollaufbauten; **UI-Schritte ausgelassen: S1 37, S2 1** (Boots 0) | F, S1, S2 | `PASS` (Ownerbewertung) |
 
 Physische Fehlereingriffe (P11–P13) erfolgen nur nach Beurteilung der Fachperson. Die
 Fehlerzustände dürfen zusätzlich durch die digitalen Fixtures belegt werden; diese
 ersetzen keinen Gerätenachweis. C0 ist nur `PASS`, wenn die Abnahmekriterien aus §3 und
-Plan §8.1–8.2 tatsächlich erfüllt sind und der Owner die Messwerte bewertet hat.
+Plan §8.1–8.2 tatsächlich erfüllt sind und der Owner die Messwerte bewertet hat. Wo
+Nachweise fehlen, gilt der folgende Ownerentscheid; die betroffenen Punkte bleiben als
+nicht am Gerät belegt ausgewiesen.
 
-### Nach Plan §8.1–8.2 noch offen
+### Ownerentscheid 2026-12-05
 
-- `Stale` am Display (P11).
-- Diagnose und Web während der Sensortrennung (§8.1 verlangt Display **und** Web bis zur Wiederkehr).
-- Anzeige in den anderen Sprachen am Display: beobachtet nur DE (Web DE und EN). `roh` kommt im Trial-Profil mit Qualitätskonfiguration nicht vor.
-- Vergleich der Ressourcen unter Bedienung und Web-Last (§8.2): Die S8a-Bediensitzung lief ohne Web-Nutzung und mit anderer Abfolge; **nicht vergleichbar**. Gleichartig vergleichbar sind nur die ruhigen Boots.
-- Bewertung des RAM-Skip-Verhaltens und der Heap-Tiefststände (§8.2: keine Verschlechterung der kritischen RAM-Reserve).
+Wortlaut nach dem Ergebnisbericht mit den Messwerten und offenen Punkten:
+
+> 4. In 222
+>
+> Alles andere akzeptiere ich so. Ich benutze eh nie Web und display gleichzeitig. En und es habe ich auch schon getestet, einfach nicht in diesem Durchlauf.
+
+### Akzeptierte Abweichungen von Plan §8.1–8.2
+
+- `Stale` am Display (P11): am Gerät `NOT_RUN`; digitale Fixtures akzeptiert.
+- Diagnose und Web während der Sensortrennung (§8.1): am Gerät `NOT_RUN`.
+- Display-Sprachen: in diesem Lauf nur DE (Web DE und EN). Laut Owner wurden EN und ES
+  früher getestet; das ist kein S10-Gerätenachweis dieses Laufs. Die S10-Überschriften in
+  EN/ES sind digital belegt. `roh` kommt im Trial-Profil nicht vor.
+- Ressourcenvergleich unter Bedienung und Web-Last (§8.2): S8a-Bediensitzung ohne Web und
+  mit anderer Abfolge, **nicht vergleichbar**. Gleichartig sind nur die ruhigen Boots.
+- RAM-Skip-Verhalten und Heap-Tiefststände (P21/P23): akzeptiert. Folge: Unter Web-Last
+  können Anzeige und Touch kurz aussetzen. Speicher unter Web-Last bleibt `FOLLOW-UP`,
+  kein Issue angelegt.
 
 ### Getrennte Bewertung
 
@@ -214,11 +230,12 @@ Plan §8.1–8.2 tatsächlich erfüllt sind und der Owner die Messwerte bewertet
 | `DISPLAY_STABILITY` | P18; Historie und Hypothese in §4 Punkt 5 | kein Whitescreen in den S10-Fenstern; historische Whitescreens offen |
 | `NVS_DEVIATION` | P3 und Evidence 2026-12-03 | `OPEN`; zusätzlich: `nvs` und `state_store` vor diesem Flash (`aea77702…`/`07f4d551…`) weichen von den zuletzt am 2026-12-03 erfassten Werten (`b17f76df…`/`8c89180d…`) ab, Zeitpunkt und Ursache unbekannt, kein Kriterium dieses Laufs |
 | `RAW_SAMPLE_112C` | P19 und Evidence 2026-12-03 | `OPEN`; in den S10-Aufnahmen nicht aufgetreten, Ursache ungeklärt |
-| `C0` gesamt | P1–P23, Kriterien aus §3 und Plan §8.1–8.2, Ownerbewertung der Messwerte | `NOT_PASS`: Ownerbewertung P20–P23 und Entscheid zu den offenen §8.1-Nachweisen fehlen |
+| `C0` gesamt | P1–P23, Kriterien aus §3 und Plan §8.1–8.2, Ownerbewertung der Messwerte | **`PASS` mit akzeptierten Abweichungen** (Ownerentscheid 2026-12-05, Liste oben); schliesst `DISPLAY_STABILITY`-Historie, `NVS_DEVIATION` und `RAW_SAMPLE_112C` nicht |
 
 Weitere Beobachtungen: Fehlende Rollenbeschriftung auf Home ist laut Ownerentscheid kein
 C0-Blocker ([#222](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/222)).
-Die untere Taste `Meldungen` ist auf Status und Technik abgeschnitten (Fotos 09, 22); der
+Die untere Taste `Meldungen` ist auf Status und Technik abgeschnitten (Fotos 09, 22) und
+laut Ownerentscheid in #222 aufgenommen; der
 S10-Diff berührt weder Text noch Slotlayout, ein Gerätevergleich mit früheren Ständen
 fehlt. Ein Direktaufruf von `/api/v1/temperatures` im Handybrowser ergab um 17:01
 `session-required` trotz kurz zuvor angemeldeter Oberfläche (Foto 12); nicht reproduziert,

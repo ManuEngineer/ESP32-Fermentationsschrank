@@ -759,7 +759,7 @@ Image S10 `ec686f4b4bccfc897138a3901a607b2df811665dd65b3ab60e15580b0243cd6b` (So
 Rollenverteilung (Agent führt aus, Owner beobachtet und bedient) und Punkt-für-Punkt-Ergebnis:
 [Gatepaket §5/§6](R1_C0_GATE_PACKAGE.md#5-freigabe). Logs, Fotos, Ownerangaben und Skripte:
 `../hw-evidence-pr221/s10/c0-real/`, `SHA256SUMS`
-`d6c0b8eaeedc1163f1e0860a8068d240925f5feae7a68f117431daca3d2408e4`. Ersetzt den Stand
+`95f2734f05c6b193d20702f41b8523164bd3b5d415353a02b013b7f212b5dc54`. Ersetzt den Stand
 „S10 am Gerät `NOT_RUN`“ der Abschnitte davor.
 
 ### Messwerte
@@ -807,7 +807,12 @@ S2: Luft 22,00–22,19, Kühlung 35,00–35,19, Produkt 20,94–21,06 °C; `run_
 `S10_FUNCTION=PASS` für die belegten Zustände; `Stale` am Display sowie Diagnose und Web im
 Fehlerzustand `NOT_RUN`. `DISPLAY_STABILITY`: kein Whitescreen in den aufgenommenen
 Fenstern, historische Whitescreens offen. `NVS_DEVIATION=OPEN`, `RAW_SAMPLE_112C=OPEN`.
-Heartbeat-p95, Stack und RAM-Werte (P20–P23) `OWNERBEWERTUNG`. **`C0=NOT_PASS`**, `ACTUATOR_RELEASE=NO`,
-`REAL_PELTIER_TEST=NOT_RUN`; kein Programmstart, keine Parameter, kein Produktcode geändert.
-Home-Beschriftung als Follow-up
+
+**`C0=PASS` mit akzeptierten Abweichungen** (Ownerentscheid 2026-12-05): Messwerte
+P20–P23 bewertet und akzeptiert, auf die fehlenden Gerätenachweise verzichtet. Wortlaut und
+Abweichungsliste: [Gatepaket §6](R1_C0_GATE_PACKAGE.md#ownerentscheid-2026-12-05).
+`FOLLOW-UP`: Speicher unter Web-Last (ausgelassene UI-Schritte). Home-Beschriftung und
+abgeschnittene Taste `Meldungen`:
 [#222](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/222).
+`ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`; kein Programmstart, keine Parameter,
+kein Produktcode geändert.
