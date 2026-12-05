@@ -35,6 +35,9 @@ enum class ScreenDrawKind : std::uint8_t {
     QrCode,
     Logo,
     PressFeedback,
+    // Label of a bottom slot. The LVGL renderer fits its font and vertical
+    // inset to the text; kind, rectangle and wrapping stay the widget shape.
+    SlotLabel,
 };
 
 struct ScreenDrawCommand {
@@ -47,6 +50,20 @@ struct ScreenDrawCommand {
     std::string assetPath;
     bool wrapText{false};
 };
+
+// The command layout (and with it the RAM gate threshold below) has no room
+// for further fields: kind, rectangle, two tokens, two strings and one flag.
+static_assert(sizeof(ScreenDrawCommand) ==
+                  (12U + alignof(std::string) - 1U) / alignof(std::string) *
+                          alignof(std::string) +
+                      2U * sizeof(std::string) + alignof(std::string),
+              "ScreenDrawCommand grew; review the UI RAM gate");
+
+// Text area of a bottom slot label inside its 80 x 40 px slot.
+inline constexpr std::uint16_t kSlotLabelInset = 2U;
+inline constexpr std::uint16_t kSlotLabelTop = 203U;
+inline constexpr std::uint16_t kSlotLabelWidth = 76U;
+inline constexpr std::uint16_t kSlotLabelHeight = 34U;
 
 // Conservative structural bound: header/title (8), page extras (3),
 // largest grid (40 fill/label pairs), dialog (4), bottom slots (8), feedback

@@ -242,7 +242,7 @@ namespace {
 
 // Immutable firmware texts: constexpr tables of string-literal views, so they
 // stay in read-only flash and are never copied into the heap.
-constexpr std::size_t kTextCount = 230U;
+constexpr std::size_t kTextCount = 231U;
 using device_platform::TextTranslation;
 
 constexpr std::array<TextTranslation, kTextCount> kEnglishTexts{{
@@ -252,6 +252,7 @@ constexpr std::array<TextTranslation, kTextCount> kEnglishTexts{{
     {"completed", "Completed"},
     {"restricted", "Restricted"},
     {"recovery", "Recovery"},
+    {"slot-recovery", "Recovery"},
     {"unavailable", "Unavailable"},
     {"start", "Start"},
     {"preheat", "Preheat"},
@@ -294,7 +295,7 @@ constexpr std::array<TextTranslation, kTextCount> kEnglishTexts{{
     {"save", "Save"},
     {"stop-turn-off", "Stop and turn off"},
     {"stop-and-cool", "Stop and cool"},
-    {"acknowledge", "Acknowledge"},
+    {"acknowledge", "Acknowl-edge"},
     {"mute", "Mute"},
     {"fault-reset", "Reset fault"},
     {"program-not-installed", "Program not installed"},
@@ -488,6 +489,7 @@ constexpr std::array<TextTranslation, kTextCount> kGermanTexts{{
     {"completed", "Abgeschlossen"},
     {"restricted", "Eingeschraenkt"},
     {"recovery", "Wiederherstellung"},
+    {"slot-recovery", "Wieder-herstellung"},
     {"unavailable", "Nicht verfuegbar"},
     {"start", "Start"},
     {"preheat", "Vorheizen"},
@@ -524,14 +526,14 @@ constexpr std::array<TextTranslation, kTextCount> kGermanTexts{{
     {"edit", "Bearbeiten"},
     {"copy", "Kopieren"},
     {"new", "Neu"},
-    {"reset", "Zuruecksetzen"},
+    {"reset", "Reset"},
     {"delete", "Loeschen"},
     {"uninstall", "Deinstallieren"},
     {"save", "Speichern"},
-    {"stop-turn-off", "Stoppen und ausschalten"},
-    {"stop-and-cool", "Stoppen und kuehlen"},
+    {"stop-turn-off", "Stop und ausschalten"},
+    {"stop-and-cool", "Stop und kuehlen"},
     {"acknowledge", "Quittieren"},
-    {"mute", "Stummschalten"},
+    {"mute", "Stumm-schalten"},
     {"fault-reset", "Fehlerreset"},
     {"program-not-installed", "Programm nicht installiert"},
     {"program-disabled", "Programm deaktiviert"},
@@ -724,6 +726,7 @@ constexpr std::array<TextTranslation, kTextCount> kSpanishTexts{{
     {"completed", "Completado"},
     {"restricted", "Restringido"},
     {"recovery", "Recuperacion"},
+    {"slot-recovery", "Recupe-racion"},
     {"unavailable", "No disponible"},
     {"start", "Iniciar"},
     {"preheat", "Precalentar"},
@@ -745,7 +748,7 @@ constexpr std::array<TextTranslation, kTextCount> kSpanishTexts{{
     {"service-home-locked", "Servicio off"},
     {"resume-fallback", "Reanudar respaldo"},
     {"manual", "Manual"},
-    {"manual-holding", "Mantenimiento manual"},
+    {"manual-holding", "Mantener manual"},
     {"manual-timed", "Tiempo manual"},
     {"technical", "Tecnico"},
     {"messages", "Mensajes"},
@@ -766,7 +769,7 @@ constexpr std::array<TextTranslation, kTextCount> kSpanishTexts{{
     {"save", "Guardar"},
     {"stop-turn-off", "Detener y apagar"},
     {"stop-and-cool", "Detener y enfriar"},
-    {"acknowledge", "Confirmar"},
+    {"acknowledge", "Enterado"},
     {"mute", "Silenciar"},
     {"fault-reset", "Restablecer fallo"},
     {"program-not-installed", "Programa no instalado"},
@@ -908,7 +911,7 @@ constexpr std::array<TextTranslation, kTextCount> kSpanishTexts{{
     {"return-manual", "Retorno manual"},
     {"return-auto", "Retorno auto"},
     {"discard", "Descartar"},
-    {"factory-reset", "Restablecer"},
+    {"factory-reset", "Reset fabrica"},
     {"forgot-pin", "PIN olvidado?"},
     {"pin-enter", "Introducir PIN de 4 cifras"},
     {"pin-wrong", "PIN incorrecto"},

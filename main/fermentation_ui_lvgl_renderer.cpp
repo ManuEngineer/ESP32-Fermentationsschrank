@@ -7,6 +7,7 @@
 #include <cstring>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "esp_idf_display_touch_adapter_private.hpp"
@@ -16,6 +17,10 @@
 #include "lvgl.h"
 #include "psa/crypto.h"
 #include "touch_calibration.hpp"
+
+#if !LV_FONT_MONTSERRAT_12
+#error "Bottom slot labels need CONFIG_LV_FONT_MONTSERRAT_12 (#222)"
+#endif
 
 #ifdef APP_R1_CONTROL_TRIAL
 #include "esp_timer.h"
@@ -109,6 +114,9 @@ class RenderMeasurements {
 #endif
 };
 
+static_assert(std::string_view{LV_SYMBOL_WARNING} == kWarningSymbol,
+              "Home warning symbol differs from LVGL's");
+
 struct WidgetShape {
     DisplayRect rect;
     ScreenDrawKind kind;
@@ -121,6 +129,8 @@ struct WidgetShape {
                rect.height == command.rect.height;
     }
 };
+static_assert(sizeof(WidgetShape) == 10U,
+              "one widget shape per draw command stays 10 bytes");
 
 const lv_obj_class_t* widgetClass(ScreenDrawKind kind) noexcept {
     switch (kind) {
@@ -129,6 +139,7 @@ const lv_obj_class_t* widgetClass(ScreenDrawKind kind) noexcept {
             return &lv_obj_class;
         case ScreenDrawKind::Text:
         case ScreenDrawKind::NetworkStatusIcon:
+        case ScreenDrawKind::SlotLabel:
             return &lv_label_class;
         case ScreenDrawKind::Logo:
             return &lv_image_class;
@@ -166,6 +177,94 @@ bool updateText(lv_obj_t* label, const char* desired,
     return matches();
 }
 
+// Verify-after-set for the two fitted label styles, like updateColor().
+bool updateFont(lv_obj_t* label, const lv_font_t* font) {
+    lv_style_value_t current{};
+    const auto matches = [&] {
+        return lv_obj_get_local_style_prop(label, LV_STYLE_TEXT_FONT, &current,
+                                           0U) == LV_STYLE_RES_FOUND &&
+               current.ptr == font;
+    };
+    if (matches()) return true;
+    lv_style_value_t desired{};
+    desired.ptr = font;
+    lv_obj_set_local_style_prop(label, LV_STYLE_TEXT_FONT, desired, 0U);
+    return matches();
+}
+
+bool updatePadTop(lv_obj_t* label, std::int32_t padTop) {
+    lv_style_value_t current{};
+    const auto matches = [&] {
+        return lv_obj_get_local_style_prop(label, LV_STYLE_PAD_TOP, &current,
+                                           0U) == LV_STYLE_RES_FOUND &&
+               current.num == padTop;
+    };
+    if (matches()) return true;
+    lv_style_value_t desired{};
+    desired.num = padTop;
+    lv_obj_set_local_style_prop(label, LV_STYLE_PAD_TOP, desired, 0U);
+    return matches();
+}
+
+// LVGL splits a word that alone exceeds the width, so every word between the
+// break characters has to fit before a font is accepted.
+bool wordsFit(const char* text, const lv_font_t* font, std::int32_t width) {
+    for (const char* word = text; *word != '\0';) {
+        const auto length = std::strcspn(word, LV_TXT_BREAK_CHARS);
+        char buffer[32];
+        if (length >= sizeof(buffer)) return false;
+        std::memcpy(buffer, word, length);
+        buffer[length] = '\0';
+        lv_point_t size{};
+        lv_text_get_size(&size, buffer, font, 0, 0, LV_COORD_MAX,
+                         LV_TEXT_FLAG_NONE);
+        if (size.x > width) return false;
+        word += length;
+        if (*word != '\0') ++word;
+    }
+    return true;
+}
+
+std::int32_t wrappedHeight(const char* text, const lv_font_t* font,
+                           std::int32_t width) {
+    lv_point_t size{};
+    lv_text_get_size(&size, text, font, 0, 0, width, LV_TEXT_FLAG_NONE);
+    return size.y;
+}
+
+struct SlotLabelFit {
+    const lv_font_t* font;
+    std::int32_t padTop;
+};
+
+// Bottom slot label rule (#222): the default Montserrat 14 if every word fits
+// and the text needs at most two lines, otherwise Montserrat 12. The inset
+// centres the text in the two-line height of the default font. That every
+// reachable label fits is proven on the host, not decided here.
+SlotLabelFit fitSlotLabel(const char* text, std::int32_t width) {
+    const lv_font_t* font = LV_FONT_DEFAULT;
+    const auto area = 2 * lv_font_get_line_height(font);
+    auto height = wrappedHeight(text, font, width);
+    if (!wordsFit(text, font, width) || height > area) {
+        font = &lv_font_montserrat_12;
+        height = wrappedHeight(text, font, width);
+    }
+    return {font, std::max<std::int32_t>(0, (area - height) / 2)};
+}
+
+// The text is set last: a label that already shows the desired text has had its
+// font and inset verified, and a failed update discards the whole widget tree
+// (ActiveWidgets), so the next render rebuilds and fits it again. Unchanged
+// labels are not measured.
+bool updateSlotLabel(lv_obj_t* label, const char* desired, std::int32_t width,
+                     RenderMeasurements& measurements) {
+    const auto* current = lv_label_get_text(label);
+    if (current != nullptr && std::strcmp(current, desired) == 0) return true;
+    const auto fit = fitSlotLabel(desired, width);
+    return updateFont(label, fit.font) && updatePadTop(label, fit.padTop) &&
+           updateText(label, desired, measurements);
+}
+
 void initializeBackground(lv_obj_t* object) {
     lv_obj_set_style_bg_opa(object, LV_OPA_COVER, 0U);
     lv_obj_set_style_border_width(object, 0U, 0U);
@@ -190,6 +289,17 @@ lv_obj_t* createWidget(lv_obj_t* root, const ScreenDrawCommand& command) {
             auto* label = lv_label_create(root);
             if (label != nullptr) {
                 initializeLabel(label, command.rect, command.wrapText);
+            }
+            return label;
+        }
+        case ScreenDrawKind::SlotLabel: {
+            auto* label = lv_label_create(root);
+            if (label != nullptr) {
+                initializeLabel(label, command.rect, true);
+                // Create both fitted style entries now, so later changes only
+                // replace values; the empty text makes the first update fit.
+                lv_obj_set_style_pad_top(label, 0, 0U);
+                lv_label_set_text(label, "");
             }
             return label;
         }
@@ -237,6 +347,13 @@ bool updateWidget(lv_obj_t* object, const ScreenDrawCommand& command,
                                   ? command.text.c_str()
                                   : LV_SYMBOL_WIFI,
                               measurements) &&
+                   updateColor(object, LV_STYLE_TEXT_COLOR, command.token,
+                               &measurements) &&
+                   updateColor(object, LV_STYLE_BG_COLOR,
+                               command.backgroundToken, &measurements);
+        case ScreenDrawKind::SlotLabel:
+            return updateSlotLabel(object, command.text.c_str(),
+                                   command.rect.width, measurements) &&
                    updateColor(object, LV_STYLE_TEXT_COLOR, command.token,
                                &measurements) &&
                    updateColor(object, LV_STYLE_BG_COLOR,
