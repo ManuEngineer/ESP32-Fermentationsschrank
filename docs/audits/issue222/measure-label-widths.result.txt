@@ -1,0 +1,62 @@
+font lv_font_montserrat_14.c sha256 636304b5f5ff30deea36893c17c701b20c310afb15ee7fe31bf85dceca05b397
+font lv_font_montserrat_12.c sha256 0f3a9178e0fa2b9dd69ad90b0ebbfe6ed01292b1523d7f307156c736946ce16e
+
+Untere Tasten (Slot 80 px, Label heute 68 px):
+  messages de "Meldungen"                      m14=85  m14/ls-1=77  m12=68
+  messages en "Messages"                       m14=70  m14/ls-1=63  m12=58
+  messages es "Mensajes"                       m14=67  m14/ls-1=60  m12=55
+  diagnostics de "Diagnose"                    m14=69  m14/ls-1=62  m12=57
+  diagnostics en "Diagnostics"                 m14=85  m14/ls-1=75  m12=71
+  diagnostics es "Diagnostico"                 m14=87  m14/ls-1=77  m12=73
+  technical de "Technik"                       m14=57  m14/ls-1=51  m12=46
+  technical en "Technical"                     m14=68  m14/ls-1=60  m12=56
+  technical es "Tecnico"                       m14=55  m14/ls-1=49  m12=46
+  Alternativtext de "Meldung"                  m14=66
+  Alternativtext de "Hinweise"                 m14=65
+
+Home-Kachel Titel (Rechteck 140 px), m14:
+  neuer Kurztext "Schrank"                     60
+  neuer Kurztext "Cabinet"                     57
+  neuer Kurztext "Armario"                     58
+  temperature-cabinet-air de "Schrankluft"     85
+  temperature-cabinet-air en "Cabinet air"     79
+  temperature-cabinet-air es "Aire del armario" 116
+  temperature-product de "Produkt"             60
+  temperature-product en "Product"             59
+  temperature-product es "Producto"            68
+
+Werte (Rechteck 140 px), m14:
+  --.- C                                       32
+  -55.0 C                                      47
+  125.0 C                                      47
+  -127.9 C                                     52
+
+Qualitaetszeile (Rechteck 144 px), m14: ohne / mit Warnsymbol
+  quality-stale de "veraltet"                  56 / 76
+  quality-stale en "stale"                     34 / 54
+  quality-stale es "obsoleto"                  63 / 83
+  quality-failed de "Fehler"                   47 / 67
+  quality-failed en "failed"                   40 / 60
+  quality-failed es "fallo"                    30 / 50
+  quality-unqualified de "roh"                 25 / 45
+  quality-unqualified en "raw"                 27 / 47
+  quality-unqualified es "crudo"               43 / 63
+  unavailable de "Nicht verfuegbar"            124 / 144
+  unavailable en "Unavailable"                 84 / 104
+  unavailable es "No disponible"               101 / 121
+
+Kuehlkoerperzeile "<Symbol> <temperature-cooling>: <Qualitaet>" (Rechteck 304 px), m14:
+  de [!] Kuehlung: veraltet                    156
+  en [!] Cooling: stale                        117
+  es [!] Enfriamiento: obsoleto                186
+  de [!] Kuehlung: Fehler                      147
+  en [!] Cooling: failed                       123
+  es [!] Enfriamiento: fallo                   153
+  de [!] Kuehlung: Nicht verfuegbar            224
+  en [!] Cooling: Unavailable                  167
+  es [!] Enfriamiento: No disponible           224
+
+Alle Slot-Schluessel mit Vorschubbreite > 68 px (Befund, nicht Scope):
+  de                                           Stoppen und ausschalten 188, Stoppen und kuehlen 162, Wiederherstellung 139, Fallback fortsetzen 138, Manueller Zeitlauf 132, Manuelles Halten 126, Nicht verfuegbar 124, Stummschalten 117, PIN vergessen? 111, Zuruecksetzen 108, Jetzt kuehlen 100, Bestaetigen 89, Meldungen 85, Fehlerreset 84, Web-Setup 83, Werksreset 82, Abbrechen 82, Bearbeiten 81, Abmelden 77, Quittieren 76, Verwerfen 75, Speichern 75, Heimnetz 71, Loeschen 70, Diagnose 69
+  en                                           Stop and turn off 125, Resume fallback 120, Manual holding 114, PIN forgotten? 106, Manual timed 101, Acknowledge 101, Stop and cool 100, Factory reset 95, Diagnostics 85, Unavailable 84, Home WiFi 81, Web setup 80, WiFi setup 79, Reset fault 78, Language 73, Messages 70
+  es                                           Mantenimiento manual 172, Reanudar respaldo 137, Detener y apagar 127, Detener y enfriar 126, Restablecer fallo 120, Tiempo manual 114, Recuperacion 101, No disponible 101, PIN olvidado? 98, Cerrar sesion 95, Enfriar ahora 94, Diagnostico 87, Config. web 87, Restablecer 86, Restablecer 86, Confirmar 74, Confirmar 74, Continuar 73, Mantener 71, Descartar 70
