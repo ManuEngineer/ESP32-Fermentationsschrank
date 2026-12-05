@@ -814,11 +814,12 @@ Fehlerzustand `NOT_RUN`. `DISPLAY_STABILITY`: kein Whitescreen in den aufgenomme
 Fenstern, historische Whitescreens offen. `NVS_DEVIATION=OPEN`, `RAW_SAMPLE_112C=OPEN`.
 
 `C0_TECHNICAL_EVIDENCE=PARTIAL`: Ein vollständiger technischer C0-Nachweis liegt nicht vor.
-P1 (vollständige §4-Bestätigung vor dem Flash) und P11 sind `NOT_RUN`.
+P1 (vollständige §4-Bestätigung vor dem Flash), P11 sowie P21 und P23 (§8.2-Vergleich unter
+Bedienung/Web-Last) sind `NOT_RUN`.
 
-`C0_OWNER_ACCEPTANCE=ACCEPTED_WITH_DEVIATIONS` (Ownerentscheid 2026-12-05): Messwerte
-P20–P23 vom Owner bewertet und akzeptiert, auf die dort genannten Gerätenachweise
-verzichtet. P1 ist davon nicht erfasst und offen. Wortlaut und Abweichungsliste:
+`C0_OWNER_ACCEPTANCE=ACCEPTED_WITH_DEVIATIONS` (Ownerentscheid 2026-12-05): P20 und P22 vom
+Owner bewertet, P21 und P23 als Abweichung akzeptiert, auf die dort genannten
+Gerätenachweise verzichtet. P1 ist davon nicht erfasst und offen. Wortlaut und Abweichungsliste:
 [Gatepaket §6](R1_C0_GATE_PACKAGE.md#ownerentscheid-2026-12-05).
 `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`; kein Programmstart, keine Parameter,
 kein Produktcode geändert. C1, C2 und die finale R1-Qualifikation bleiben eigene offene Gates.

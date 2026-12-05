@@ -207,9 +207,9 @@ Logs und Fotos: `../hw-evidence-pr221/s10/c0-real/`, `SHA256SUMS`
 | P18 | Displaystabilität, Whitescreen ja/nein | F, S1, S2 | kein Whitescreen gemeldet; aufgenommen 2 × 300 s und 2 × 900 s, dazwischen nicht beobachtet | Ownerangaben | `PASS` (diese Fenster) |
 | P19 | UART: keine Panic/WDT, Rohwert-Ausreißer | F, S1, S2 | keine Panic/WDT, je ein Reset beim Start, kein Ausreißer. S2: eine `E`-Zeile `ds18b20 … reset bus error` bei 473,8 s, rund 5 s vor dem ersten `MissingSample` der absichtlichen Trennung; das Aufnahmeskript markiert sie als `abort`, die Aufnahme lief 900 s. Als erwartete Zeile bei Sensoreingriff gewertet, nicht als Abbruch nach §3 | S2, `session2-run.out` | `PASS` |
 | P20 | Heartbeat Median/p95/Maximum (ms) | | Boot 1 1000/1010/1040, Boot 2 1000/1010/1050, S1 1000/1010/1320, S2 1000/1010/1310; keine Lücke über 3000, kein Abbruchkriterium verletzt; p95 vom Owner akzeptiert | F, S1, S2 | `PASS` (Ownerbewertung) |
-| P21 | Heap frei/Tiefststand/größter Block (B) | | Tiefststand intern: Boots 22820/22844 (S8a 22532/21192); S1 10704; S2 8340. Größter Block an den Messpunkten mindestens 29696 (Boots), 26624 (S1, S2) | F, S1, S2 | `PASS` (Ownerbewertung) |
+| P21 | Heap frei/Tiefststand/größter Block (B) | | Tiefststand intern: Boots 22820/22844 (S8a 22532/21192); S1 10704; S2 8340. Größter Block an den Messpunkten mindestens 29696 (Boots), 26624 (S1, S2). Messwerte erfasst; vom Owner als Abweichung akzeptiert. Der §8.2-Vergleich unter Bedienung/Web-Last (keine Verschlechterung) ist nicht belegt | F, S1, S2 | `NOT_RUN` (§8.2-Vergleich, akzeptiert) |
 | P22 | Main-Stack HWM (B) | | Boots 7376, S1 7200, S2 6592 (S8a-Bediensitzung 5600) | F, S1, S2 | `PASS` (Ownerbewertung) |
-| P23 | LVGL-Pool, `ui_render`, `ui_skipped_low_memory` | | Pool-Peak 13844/14504/15052 (Boots/S1/S2), Frag 2–3 %; ruhig keine Vollaufbauten; **UI-Schritte ausgelassen: S1 37, S2 1** (Boots 0) | F, S1, S2 | `PASS` (Ownerbewertung) |
+| P23 | LVGL-Pool, `ui_render`, `ui_skipped_low_memory` | | Pool-Peak 13844/14504/15052 (Boots/S1/S2), Frag 2–3 %; ruhig keine Vollaufbauten; **UI-Schritte ausgelassen: S1 37, S2 1** (Boots 0). Messwerte erfasst; vom Owner als Abweichung akzeptiert. Der §8.2-Vergleich unter Bedienung/Web-Last (keine Verschlechterung) ist nicht belegt | F, S1, S2 | `NOT_RUN` (§8.2-Vergleich, akzeptiert) |
 
 Physische Fehlereingriffe (P11–P13) erfolgen nur nach Beurteilung der Fachperson. Die
 Fehlerzustände dürfen zusätzlich durch die digitalen Fixtures belegt werden; diese
@@ -255,7 +255,7 @@ Wortlaut nach dem Ergebnisbericht mit den Messwerten und offenen Punkten:
 | `NVS_DEVIATION` | Evidence 2026-12-03 (`nvs`-Änderung im Baseline-Lauf) | `OPEN` |
 | `PERSIST_HASH_CHANGE_SINCE_20261203` | [Evidence](R1_SENSOR_DISPLAY_CONTROL_TRIAL_EVIDENCE.md#offene-punkte-nach-dem-gerätelauf) | `OPEN`; getrennt von P3, das nur das S10-Flashfenster belegt |
 | `RAW_SAMPLE_112C` | P19 und Evidence 2026-12-03 | `OPEN`; in den S10-Aufnahmen nicht aufgetreten, Ursache ungeklärt |
-| `C0_TECHNICAL_EVIDENCE` | P1–P23, Kriterien aus §3 und Plan §8.1–8.2 | **`PARTIAL`**: P1 (vollständiger Nachweis) und P11 `NOT_RUN`; Diagnose und Web während der Sensortrennung `NOT_RUN`; Display-Sprachen nur DE; Ressourcenvergleich unter Bedienung/Web-Last nicht vergleichbar |
+| `C0_TECHNICAL_EVIDENCE` | P1–P23, Kriterien aus §3 und Plan §8.1–8.2 | **`PARTIAL`**: P1 (vollständiger Nachweis), P11, P21 und P23 (§8.2-Vergleich) `NOT_RUN`; Diagnose und Web während der Sensortrennung `NOT_RUN`; Display-Sprachen nur DE; Ressourcenvergleich unter Bedienung/Web-Last nicht vergleichbar |
 | `C0_OWNER_ACCEPTANCE` | Ownerentscheid 2026-12-05 | **`ACCEPTED_WITH_DEVIATIONS`** (Liste oben, ohne P1); schliesst `DISPLAY_STABILITY`-Historie, `NVS_DEVIATION`, `PERSIST_HASH_CHANGE_SINCE_20261203` und `RAW_SAMPLE_112C` nicht |
 
 Weitere Beobachtungen: Fehlende Rollenbeschriftung auf Home ist laut Ownerentscheid kein
