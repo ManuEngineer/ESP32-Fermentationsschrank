@@ -40,7 +40,7 @@ body = renderer[renderer.index('namespace fermentation::main_ui {'):
                 renderer.index('std::uint16_t clampToDisplay')]
 
 # --- LVGL mit beiden Tastenschriften ----------------------------------------
-flags = ['-DLV_USE_QRCODE=1', '-DLV_FONT_MONTSERRAT_12=1', '-DLV_MEM_SIZE=262144']
+flags = ['-DLV_USE_QRCODE=1', '-DLV_FONT_MONTSERRAT_12=1']
 subprocess.run([arguments.cmake, '-S', str(lvgl), '-B', str(work / 'build'),
                 '-DLV_CONF_SKIP=ON', '-DCONFIG_LV_BUILD_DEMOS=OFF',
                 '-DCONFIG_LV_BUILD_EXAMPLES=OFF', '-DCONFIG_LV_USE_THORVG=OFF',
@@ -54,7 +54,7 @@ subprocess.run([arguments.cmake, '--build', str(work / 'build'), '-j', '8'],
 s8a = (repo / 'docs/audits/pr221-s8a/replay-host-lvgl.py').read_text()
 for old, new in (
         ("target = Path('/tmp/pr221-lvgl-headless')", 'target = Path(%r)' % str(work)),
-        ("'-DLV_USE_QRCODE=1',\n", "'-DLV_USE_QRCODE=1','-DLV_FONT_MONTSERRAT_12=1','-DLV_MEM_SIZE=262144',\n")):
+        ("'-DLV_USE_QRCODE=1',\n", "'-DLV_USE_QRCODE=1','-DLV_FONT_MONTSERRAT_12=1',\n")):
     assert s8a.count(old) == 1, old
     s8a = s8a.replace(old, new)
 print('== S8a-Pruefungen am aktuellen Renderer-Abschnitt', flush=True)

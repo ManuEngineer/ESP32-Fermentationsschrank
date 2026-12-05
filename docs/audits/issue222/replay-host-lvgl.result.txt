@@ -1,5 +1,6 @@
-# Ausgabe von docs/audits/issue222/replay-host-lvgl.py, Renderer-Stand 3684e0b384e1d49b81a6f733a871dbcfebd58688
-# LVGL 9.6.0 aus managed_components, LV_CONF_SKIP, LV_FONT_MONTSERRAT_12=1; nur Pruefausgaben, CMake-Meldungen entfernt
+# Ausgabe von docs/audits/issue222/replay-host-lvgl.py, Renderer-Code wie Commit 3684e0b384e1d49b81a6f733a871dbcfebd58688
+# LVGL 9.6.0 aus managed_components; Flags: LV_CONF_SKIP, LV_USE_QRCODE=1, LV_FONT_MONTSERRAT_12=1;
+# LVGL-Pool im Host-Standard 65536 B auf 64 Bit (Geraet: 49152 B auf 32 Bit); nur Pruefausgaben, CMake-Meldungen entfernt
 == S8a-Pruefungen am aktuellen Renderer-Abschnitt
 PASS: 100 repeated frames preserve widget identity and skip setters and rebuilds
 PASS: value and tone update only the affected widget

@@ -55,7 +55,9 @@ Ausgeführte Suites: `test_device_ui_contracts`, `test_display_language_applicat
 
 ## Darstellungsnachweis mit gebautem LVGL (T222-10)
 
-Produktiver `ActiveWidgets`-Abschnitt und Modellrenderer, LVGL 9.6.0 am Host.
+Produktiver `ActiveWidgets`-Abschnitt und Modellrenderer, LVGL 9.6.0 am Host nach dem
+S8a-Rezept mit `LV_CONF_SKIP`, zusätzlich `LV_FONT_MONTSERRAT_12=1`. Der LVGL-Pool hat den
+Host-Standard von 65536 B auf 64 Bit, nicht den Gerätewert von 49152 B auf 32 Bit.
 
 - 165 Beschriftungen (55 Schlüssel × DE/EN/ES): gewählte Schrift und Zeilen stimmen in allen
   Fällen mit der Plantabelle §4.6 überein; 18 in Montserrat 12, 36 zweizeilig. Je
