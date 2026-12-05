@@ -184,13 +184,13 @@ steht aus). Fehlt ein Nachweis, bleibt es `NOT_RUN`. Logs und Fotos:
 | P13 | Wiedererkennung, Rolle unverändert, übrige Rollen stabil | 17:04:28 | Produkt wieder `Ok`, mittlere Kachel 21,0; übrige stabil | S2, 18 | `PASS` |
 | P14 | Web-API Read-only-Antwort, zeitlich zu UART | 17:08:57–17:09:09 | Abruf vom PC mit Ownererlaubnis: ein Login, nur GET, Logout; alle Rollen `valid`, Werte passen zu UART/Technik; ohne Sitzung 401. Im Fehlerzustand nicht abgerufen | `api/read-*.log` | `PASS` (gültiger Zustand) |
 | P15 | Browseranzeige inkl. Abrufalter | 14:52, 16:59–17:05 | Werte passen zu UART; DE und EN; ohne WLAN `Veraltet · Stand vor 89 s` (Alter des Abrufs, keine Sensorqualität). Nicht valider Sensorwert im Browser nicht beobachtet | 05–07, 13–16, 19–21 | `PASS` (gültiger Zustand, Abrufalter) |
-| P16 | Touch-Reaktion | 14:42, 17:05 | Owner: „flüssig“, auch bei gleichzeitiger Web-Nutzung; keine Latenzmessung | Ownerangabe | `PASS` (Beobachtung) |
+| P16 | Touch-Reaktion | 14:42, 17:05 | Bewertung des Owners: „flüssig“, auch bei gleichzeitiger Web-Nutzung; keine Latenzmessung | Ownerangabe | `PASS` (Beobachtung) |
 | P17 | Seitenwechsel und Diagnose-Pager | S1, S2 | Home, Status, Diagnose 4/9 und 7/9, Technik 1/3 | 03, 08–11, 22 | `PASS` |
 | P18 | Displaystabilität, Whitescreen ja/nein | F, S1, S2 | kein Whitescreen gemeldet; aufgenommen 2 × 300 s und 2 × 900 s, dazwischen nicht beobachtet | Ownerangaben | `PASS` (diese Fenster) |
 | P19 | UART: keine Panic/WDT, Rohwert-Ausreißer | F, S1, S2 | keine Panic/WDT, je ein Reset beim Start, kein Ausreißer. S2: eine `E`-Zeile `ds18b20 … reset bus error` bei 473,8 s, rund 5 s vor dem ersten `MissingSample` der absichtlichen Trennung; das Aufnahmeskript markiert sie als `abort`, die Aufnahme lief 900 s. Als erwartete Zeile bei Sensoreingriff gewertet, nicht als Abbruch nach §3 | S2, `session2-run.out` | `PASS` |
-| P20 | Heartbeat Median/p95/Maximum (ms) | | Boot 1 1000/1010/1040, Boot 2 1000/1010/1050, S1 1000/1010/1320, S2 1000/1010/1310; keine Lücke über 3000 | F, S1, S2 | `PASS` |
+| P20 | Heartbeat Median/p95/Maximum (ms) | | Boot 1 1000/1010/1040, Boot 2 1000/1010/1050, S1 1000/1010/1320, S2 1000/1010/1310; keine Lücke über 3000, kein Abbruchkriterium verletzt; p95 bewertet der Owner | F, S1, S2 | `OWNERBEWERTUNG` |
 | P21 | Heap frei/Tiefststand/größter Block (B) | | Tiefststand intern: Boots 22820/22844 (S8a 22532/21192); S1 10704; S2 8340. Größter Block an den Messpunkten mindestens 29696 (Boots), 26624 (S1, S2) | F, S1, S2 | `OWNERBEWERTUNG` |
-| P22 | Main-Stack HWM (B) | | Boots 7376, S1 7200, S2 6592 (S8a-Bediensitzung 5600) | F, S1, S2 | `PASS` |
+| P22 | Main-Stack HWM (B) | | Boots 7376, S1 7200, S2 6592 (S8a-Bediensitzung 5600) | F, S1, S2 | `OWNERBEWERTUNG` |
 | P23 | LVGL-Pool, `ui_render`, `ui_skipped_low_memory` | | Pool-Peak 13844/14504/15052 (Boots/S1/S2), Frag 2–3 %; ruhig keine Vollaufbauten; **UI-Schritte ausgelassen: S1 37, S2 1** (Boots 0) | F, S1, S2 | `OWNERBEWERTUNG` |
 
 Physische Fehlereingriffe (P11–P13) erfolgen nur nach Beurteilung der Fachperson. Die
@@ -212,9 +212,9 @@ Plan §8.1–8.2 tatsächlich erfüllt sind und der Owner die Messwerte bewertet
 |---|---|---|
 | `S10_FUNCTION` (Anzeige, Qualitätszustände, Wiedererkennung, Web/Browser) | P6–P15 | `PASS` für die belegten Zustände (gültig, `Fehler` auf Home, Wiedererkennung, Web gültig, Abrufalter); P11 und Diagnose/Web im Fehlerzustand am Gerät `NOT_RUN` |
 | `DISPLAY_STABILITY` | P18; Historie und Hypothese in §4 Punkt 5 | kein Whitescreen in den S10-Fenstern; historische Whitescreens offen |
-| `NVS_DEVIATION` | P3 und Evidence 2026-12-03 | `OPEN` |
+| `NVS_DEVIATION` | P3 und Evidence 2026-12-03 | `OPEN`; zusätzlich: `nvs` und `state_store` vor diesem Flash (`aea77702…`/`07f4d551…`) weichen von den zuletzt am 2026-12-03 erfassten Werten (`b17f76df…`/`8c89180d…`) ab, Zeitpunkt und Ursache unbekannt, kein Kriterium dieses Laufs |
 | `RAW_SAMPLE_112C` | P19 und Evidence 2026-12-03 | `OPEN`; in den S10-Aufnahmen nicht aufgetreten, Ursache ungeklärt |
-| `C0` gesamt | P1–P23, Kriterien aus §3 und Plan §8.1–8.2, Ownerbewertung der Messwerte | `NOT_PASS`: Ownerbewertung P21/P23 und Entscheid zu den offenen §8.1-Nachweisen fehlen |
+| `C0` gesamt | P1–P23, Kriterien aus §3 und Plan §8.1–8.2, Ownerbewertung der Messwerte | `NOT_PASS`: Ownerbewertung P20–P23 und Entscheid zu den offenen §8.1-Nachweisen fehlen |
 
 Weitere Beobachtungen: Fehlende Rollenbeschriftung auf Home ist laut Ownerentscheid kein
 C0-Blocker ([#222](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/222)).

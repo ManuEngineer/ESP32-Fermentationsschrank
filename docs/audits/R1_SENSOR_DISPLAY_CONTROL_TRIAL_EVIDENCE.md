@@ -807,7 +807,7 @@ S2: Luft 22,00–22,19, Kühlung 35,00–35,19, Produkt 20,94–21,06 °C; `run_
 `S10_FUNCTION=PASS` für die belegten Zustände; `Stale` am Display sowie Diagnose und Web im
 Fehlerzustand `NOT_RUN`. `DISPLAY_STABILITY`: kein Whitescreen in den aufgenommenen
 Fenstern, historische Whitescreens offen. `NVS_DEVIATION=OPEN`, `RAW_SAMPLE_112C=OPEN`.
-RAM-Werte `OWNERBEWERTUNG`. **`C0=NOT_PASS`**, `ACTUATOR_RELEASE=NO`,
+Heartbeat-p95, Stack und RAM-Werte (P20–P23) `OWNERBEWERTUNG`. **`C0=NOT_PASS`**, `ACTUATOR_RELEASE=NO`,
 `REAL_PELTIER_TEST=NOT_RUN`; kein Programmstart, keine Parameter, kein Produktcode geändert.
 Home-Beschriftung als Follow-up
 [#222](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/222).
