@@ -20,6 +20,7 @@
 #include "time_source.hpp"
 #include "time_zone_resolver.hpp"
 #include "application_run_identity.hpp"
+#include "actuation_observation.hpp"
 #include "application_lifecycle.hpp"
 #include "authentication_records.hpp"
 #include "fermentation_ui_commands.hpp"
@@ -414,6 +415,13 @@ class FermentationApplication {
     // Removes the (volatile) limits again; never clears a latched trip.
     void clearThermalSafetyConfiguration();
     [[nodiscard]] ThermalSafetyLimits thermalSafetyLimits() const;
+    // Read-only diagnosis of the COMPUTED results of the last control chain
+    // tick (#32 C1). A copy under the application serialization. `nullopt`
+    // means "no chain or no tick completed since the chain was built" and is
+    // not "unconfigured". It never reports a confirmed output state (see
+    // actuation_observation.hpp).
+    [[nodiscard]] std::optional<ActuationObservation> actuationObservation()
+        const;
     // Optional R1 control chain (#218). Must be called before begin(); only
     // abstract ports and the single regulator parameter injection point are
     // accepted. Returns false after begin() or for incomplete ports. Without
@@ -796,6 +804,14 @@ class FermentationApplication {
     std::uint64_t runtimeEvidencePublications_{0U};
     std::uint64_t runtimeEvidenceConsumed_{0U};
     std::uint64_t lastControlTickMillis_{0U};
+    // Diagnosis of the last computed tick (#32 C1). Written only at the end of
+    // tickControlChain() under the application serialization; reset whenever
+    // the chain is built or torn down and by a tick that returns early.
+    std::optional<ActuationObservation> actuationObservation_;
+    std::optional<ActuationObservationEvaluation> lastControlEvaluation_;
+    std::uint32_t controlChainEpoch_{0U};
+    std::uint32_t controlTickSequence_{0U};
+    std::uint32_t observationTransitionCount_{0U};
 
     [[nodiscard]] bool buildControlChain();
     // Start admission: chain present, valid PI and planner parameters and an
@@ -813,6 +829,10 @@ class FermentationApplication {
                              RunPersistenceResult& persisted,
                              bool recoveryBoundary, bool explicitFreshStart);
     void tickControlChain();
+    void recordActuationObservation(
+        const ControlChain& chain, std::uint64_t nowMonotonicMillis,
+        ActuatorSafetyGateStatus interlockPermission,
+        ThermalSafetyStatus thermalStatus, const ActuatorPlanTickResult& plan);
     ApplicationCallSerializer applicationCallSerializer_;
 };
 
