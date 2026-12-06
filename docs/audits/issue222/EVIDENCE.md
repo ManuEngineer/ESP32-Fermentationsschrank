@@ -1,14 +1,15 @@
 # Issue #222 – Home und untere Tasten: Evidence (C1–C3)
 
-**Statusstand 2026-12-06.** Die digitalen Nachweise unten gelten historisch für C1 bis C3
-(Stand `66e98f6`). Freigegebener Plan:
-[Revision 2](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/2e9b1a19962c4b05bbfa484b8558790e10cd6b7f/docs/tasks/issue-222-home-role-tiles-plan.md)
-auf `2e9b1a19962c4b05bbfa484b8558790e10cd6b7f`. [Revision 3](../../tasks/issue-222-home-role-tiles-plan.md)
-(E7, C4) ist mit Plan-Commit `377c98bd6bc7bfdf51dab41dfd295a0226aa4d66` für C4 freigegeben
-(Owner-Auftrag „PR #223 – Umsetzungsfreigabe C4“: `REVIEWED_HEAD=b4f83d9…`,
-`PLAN_FIX_VERIFICATION=PASS`, `OPEN_PLAN_BLOCKERS=0`, `O4=REMOVE`, `IMPLEMENTATION_GO=YES`).
-C4 ist umgesetzt (Abschnitt „C4“ unten). Der Independent Full Review ergab `CHANGES_REQUIRED` (B1 bis B3: Zustandsabdeckung, Feldgrenzen, Pool-Vergleich); die Korrekturen sind umgesetzt, die Fix Verification steht aus.
-Gerätelauf 1 (`HW-222-01`) ist `FAIL`/offen, Lauf 2 mit dem Image nach C4 ist `NOT_RUN`.
+**Statusstand 2026-12-06 (nach Gerätelauf 2).** Die digitalen Nachweise für C1 bis C3 gelten für den
+Stand `66e98f6`, die für C4 für `3d84569` (Abschnitt „C4“). Planstand: [Revision 2](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/2e9b1a19962c4b05bbfa484b8558790e10cd6b7f/docs/tasks/issue-222-home-role-tiles-plan.md)
+(`2e9b1a19962c4b05bbfa484b8558790e10cd6b7f`, freigegeben und umgesetzt) und
+[Revision 3](../../tasks/issue-222-home-role-tiles-plan.md) für C4 (E7, `O4=REMOVE`), freigegeben mit
+Plan-Commit `377c98bd6bc7bfdf51dab41dfd295a0226aa4d66`. Der Independent Review zu C4 ergab erst
+`CHANGES_REQUIRED` (B1 bis B3); nach der Korrektur gilt laut Owner-Auftrag „Anzeigeabnahme Lauf 2“
+`FIX_VERIFICATION=PASS`, `INDEPENDENT_FULL_REVIEW=PASS`, `OPEN_BLOCKERS=0`, `REVIEW_GO=YES` auf
+`0fe145e5894c61e7f6f1370a0211210d6806cde1`. Gerätelauf 1 (`HW-222-01`, Image `9ac9fc8`) ist `FAIL`/offen, Lauf 2
+(Image `e0743ac`) hatte kein Abbruchkriterium und ist physisch teilweise belegt
+([HW222_ABNAHME §10](HW222_ABNAHME.md)).
 
 | Gegenstand | Stand |
 |---|---|
@@ -17,8 +18,8 @@ Gerätelauf 1 (`HW-222-01`) ist `FAIL`/offen, Lauf 2 mit dem Image nach C4 ist `
 | Gezielte Native-Tests | `PASS`, 511/511 in 15 Suites auf dem Stand von C2 |
 | Darstellungsnachweis mit gebautem LVGL (T222-10) | `PASS` am Host |
 | Profile und Trial-Build (T222-11) | `PASS` auf `9ac9fc8` |
-| Independent Full Review | C1 bis C3: `PASS`, `OPEN_BLOCKERS=0` auf `66e98f6b85c3b46f5635a012c4e24a1b057842a8` (laut Owner-Auftrag „Anzeigeabnahme“); C4: `NOT_RUN`, steht aus |
-| Gerätenachweis `HW-222-01` | Lauf 1 am 2026-12-06 (Image `9ac9fc8`): `FAIL`/offen – abgeschnittene feste Texte ausserhalb der Tasten, `PERSIST_CHANGED` beim ersten Boot (Fortsetzung auf Ownerentscheid), Heartbeat-Abstand 3980 ms über der Grenze von 3000 ms; Home und untere Tasten laut Owner ohne Befund (Fotos unvollständig). [Ablauf, Checkliste und Protokoll](HW222_ABNAHME.md) (§8, §9) |
+| Independent Full Review | C1 bis C3: `PASS`, `OPEN_BLOCKERS=0` auf `66e98f6b85c3b46f5635a012c4e24a1b057842a8`; C4: `CHANGES_REQUIRED` auf `b8c3254`, nach der Korrektur `PASS`, `OPEN_BLOCKERS=0` auf `0fe145e5894c61e7f6f1370a0211210d6806cde1` (laut Owner-Auftrag Lauf 2) |
+| Gerätenachweis `HW-222-01` / `-02` | Lauf 1 (`9ac9fc8`) `FAIL`/offen. Lauf 2 (`e0743ac`, SHA-256 `646e771b…`): Flash und zwei Ruheboots ohne Abbruchkriterium, `nvs`/`state_store` über Flash und Boots unverändert, grösster Heartbeat-Abstand 1090 ms, WLAN-Seite DE/ES mit Fotos vollständig in zwei Zeilen; übrige Seiten nur als kurze Owner-Beobachtung (ES) oder `NOT_RUN` (DE-Seiten, Overlay, Editor, Meldungen); Heap-Tiefststand 15248 B in Sitzung 2 und Stack-Reserve 5536 B als nicht bewertete Abweichungen. [Ablauf, Checkliste, Protokoll](HW222_ABNAHME.md) (§8 bis §10) |
 | Pre-Ready | `NOT_RUN` |
 | Aktoren | `ACTUATOR_RELEASE=NO`; keine Änderung an Regelung, Safety, Sensorqualität, Persistenz oder Web |
 
@@ -152,15 +153,16 @@ Der Zusatzbedarf im LVGL-Pool und im Heap auf dem Gerät wird erst im Gerätelau
 
 ## Offen
 
-- Independent Full Review mit Schwerpunkt C4 und Regressionen C1 bis C3.
-- Gerätenachweis (`HW-222-01`): Lauf 1 am 2026-12-06 mit dem Image `db7a1735…` ist
-  protokolliert ([HW222_ABNAHME §9](HW222_ABNAHME.md)): Home und untere Tasten ohne Befund laut
-  Owner, aber abgeschnittene feste Texte ausserhalb der Tasten (Plan Rev. 3, E7, noch nicht
-  freigegeben); zwei Abbruchkriterien ausgelöst bzw. überschritten. Das Ergebnis bleibt offen
-  bis Lauf 2 mit dem Image nach C4. Lauf- und Recovery-abhängige Seiten wie der
-  STOP-Dialog bleiben am Gerät `NOT_RUN`.
-- Pre-Ready nur auf Owneranweisung. Die schwere GitHub-CI ist
-  wegen `sdkconfig.defaults` bei Ready Pflicht.
-- Beobachtungen ohne Änderung (Plan §7): fester Home-Text „Meldungen“ im Warnton; geerbte
-  Tasten auf Werksreset-, Sprach- und Web-Setup-Seite; englischer Rohtext `cancel  confirm`
-  im Bestätigungs-Overlay beim Programmlöschen.
+- Abschlussbewertung der Anzeigeabnahme durch den Owner auf Grundlage von
+  [HW222_ABNAHME §10](HW222_ABNAHME.md): am Gerät belegt sind die WLAN-Seite DE/ES (Fotos), Flash, Boots und die
+  Abwesenheit von Abbruchkriterien; alle weiteren Seiten sind am Gerät nur kurz beobachtet (ES) oder `NOT_RUN`
+  und digital nachgewiesen (SIM-222-03). Lauf- und Recovery-abhängige Seiten wie der STOP-Dialog bleiben am Gerät
+  `NOT_RUN`.
+- Nicht bewertete Abweichungen aus Lauf 2: Heap-Tiefststand 15248 B (Sitzung 2), Stack-Reserve 5536 B (Sitzung 1,
+  Grenze 5432 B); die frühere Heartbeat-Lücke von 3980 ms trat nicht wieder auf, ihre Ursache bleibt offen. Das
+  Gerät steht nach Lauf 2 auf Spanisch (vorher Deutsch).
+- Pre-Ready nur auf Owneranweisung. Die schwere GitHub-CI ist wegen `sdkconfig.defaults` bei Ready Pflicht.
+- Beobachtungen ohne Änderung (Plan §7): fester Home-Text „Meldungen“ im Warnton; geerbte Tasten auf Werksreset-,
+  Sprach- und Web-Setup-Seite. Der Rohtext `cancel  confirm` im Lösch-Overlay ist mit C4 entfernt (O4). Die aus dem
+  Gerätenamen abgeleitete SSID wird im 36-px-Feld bei langen Namen abgeschnitten (nach Plan §1 zulässig, kein
+  C4-Blocker).

@@ -1,6 +1,6 @@
 # HW-222-01 – Anzeigeabnahme #222: Ablauf, Checkliste und Protokoll
 
-**Stand 2026-12-06: Lauf 1 am Gerät durchgeführt (Image `9ac9fc8`); Ergebnis `FAIL`/offen:** abgeschnittene feste Texte ausserhalb der unteren Tasten, ausserdem zwei Abbruchkriterien des Ablaufs ausgelöst bzw. überschritten (§9). Nach der Planerweiterung (Rev. 3, noch nicht freigegeben) wird die Abnahme als Lauf 2 wiederholt. `ACTUATOR_RELEASE=NO`.
+**Stand 2026-12-06: Lauf 1 (Image `9ac9fc8`) `FAIL`/offen, Lauf 2 (Image `e0743ac`, §10) ohne Abbruchkriterium, physisch teilweise belegt.** Zu Lauf 1: abgeschnittene feste Texte ausserhalb der unteren Tasten, ausserdem zwei Abbruchkriterien des Ablaufs ausgelöst bzw. überschritten (§9). Nach der Planerweiterung (Rev. 3, noch nicht freigegeben) wird die Abnahme als Lauf 2 wiederholt. `ACTUATOR_RELEASE=NO`.
 
 **Lesehinweis.** §1 bis §7 beschreiben den **geplanten Ablauf** (Stand 2026-12-05, unverändert
 erhalten, deshalb stehen dort Aussagen wie „der Agent hat weder geflasht noch den Port
@@ -244,3 +244,72 @@ Lauf- und Recovery-abhängige Seiten, STOP-Dialog, Rohwert-Seiten, Programmstart
 **Beobachtung ohne Bezug zu #222.** Das Trial-Harness meldet unverändert
 `real_outputs_possible=1` (feste Zeichenkette, auch in den S10-Läufen); der Peltier-Leistungspfad
 war laut Owner nicht angeschlossen, `ACTUATOR_RELEASE=NO`.
+
+## 10. Ergebnis Lauf 2 (HW-222-02, 2026-12-06, Image `e0743ac`)
+
+```text
+REVIEWED_HEAD=0fe145e5894c61e7f6f1370a0211210d6806cde1   APPROVED_PLAN_SHA=377c98bd6bc7bfdf51dab41dfd295a0226aa4d66
+C4_CODE_SHA=3d84569   FIX_VERIFICATION=PASS   INDEPENDENT_FULL_REVIEW=PASS   OPEN_BLOCKERS=0   REVIEW_GO=YES
+IMAGE=esp32_fermentationsschrank.hw222-e0743ac.bin  SHA-256 646e771b57616b84c4257e612540e229b4bb42115303f699483c28af82e5dd48
+ACTUATOR_RELEASE=NO
+```
+
+Sicherung ausserhalb des Repositorys: `hw-evidence-pr223/hw-222-02/` (Flash `20261206-154806-flash`,
+Sitzungen `20261206-160358-session` und `20261206-163058-session`, Fotos, `bedienprotokoll.txt`,
+Skript und Antworten, je mit Prüfsummen).
+
+**Aufbau und Identität.** Vor dem Flash wurden Identität und Eignung des Artefakts bestätigt (alle Dateien
+nach `SHA256SUMS` unverändert, Build-Stand `e0743ac`, App-Version im Boot-Log `e0743ac`, Partitionstabelle
+gleich der aus Lauf 1). Der Owner stuft den Aufbau als **isolierten Teststand** ein (Chat 2026-12-06); er ist
+nach seiner Angabe derselbe Aufbau wie in Lauf 1 (selbes Setup, keine neue Einzelangabe: nur 12 V, zwei
+kleine Lüfter und BTS7960 nur mit Logikleitungen angeschlossen, Peltier-Leistungspfad nicht angeschlossen,
+Whitescreen-Prüfung nicht durchgeführt). Owner bedient, Agent flasht und schreibt mit. Kein Programmstart,
+keine Konsolenbefehle, keine Aktoraktivierung, kein Reset oder Löschen von Daten ausser dem normalen
+App-only-Flash.
+
+| Nr. | Prüfpunkt | Nachweis | Ergebnis |
+|---|---|---|---|
+| L2-1 | App-only-Flash, `verify-flash` | `write.log`, `verify.log` | `PASS` (Digest stimmt, 1854288 B ab 0x10000) |
+| L2-2 | Zwei unberührte Boots je 300 s | `boot1.log`, `boot2.log` | `PASS`: App-Version `e0743ac`, keine `E`-Zeile, keine Panic, Heartbeat 1000/1010/Max 1050 ms |
+| L2-3 | Prüfsummen `nvs`/`state_store` über Flash und beide Boots | `persist-before/after.sha` | `PASS`: unverändert (`3c3707c8…`/`1c788223…`); anders als in Lauf 1 löste der Boot hier kein `PERSIST_CHANGED` aus. Das ist kein Integritätsnachweis, nur die Feststellung, dass die Kriterien des Skripts erfüllt sind |
+| L2-4 | Abbruchkriterien in beiden Sitzungen | `touch.log`, `analyze.py` | kein Abbruchkriterium: Heartbeat grösster Abstand 1090 ms (Sitzung 1) und 1070 ms (Sitzung 2), also nie über 3000 ms und nie über 1100 ms; 0 `E`-Zeilen, 0 Panic, `ui_skipped_low_memory` 0, `fault=0x0000`, `run_active=0` |
+| L2-5 | WLAN-Seite ohne Zugangsdaten DE und ES (E7-Auslöser) | Fotos `wlan-de-1624.jpg`, `wlan-es-1625.jpg` | `PASS` laut Fotos: „Zugangsdaten nicht / verfuegbar“ und „Datos de acceso no / disponibles“ in zwei Zeilen vollständig sichtbar, untere Tasten („Zurueck, Nur AP, Heimnetz, Setup“ bzw. „Atras, Solo AP, WiFi casa, Ajustes“) vollständig und lesbar |
+| L2-6 | Home DE (Regression) und Anzeige DE nach dem Boot | Owner-Beobachtung (Schritt 1, 16:25) | `PASS (Owner-Beobachtung)`: „Alles vollständig“; kein Foto von Home |
+| L2-7 | ES: Home, Technik („Aire del armario“), Werteingabe-Titel („Temp. objetivo“), Gerätename („Nombre equipo“, Taste „Limpiar“) | Owner-Beobachtung (Block 2, Antwort 16:40:48) | `OWNER_OBSERVATION_ONLY`: Antwort „Alles vollständig, nichts überlappt“; keine Fotos, die einzelnen Seiten und ihre Reihenfolge sind nicht belegt. Der Mitschnitt zeigt Bedienung in dieser Zeit (71 Projektionen, 14 Neuaufbauten bis 16:42:38) |
+| L2-8 | DE: Diagnose „Zustand“, Gerätename „Geraetename“/„Leeren“, Programm-Editor-Zeilen, Lösch-Bestätigung (Overlay), Meldungen EN | Block 3 | `NOT_RUN` am Gerät: die Antwort zu Block 3 kam 26 s nach der Frage, `state_store` blieb nach Sitzung 2 unverändert, es wurde also kein Wechsel zurück auf DE gespeichert; auf Rückfrage („ich habe ein wenig durchs Gerät gesucht und bin zufrieden mit dem, was ich gesehen habe, ich brauche nicht noch mehr“) werden diese Punkte nicht als beobachtet gewertet. Ebenso `NOT_RUN`: Titel „Acciones de recetas“/„Detalle del mensaje“ ES, Diagnose DE/ES mit Zustandstext „nicht bereit“, Overlay DE/ES |
+| L2-9 | Zustände ohne sichere Erreichbarkeit (Fehler, Lauf, Recovery, STOP, Rohwert-Seiten) | – | `NOT_RUN` am Gerät, beurteilt nur über die digitalen Nachweise (SIM-222-01 bis -03) |
+
+**Telemetrie (`analyze.py`).**
+
+| Messpunkt | Wert |
+|---|---|
+| Boot 1 / Boot 2 (je 300 s, unberührt) | Heap-Tiefststand 22704 / 22628 B, grösster Block 29696 / 28672 B, Stack-Reserve 7376 B, LVGL-Peak 14032 B (Lauf 1 Boot 1: 14028 B, S10: 13844 B), Heartbeat Median/p95/Max 1000/1010/1050 ms |
+| Sitzung 1 (1500 s, 63 Projektionen, 6 Neuaufbauten) | Heap-Tiefststand 18840 B, grösster Block 22528 B, **Stack-Reserve 5536 B** (Grenze aus #192: 5432 B, Abstand 104 B), LVGL-Peak 14108 B (Fragmentierung 7 %), Heartbeat Median/p95/Max 1000/1010/1090 ms |
+| Sitzung 2 (2400 s, 71 Projektionen, 14 Neuaufbauten) | Heap-Tiefststand **15248 B**, grösster Block 28672 B, Stack-Reserve 6304 B, LVGL-Peak 14100 B (Fragmentierung 2 %), Heartbeat Median/p95/Max 1000/1010/1070 ms |
+| Fehler | 0 `E`-Zeilen, 0 Panic, `ui_skipped_low_memory` 0 in beiden Sitzungen |
+
+Die Sitzungswerte sind wegen unterschiedlicher Bedienung nicht mit den Boots oder mit Lauf 1 vergleichbar und
+werden nicht mit Hostwerten gleichgesetzt. **Abweichungen, nicht bewertet:** der Heap-Tiefststand von 15248 B in
+Sitzung 2 liegt unter dem aus Lauf 1 (17116 B) und aus dem unberührten Betrieb (rund 22,6 kB); der Zusatzbedarf
+von C4 kann ihn nicht erklären (Host-Pool +80 B bei der grössten Seite) und ist nicht untersucht; die
+Stack-Reserve von 5536 B in Sitzung 1 liegt knapp über der akzeptierten Grenze von 5432 B. Es wurde keine Grenze
+geändert und keine Optimierung vorgenommen.
+
+**Frühere Lücke von 3980 ms.** Sie ist in Lauf 2 nicht wieder aufgetreten (grösster Abstand 1090 ms in 3890 s
+Bedienung und 600 s Ruhe). Das ist keine Klärung der Ursache: die Seite, auf der sie in Lauf 1 auftrat, ist nicht
+bekannt, und das Bedienprotokoll von Lauf 2 hat nur Blockgenauigkeit (Antwortzeiten, nicht Seitenwechsel). Die
+Ursache (Verzögerung der Aufgabe oder Lücke im Mitschnitt) bleibt offen.
+
+**Persistenz (getrennt von der UI-Abnahme).** Beim Flash und in den beiden Ruheboots blieben `nvs` und
+`state_store` unverändert (L2-3). Sitzung 1 änderte `state_store` (`1c788223…` → `a2af1c5c…`), passend zum vom
+Owner ausgeführten Sprachwechsel DE → ES (Fotos 16:24 DE, 16:25 ES); Sitzung 2 änderte keinen der beiden Bereiche.
+Der Inhalt wurde nicht dekodiert, die Änderung ist daher nur durch den zeitlichen Zusammenhang erklärt und kein
+Integritätsnachweis. **Das Gerät steht nach Lauf 2 auf Spanisch (vorher Deutsch)**; es wurde nichts
+zurückgesetzt oder gelöscht.
+
+**Gesamtbewertung Lauf 2.** Keine Abbruchkriterien ausgelöst; Identität des Artefakts und Flash belegt; die
+E7-Anlassstelle (WLAN-Seite DE/ES) ist am Gerät mit Fotos bestätigt; die übrigen Anzeigeprüfpunkte sind am Gerät
+nur als kurze Owner-Beobachtung (ES) oder gar nicht (DE-Seiten, Overlay, Editor, Meldungen) belegt und bleiben
+`NOT_RUN`; sie sind digital durch SIM-222-03 nachgewiesen. Der Owner hat erklärt, keine weiteren Prüfungen zu
+brauchen. Ob das für die Abschlussbewertung genügt, entscheidet der Owner; ein `PASS` der gesamten Anzeigeabnahme
+wird hier nicht ausgesprochen.
