@@ -1193,7 +1193,7 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makeHomeView(
                         snapshot.factoryReset.available);
                 } else {
                     setSlot(
-                        view, 0U, "recovery",
+                        view, 0U, "slot-recovery",
                         FermentationUiWorkspaceSlotAction::NavigateRecovery);
                 }
                 if (snapshot.home.processState == ProcessState::SafeBoot)
@@ -1219,7 +1219,7 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makeHomeView(
                         FermentationUiWorkspaceSlotAction::FactoryResetBegin,
                         snapshot.factoryReset.available);
             } else {
-                setSlot(view, 0U, "recovery",
+                setSlot(view, 0U, "slot-recovery",
                         FermentationUiWorkspaceSlotAction::NavigateRecovery,
                         snapshot.home.processState ==
                             ProcessState::RecoveryEvaluation);
@@ -1716,7 +1716,7 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makePageView(
             else
                 setSlot(view, 2U, "status",
                         FermentationUiWorkspaceSlotAction::NavigateStatus);
-            setSlot(view, 3U, "recovery",
+            setSlot(view, 3U, "slot-recovery",
                     FermentationUiWorkspaceSlotAction::NavigateRecovery,
                     snapshot.service.available);
             break;

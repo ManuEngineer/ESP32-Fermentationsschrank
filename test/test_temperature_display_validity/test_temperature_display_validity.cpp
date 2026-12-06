@@ -1,5 +1,7 @@
 #include <unity.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -21,6 +23,17 @@
 // run the real path producer -> application -> uiSnapshot() -> screen model,
 // publishing raw samples and evidence exactly like app_main, so the technical
 // sample is always fresh. TEST fixtures only.
+
+namespace fermentation {
+
+class FermentationApplicationTestAccess {
+   public:
+    static RunCommandState& runtimeState(FermentationApplication& application) {
+        return *application.runtimeRunState_;
+    }
+};
+
+}  // namespace fermentation
 
 namespace {
 
@@ -95,25 +108,28 @@ struct Rig {
             application.publishOwningRuntimeEvidence(*evidence);
         }
     }
-    void ok(double celsius, int times = 1) {
-        for (int i = 0; i < times; ++i) {
-            time.advanceMonotonicMillis(2'000U);
-            air.set(39.0);
-            cooling.set(21.1);
-            product.set(celsius);
-            publish();
-        }
-    }
-    void missing(int times = 1) {
-        for (int i = 0; i < times; ++i) {
-            time.advanceMonotonicMillis(2'000U);
-            air.set(39.0);
-            cooling.set(21.1);
-            product.fail(
+    // The cabinet and cooling readings of the following periods.
+    std::optional<double> airCelsius{39.0};
+    std::optional<double> coolingCelsius{21.1};
+    void drive(ScriptedSource& source, std::optional<double> celsius) {
+        if (celsius.has_value()) {
+            source.set(*celsius);
+        } else {
+            source.fail(
                 device_platform::TemperatureSampleStatus::MissingSample);
+        }
+    }
+    void period(std::optional<double> productCelsius, int times) {
+        for (int i = 0; i < times; ++i) {
+            time.advanceMonotonicMillis(2'000U);
+            drive(air, airCelsius);
+            drive(cooling, coolingCelsius);
+            drive(product, productCelsius);
             publish();
         }
     }
+    void ok(double celsius, int times = 1) { period(celsius, times); }
+    void missing(int times = 1) { period(std::nullopt, times); }
 };
 
 struct Shown {
@@ -138,6 +154,49 @@ std::size_t indexOf(const FermentationUiSnapshot& snapshot,
     return 0U;
 }
 
+const main_ui::ScreenDrawCommand& commandAt(
+    const main_ui::RepresentativeScreen& screen, unsigned left, unsigned top) {
+    const main_ui::ScreenDrawCommand* found = nullptr;
+    for (const auto& command : screen.commands) {
+        if (command.kind == main_ui::ScreenDrawKind::Text &&
+            command.rect.left == left && command.rect.top == top) {
+            TEST_ASSERT_NULL_MESSAGE(found, "ambiguous Home position");
+            found = &command;
+        }
+    }
+    TEST_ASSERT_NOT_NULL_MESSAGE(found, "Home command missing");
+    return *found;
+}
+
+// Home: cabinet and product tiles are found by their role position, the
+// cooling body only has its warning line (no value).
+Shown homeShown(const main_ui::RepresentativeScreen& home,
+                FermentationTemperatureRole role) {
+    if (role == FermentationTemperatureRole::Cooling) {
+        const auto& line = commandAt(home, 8U, 152U);
+        TEST_ASSERT_EQUAL_UINT16(304U, line.rect.width);
+        return {{}, line.text, line.token};
+    }
+    const unsigned left =
+        role == FermentationTemperatureRole::CabinetAir ? 8U : 164U;
+    const auto& quality = commandAt(home, left + 1U, 102U);
+    TEST_ASSERT_EQUAL_UINT16(146U, quality.rect.width);
+    return {commandAt(home, left + 4U, 84U).text, quality.text, quality.token};
+}
+
+std::string warned(const char* text) {
+    return *text == '\0' ? std::string{}
+                         : std::string{main_ui::kWarningSymbol} + " " + text;
+}
+
+main_ui::RepresentativeScreen homeScreen(const FermentationUiSnapshot& snapshot,
+                                         const char* locale = "de") {
+    FermentationTouchWorkspace workspace;
+    return main_ui::makeRepresentativeScreen(snapshot, workspace,
+                                             makeFermentationUiTextPacks(),
+                                             device_platform::LocaleId{locale});
+}
+
 Observation observe(
     Rig& rig,
     FermentationTemperatureRole role = FermentationTemperatureRole::Product,
@@ -150,17 +209,10 @@ Observation observe(
     FermentationTouchWorkspace workspace;
     const auto home = main_ui::makeRepresentativeScreen(
         snapshot, workspace, packs, device_platform::LocaleId{locale});
-    const auto tileLeft = static_cast<unsigned>(8U + index * 104U + 4U);
     for (const auto& command : home.commands) {
         result.allTexts.push_back(command.text);
-        if (command.rect.left != tileLeft) continue;
-        if (command.rect.top == 72U) {
-            result.home.label = command.text;
-            result.home.labelToken = command.token;
-            TEST_ASSERT_EQUAL_UINT16(88U, command.rect.width);
-        }
-        if (command.rect.top == 90U) result.home.value = command.text;
     }
+    result.home = homeShown(home, role);
 
     workspace.setPage(FermentationUiPage::Technical);
     const auto technical = main_ui::makeRepresentativeScreen(
@@ -186,10 +238,11 @@ Observation observe(
 }
 
 void expectShown(const Observation& seen, const char* value,
-                 const char* homeLabel, const char* technicalLabel) {
+                 const char* homeQuality, const char* technicalLabel) {
     TEST_ASSERT_EQUAL_STRING(value, seen.home.value.c_str());
     TEST_ASSERT_EQUAL_STRING(value, seen.technical.value.c_str());
-    TEST_ASSERT_EQUAL_STRING(homeLabel, seen.home.label.c_str());
+    TEST_ASSERT_EQUAL_STRING(warned(homeQuality).c_str(),
+                             seen.home.label.c_str());
     TEST_ASSERT_EQUAL_STRING(technicalLabel, seen.technical.label.c_str());
 }
 
@@ -266,7 +319,7 @@ void test_unconfigured_optional_product_role_keeps_the_raw_display() {
                             FermentationTemperatureRole::Cooling}) {
         const auto seen = observe(rig, role);
         TEST_ASSERT_TRUE(seen.view.basis == TemperatureValueBasis::Qualified);
-        TEST_ASSERT_EQUAL_STRING("Status", seen.home.label.c_str());
+        TEST_ASSERT_EQUAL_STRING("", seen.home.label.c_str());
     }
 }
 
@@ -288,7 +341,7 @@ void test_later_valid_values_return_to_the_normal_display() {
     const auto seen = observe(rig);
     TEST_ASSERT_TRUE(seen.view.quality.quality ==
                      device_platform::SensorQuality::Valid);
-    expectShown(seen, "21.3 C", "Status", "gueltig");
+    expectShown(seen, "21.3 C", "", "gueltig");
     TEST_ASSERT_TRUE(seen.home.labelToken ==
                      device_platform::ThemeToken::TextSecondary);
 }
@@ -306,32 +359,315 @@ void test_single_missed_sample_keeps_the_last_valid_value_with_warning() {
                      device_platform::ThemeToken::StatusWarning);
 }
 
+struct LocaleTexts {
+    const char* locale;
+    const char* cabinet;
+    const char* product;
+    const char* heatsink;
+    const char* stale;
+    const char* failed;
+    const char* raw;
+    const char* unavailable;
+};
+
+constexpr LocaleTexts kLocales[] = {
+    {"de", "Schrank", "Produkt", "Kuehlkoerper", "veraltet", "Fehler", "roh",
+     "Nicht verfuegbar"},
+    {"en", "Cabinet", "Product", "Heatsink", "stale", "failed", "raw",
+     "Unavailable"},
+    {"es", "Armario", "Producto", "Disipador", "obsoleto", "fallo", "crudo",
+     "No disponible"}};
+
+std::string heatsinkLine(const LocaleTexts& texts, const char* quality) {
+    return warned((std::string{texts.heatsink} + ": " + quality).c_str());
+}
+
+// T222-03: role names, quality lines and the cooling line in every locale; no
+// "status" heading and nowhere a cooling value on Home.
 void test_home_labels_in_every_locale() {
-    struct Case {
-        const char* locale;
-        const char* status;
-        const char* stale;
-        const char* failed;
-        const char* raw;
-    };
-    for (const auto& c : {Case{"de", "Status", "veraltet", "Fehler", "roh"},
-                          Case{"en", "Status", "stale", "failed", "raw"},
-                          Case{"es", "Estado", "obsoleto", "fallo", "crudo"}}) {
-        const auto role = FermentationTemperatureRole::Product;
+    for (const auto& c : kLocales) {
+        const auto check = [&c](Rig& rig, const char* quality,
+                                const std::string& cooling) {
+            const auto home =
+                homeScreen(rig.application.uiSnapshot(), c.locale);
+            TEST_ASSERT_EQUAL_STRING(c.cabinet,
+                                     commandAt(home, 12U, 66U).text.c_str());
+            TEST_ASSERT_EQUAL_STRING(c.product,
+                                     commandAt(home, 168U, 66U).text.c_str());
+            TEST_ASSERT_EQUAL_STRING(
+                warned(quality).c_str(),
+                homeShown(home, FermentationTemperatureRole::Product)
+                    .label.c_str());
+            TEST_ASSERT_EQUAL_STRING(
+                cooling.c_str(),
+                homeShown(home, FermentationTemperatureRole::Cooling)
+                    .label.c_str());
+            for (const auto& command : home.commands) {
+                // The "status" word stays a bottom slot, never a tile heading.
+                TEST_ASSERT_TRUE(
+                    command.rect.top >= 200U ||
+                    (command.text != "Status" && command.text != "Estado"));
+                TEST_ASSERT_TRUE(command.text.find("31.7") ==
+                                 std::string::npos);
+            }
+        };
         Rig rig(trialConfigs());
+        rig.coolingCelsius = 31.7;
         rig.ok(21.3, 10);
-        TEST_ASSERT_EQUAL_STRING(
-            c.status, observe(rig, role, c.locale).home.label.c_str());
+        check(rig, "", "");
+        rig.coolingCelsius.reset();
         rig.missing();
-        TEST_ASSERT_EQUAL_STRING(
-            c.stale, observe(rig, role, c.locale).home.label.c_str());
+        check(rig, c.stale, heatsinkLine(c, c.stale));
         rig.missing(10);
-        TEST_ASSERT_EQUAL_STRING(
-            c.failed, observe(rig, role, c.locale).home.label.c_str());
+        check(rig, c.failed, heatsinkLine(c, c.failed));
         Rig raw(ControlSensorQualityConfigs{});
+        raw.coolingCelsius = 31.7;
         raw.ok(21.3);
+        check(raw, c.raw, "");
+        const auto withoutRoles =
+            homeScreen(FermentationUiSnapshot{}, c.locale);
         TEST_ASSERT_EQUAL_STRING(
-            c.raw, observe(raw, role, c.locale).home.label.c_str());
+            warned(c.unavailable).c_str(),
+            homeShown(withoutRoles, FermentationTemperatureRole::CabinetAir)
+                .label.c_str());
+        TEST_ASSERT_EQUAL_STRING(
+            heatsinkLine(c, c.unavailable).c_str(),
+            homeShown(withoutRoles, FermentationTemperatureRole::Cooling)
+                .label.c_str());
+    }
+}
+
+bool sameCommand(const main_ui::ScreenDrawCommand& a,
+                 const main_ui::ScreenDrawCommand& b) {
+    return a.kind == b.kind && a.rect.left == b.rect.left &&
+           a.rect.top == b.rect.top && a.rect.width == b.rect.width &&
+           a.rect.height == b.rect.height && a.wrapText == b.wrapText &&
+           a.token == b.token && a.backgroundToken == b.backgroundToken &&
+           a.text == b.text;
+}
+
+// T222-01: exactly two tiles, bound to the role and never to the position.
+void test_home_tiles_follow_the_role_not_the_position() {
+    Rig rig(trialConfigs());
+    rig.ok(21.3, 10);
+    const auto snapshot = rig.application.uiSnapshot();
+    const auto reference = homeScreen(snapshot);
+    unsigned tiles = 0U;
+    for (const auto& command : reference.commands) {
+        tiles += command.kind == main_ui::ScreenDrawKind::Fill &&
+                         command.rect.top == 62U && command.rect.width == 148U
+                     ? 1U
+                     : 0U;
+    }
+    TEST_ASSERT_EQUAL_UINT32(2U, tiles);
+    TEST_ASSERT_EQUAL_STRING("39.0 C",
+                             commandAt(reference, 12U, 84U).text.c_str());
+    TEST_ASSERT_EQUAL_STRING("21.3 C",
+                             commandAt(reference, 168U, 84U).text.c_str());
+
+    auto reordered = snapshot;
+    std::reverse(reordered.temperatures.begin(), reordered.temperatures.end());
+    const auto shuffled = homeScreen(reordered);
+    TEST_ASSERT_EQUAL_UINT32(reference.commands.size(),
+                             shuffled.commands.size());
+    for (std::size_t i = 0U; i < reference.commands.size(); ++i) {
+        TEST_ASSERT_TRUE(
+            sameCommand(reference.commands[i], shuffled.commands[i]));
+    }
+
+    for (const auto role : {FermentationTemperatureRole::CabinetAir,
+                            FermentationTemperatureRole::Product,
+                            FermentationTemperatureRole::Cooling}) {
+        auto reduced = snapshot;
+        reduced.temperatures.erase(
+            reduced.temperatures.begin() +
+            static_cast<std::ptrdiff_t>(indexOf(snapshot, role)));
+        const auto home = homeScreen(reduced);
+        const auto seen = homeShown(home, role);
+        if (role == FermentationTemperatureRole::Cooling) {
+            TEST_ASSERT_EQUAL_STRING(
+                heatsinkLine(kLocales[0], "Nicht verfuegbar").c_str(),
+                seen.label.c_str());
+        } else {
+            TEST_ASSERT_EQUAL_STRING("--.- C", seen.value.c_str());
+            TEST_ASSERT_EQUAL_STRING(warned("Nicht verfuegbar").c_str(),
+                                     seen.label.c_str());
+        }
+        TEST_ASSERT_TRUE(seen.labelToken ==
+                         device_platform::ThemeToken::StatusWarning);
+        // The other tiles keep their content and their name.
+        TEST_ASSERT_EQUAL_STRING("Schrank",
+                                 commandAt(home, 12U, 66U).text.c_str());
+        TEST_ASSERT_EQUAL_STRING("Produkt",
+                                 commandAt(home, 168U, 66U).text.c_str());
+        TEST_ASSERT_EQUAL_UINT32(reference.commands.size(),
+                                 home.commands.size());
+    }
+}
+
+// T222-02: the tile state table for both tile roles, through the real path.
+void test_home_tile_states_for_both_roles() {
+    for (const auto role : {FermentationTemperatureRole::CabinetAir,
+                            FermentationTemperatureRole::Product}) {
+        const bool cabinet = role == FermentationTemperatureRole::CabinetAir;
+        const auto sample = [cabinet](Rig& rig, std::optional<double> value,
+                                      int times) {
+            if (cabinet) {
+                rig.airCelsius = value;
+                rig.ok(30.0, times);
+            } else {
+                rig.period(value, times);
+            }
+        };
+        const auto expect = [role](Rig& rig, const char* value,
+                                   const char* quality) {
+            const auto home = homeScreen(rig.application.uiSnapshot());
+            const auto seen = homeShown(home, role);
+            TEST_ASSERT_EQUAL_STRING(value, seen.value.c_str());
+            TEST_ASSERT_EQUAL_STRING(warned(quality).c_str(),
+                                     seen.label.c_str());
+            TEST_ASSERT_TRUE(
+                seen.labelToken ==
+                (*quality == '\0'
+                     ? device_platform::ThemeToken::TextSecondary
+                     : device_platform::ThemeToken::StatusWarning));
+        };
+        Rig rig(trialConfigs());
+        sample(rig, 22.5, 10);
+        expect(rig, "22.5 C", "");
+        sample(rig, std::nullopt, 1);
+        expect(rig, "22.5 C", "veraltet");
+        sample(rig, std::nullopt, 10);
+        expect(rig, "--.- C", "Fehler");
+
+        Rig withheld(trialConfigs());
+        sample(withheld, 112.125, 1);
+        expect(withheld, "--.- C", "veraltet");
+
+        Rig raw(ControlSensorQualityConfigs{});
+        sample(raw, 22.5, 1);
+        expect(raw, "22.5 C", "roh");
+        raw.time.advanceMonotonicMillis(kRawDisplayMaxAgeMs + 1U);
+        expect(raw, "--.- C", "veraltet");
+
+        // States the real path does not produce stay fail-closed.
+        auto snapshot = rig.application.uiSnapshot();
+        auto& view = snapshot.temperatures[indexOf(snapshot, role)];
+        view.basis = TemperatureValueBasis::Qualified;
+        view.quality.quality = device_platform::SensorQuality::Valid;
+        view.valueCelsius.reset();
+        auto shown = homeShown(homeScreen(snapshot), role);
+        TEST_ASSERT_EQUAL_STRING("--.- C", shown.value.c_str());
+        TEST_ASSERT_EQUAL_STRING(warned("Nicht verfuegbar").c_str(),
+                                 shown.label.c_str());
+        view.quality.quality = device_platform::SensorQuality::Failed;
+        view.valueCelsius = 99.0;
+        shown = homeShown(homeScreen(snapshot), role);
+        TEST_ASSERT_EQUAL_STRING("--.- C", shown.value.c_str());
+        TEST_ASSERT_EQUAL_STRING(warned("Fehler").c_str(), shown.label.c_str());
+    }
+}
+
+// T222-04: the cooling warning line without and with an active run.
+void test_cooling_warning_line_with_and_without_a_run() {
+    for (const bool activeRun : {false, true}) {
+        const auto prepare = [activeRun](Rig& rig) {
+            if (!activeRun) return;
+            auto& state = FermentationApplicationTestAccess::runtimeState(
+                rig.application);
+            state.activeRunId = "run-222";
+            state.processState.state = ProcessState::Fermenting;
+        };
+        const auto line = [activeRun](Rig& rig) {
+            const auto snapshot = rig.application.uiSnapshot();
+            TEST_ASSERT_TRUE((snapshot.home.mode ==
+                              FermentationHomeMode::ActiveRun) == activeRun);
+            TEST_ASSERT_TRUE(snapshot.messages.empty());
+            return homeShown(homeScreen(snapshot),
+                             FermentationTemperatureRole::Cooling)
+                .label;
+        };
+        const auto warning = [](const char* quality) {
+            return heatsinkLine(kLocales[0], quality);
+        };
+        Rig rig(trialConfigs());
+        prepare(rig);
+        rig.ok(21.3, 10);
+        TEST_ASSERT_EQUAL_STRING("", line(rig).c_str());
+        rig.coolingCelsius = 33.4;  // a new value alone changes nothing
+        rig.ok(21.3);
+        TEST_ASSERT_EQUAL_STRING("", line(rig).c_str());
+        rig.coolingCelsius.reset();
+        rig.ok(21.3);
+        TEST_ASSERT_EQUAL_STRING(warning("veraltet").c_str(),
+                                 line(rig).c_str());
+        rig.ok(21.3, 10);
+        TEST_ASSERT_EQUAL_STRING(warning("Fehler").c_str(), line(rig).c_str());
+        rig.coolingCelsius = 21.1;  // back: the line disappears again
+        rig.ok(21.3, 40);
+        TEST_ASSERT_EQUAL_STRING("", line(rig).c_str());
+
+        Rig raw(ControlSensorQualityConfigs{});
+        prepare(raw);
+        raw.ok(21.3);
+        TEST_ASSERT_EQUAL_STRING("", line(raw).c_str());
+        raw.coolingCelsius = 44.4;
+        raw.ok(21.3);
+        TEST_ASSERT_EQUAL_STRING("", line(raw).c_str());
+        raw.time.advanceMonotonicMillis(kRawDisplayMaxAgeMs + 1U);
+        TEST_ASSERT_EQUAL_STRING(warning("veraltet").c_str(),
+                                 line(raw).c_str());
+        raw.ok(21.3);
+        TEST_ASSERT_EQUAL_STRING("", line(raw).c_str());
+
+        auto missing = raw.application.uiSnapshot();
+        missing.temperatures.erase(
+            missing.temperatures.begin() +
+            static_cast<std::ptrdiff_t>(
+                indexOf(missing, FermentationTemperatureRole::Cooling)));
+        TEST_ASSERT_EQUAL_STRING(
+            warning("Nicht verfuegbar").c_str(),
+            homeShown(homeScreen(missing), FermentationTemperatureRole::Cooling)
+                .label.c_str());
+    }
+}
+
+// T222-05: one command structure for every state and locale, so a quality
+// change never rebuilds the Home widgets.
+void test_home_command_structure_is_stable() {
+    std::vector<FermentationUiSnapshot> states;
+    Rig rig(trialConfigs());
+    rig.ok(21.3, 10);
+    states.push_back(rig.application.uiSnapshot());
+    rig.coolingCelsius.reset();
+    rig.airCelsius.reset();
+    rig.missing();
+    states.push_back(rig.application.uiSnapshot());
+    rig.missing(10);
+    states.push_back(rig.application.uiSnapshot());
+    Rig raw(ControlSensorQualityConfigs{});
+    raw.ok(21.3);
+    states.push_back(raw.application.uiSnapshot());
+    auto empty = states.front();
+    empty.temperatures.clear();
+    states.push_back(empty);
+
+    const auto reference = homeScreen(states.front());
+    for (const auto& snapshot : states) {
+        for (const auto& c : kLocales) {
+            const auto home = homeScreen(snapshot, c.locale);
+            TEST_ASSERT_EQUAL_UINT32(reference.commands.size(),
+                                     home.commands.size());
+            for (std::size_t i = 0U; i < home.commands.size(); ++i) {
+                const auto& a = reference.commands[i];
+                const auto& b = home.commands[i];
+                TEST_ASSERT_TRUE(a.kind == b.kind && a.wrapText == b.wrapText &&
+                                 a.rect.left == b.rect.left &&
+                                 a.rect.top == b.rect.top &&
+                                 a.rect.width == b.rect.width &&
+                                 a.rect.height == b.rect.height);
+            }
+        }
     }
 }
 
@@ -351,6 +687,10 @@ int main(int, char**) {
     RUN_TEST(test_later_valid_values_return_to_the_normal_display);
     RUN_TEST(test_single_missed_sample_keeps_the_last_valid_value_with_warning);
     RUN_TEST(test_home_labels_in_every_locale);
+    RUN_TEST(test_home_tiles_follow_the_role_not_the_position);
+    RUN_TEST(test_home_tile_states_for_both_roles);
+    RUN_TEST(test_cooling_warning_line_with_and_without_a_run);
+    RUN_TEST(test_home_command_structure_is_stable);
     return UNITY_END();
 }
 
