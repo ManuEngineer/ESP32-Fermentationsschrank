@@ -804,14 +804,9 @@ class FermentationApplication {
     std::uint64_t runtimeEvidencePublications_{0U};
     std::uint64_t runtimeEvidenceConsumed_{0U};
     std::uint64_t lastControlTickMillis_{0U};
-    // Diagnosis of the last computed tick (#32 C1). Written only at the end of
-    // tickControlChain() under the application serialization; reset whenever
-    // the chain is built or torn down and by a tick that returns early.
-    std::optional<ActuationObservation> actuationObservation_;
-    std::optional<ActuationObservationEvaluation> lastControlEvaluation_;
+    // Counts built chains (#32 C1); the diagnosis itself lives in the chain
+    // (ControlChain::diagnosis), not in this object.
     std::uint32_t controlChainEpoch_{0U};
-    std::uint32_t controlTickSequence_{0U};
-    std::uint32_t observationTransitionCount_{0U};
 
     [[nodiscard]] bool buildControlChain();
     // Start admission: chain present, valid PI and planner parameters and an
@@ -830,7 +825,7 @@ class FermentationApplication {
                              bool recoveryBoundary, bool explicitFreshStart);
     void tickControlChain();
     void recordActuationObservation(
-        const ControlChain& chain, std::uint64_t nowMonotonicMillis,
+        ControlChain& chain, std::uint64_t nowMonotonicMillis,
         ActuatorSafetyGateStatus interlockPermission,
         ThermalSafetyStatus thermalStatus, const ActuatorPlanTickResult& plan);
     ApplicationCallSerializer applicationCallSerializer_;

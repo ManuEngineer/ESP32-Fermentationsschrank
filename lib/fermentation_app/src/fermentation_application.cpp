@@ -316,10 +316,6 @@ bool FermentationApplication::controlReadyForStart() {
 bool FermentationApplication::buildControlChain() {
     controlChain_.reset();
     freshStartActivation_ = FreshStartActivation{};
-    actuationObservation_.reset();
-    lastControlEvaluation_.reset();
-    controlTickSequence_ = 0U;
-    observationTransitionCount_ = 0U;
     if (!controlPorts_.complete() || runPersistenceCoordinator_ == nullptr) {
         return true;
     }
@@ -348,8 +344,6 @@ bool FermentationApplication::replaceRunPersistenceCoordinator(
 
 void FermentationApplication::teardownControlChain() noexcept {
     freshStartActivation_ = FreshStartActivation{};
-    actuationObservation_.reset();
-    lastControlEvaluation_.reset();
     if (controlChain_ == nullptr) {
         return;
     }
@@ -2814,7 +2808,9 @@ void FermentationApplication::tickControlChain() {
         timeSource_ == nullptr) {
         // No tick was computed: an earlier diagnosis must not stay behind as
         // if it were current.
-        actuationObservation_.reset();
+        if (controlChain_ != nullptr) {
+            controlChain_->diagnosis.observation.reset();
+        }
         return;
     }
     ControlChain& chain = *controlChain_;
@@ -2858,7 +2854,7 @@ void FermentationApplication::tickControlChain() {
                 evaluated.controlRequest->identity.sequence;
             observed.requestTimeQuote = evaluated.controlRequest->timeQuote;
         }
-        lastControlEvaluation_ = observed;
+        chain.diagnosis.lastEvaluation = observed;
     }
 
     // Complete evidence, rebuilt every tick from current state only.
@@ -2916,12 +2912,12 @@ void FermentationApplication::tickControlChain() {
 }
 
 void FermentationApplication::recordActuationObservation(
-    const ControlChain& chain, std::uint64_t nowMonotonicMillis,
+    ControlChain& chain, std::uint64_t nowMonotonicMillis,
     ActuatorSafetyGateStatus interlockPermission,
     ThermalSafetyStatus thermalStatus, const ActuatorPlanTickResult& plan) {
     ActuationObservation value;
     value.chainEpoch = controlChainEpoch_;
-    value.tickSequence = ++controlTickSequence_;
+    value.tickSequence = ++chain.diagnosis.tickSequence;
     value.observedAtMonotonicMillis = nowMonotonicMillis;
     value.lifecycleAtTick = lifecycleState_;
     value.interlockPermission = interlockPermission;
@@ -2959,19 +2955,22 @@ void FermentationApplication::recordActuationObservation(
               state.innerFanDeactivationRequestedAtMonotonicMillis,
               state.innerFanTeardownDeadlineMonotonicMillis,
               value.hasInnerRunOn, value.innerRunOnRemainingMillis);
-    value.evaluation = lastControlEvaluation_;
-    if (actuationObservation_.has_value() &&
-        !sameSemanticState(*actuationObservation_, value)) {
-        ++observationTransitionCount_;
+    value.evaluation = chain.diagnosis.lastEvaluation;
+    if (chain.diagnosis.observation.has_value() &&
+        !sameSemanticState(*chain.diagnosis.observation, value)) {
+        ++chain.diagnosis.transitionCount;
     }
-    value.transitionCount = observationTransitionCount_;
-    actuationObservation_ = value;
+    value.transitionCount = chain.diagnosis.transitionCount;
+    chain.diagnosis.observation = value;
 }
 
 std::optional<ActuationObservation>
 FermentationApplication::actuationObservation() const {
     const auto guard = applicationCallSerializer_.enter();
-    return actuationObservation_;
+    if (controlChain_ == nullptr) {
+        return std::nullopt;
+    }
+    return controlChain_->diagnosis.observation;
 }
 
 void FermentationApplication::publishOwningRecoveryEvidence(

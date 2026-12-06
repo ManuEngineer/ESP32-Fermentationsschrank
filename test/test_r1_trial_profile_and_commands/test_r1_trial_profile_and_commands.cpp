@@ -491,7 +491,7 @@ void test_t32_the_harness_only_reads_and_prints_from_the_raster() {
 
 // T32-03: the getter takes the application serialization like the other
 // getters, and the value is written only where the plan allows: at the end of
-// the tick (recordActuationObservation), reset on build/teardown/early return.
+// the tick (recordActuationObservation); the state lives in the heap chain.
 void test_t32_the_getter_is_serialized_and_the_value_has_few_writers() {
     const auto source =
         readSource("lib/fermentation_app/src/fermentation_application.cpp");
@@ -502,11 +502,15 @@ void test_t32_the_getter_is_serialized_and_the_value_has_few_writers() {
     TEST_ASSERT_TRUE(body.find("applicationCallSerializer_.enter()") !=
                      std::string::npos);
     // Assignments (writes) of the value: exactly the one in the recorder.
-    TEST_ASSERT_EQUAL_UINT32(1U,
-                             countOf(source, "actuationObservation_ = value;"));
-    // Resets: build, teardown and the early return of the tick.
-    TEST_ASSERT_EQUAL_UINT32(3U,
-                             countOf(source, "actuationObservation_.reset();"));
+    TEST_ASSERT_EQUAL_UINT32(
+        1U, countOf(source, "chain.diagnosis.observation = value;"));
+    // The only reset in the application: the early return of the tick. Build
+    // and teardown need none: the diagnosis lives in the heap-allocated chain
+    // and is empty when the chain is built and gone when it is destroyed.
+    TEST_ASSERT_EQUAL_UINT32(
+        1U, countOf(source, "controlChain_->diagnosis.observation.reset();"));
+    const auto chain = readSource("lib/fermentation_app/src/control_chain.hpp");
+    TEST_ASSERT_TRUE(chain.find("struct Diagnosis") != std::string::npos);
 }
 
 }  // namespace
