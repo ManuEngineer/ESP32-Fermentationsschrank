@@ -117,7 +117,9 @@ static_assert(sizeof(ActuationObservation) <= 192U,
         left.evaluation.has_value() != right.evaluation.has_value()) {
         return false;
     }
-    if (!left.evaluation.has_value()) return true;
+    if (!left.evaluation.has_value()) {
+        return true;
+    }
     const auto& a = *left.evaluation;
     const auto& b = *right.evaluation;
     return a.status == b.status && a.reason == b.reason &&

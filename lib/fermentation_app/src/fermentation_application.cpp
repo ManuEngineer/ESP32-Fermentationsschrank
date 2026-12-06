@@ -326,7 +326,9 @@ bool FermentationApplication::buildControlChain() {
     controlChain_ =
         std::unique_ptr<ControlChain>{new (std::nothrow) ControlChain(
             *runPersistenceCoordinator_, controlPorts_, controlParameters_)};
-    if (controlChain_ != nullptr) ++controlChainEpoch_;
+    if (controlChain_ != nullptr) {
+        ++controlChainEpoch_;
+    }
     return controlChain_ != nullptr;
 }
 
