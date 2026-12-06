@@ -4,17 +4,20 @@
 (Stand `66e98f6`). Freigegebener Plan:
 [Revision 2](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/2e9b1a19962c4b05bbfa484b8558790e10cd6b7f/docs/tasks/issue-222-home-role-tiles-plan.md)
 auf `2e9b1a19962c4b05bbfa484b8558790e10cd6b7f`. [Revision 3](../../tasks/issue-222-home-role-tiles-plan.md)
-(E7, C4) ist **noch nicht freigegeben**; sie ändert diese Nachweise nicht, C4 ist nicht
-umgesetzt. Gerätelauf 1 (`HW-222-01`) ist `FAIL`/offen.
+(E7, C4) ist mit Plan-Commit `377c98bd6bc7bfdf51dab41dfd295a0226aa4d66` für C4 freigegeben
+(Owner-Auftrag „PR #223 – Umsetzungsfreigabe C4“: `REVIEWED_HEAD=b4f83d9…`,
+`PLAN_FIX_VERIFICATION=PASS`, `OPEN_PLAN_BLOCKERS=0`, `O4=REMOVE`, `IMPLEMENTATION_GO=YES`).
+C4 ist umgesetzt (Abschnitt „C4“ unten); der Independent Full Review dazu steht aus.
+Gerätelauf 1 (`HW-222-01`) ist `FAIL`/offen, Lauf 2 mit dem Image nach C4 ist `NOT_RUN`.
 
 | Gegenstand | Stand |
 |---|---|
 | Ownerfreigabe | `APPROVED_PLAN_SHA=2e9b1a19962c4b05bbfa484b8558790e10cd6b7f`, `PLAN_FIX_VERIFICATION=PASS`, `OPEN_TECHNICAL_BLOCKERS=0`, `O1`–`O3=ACCEPTED`, `IMPLEMENTATION_GO=YES` (Owner-Auftrag „PR #223 / Issue #222 – Umsetzungsfreigabe“) |
-| Umsetzung | C1 `150df1b`, C2 `3684e0b` (letzte Änderung an Code und Konfiguration), C3 `9ac9fc8` und dieser Nachweisstand |
+| Umsetzung | C1 `150df1b`, C2 `3684e0b` (letzte Änderung an Code und Konfiguration), C3 `9ac9fc8`, C4 `eb05e71` (Abschnitt „C4“) und dieser Nachweisstand |
 | Gezielte Native-Tests | `PASS`, 511/511 in 15 Suites auf dem Stand von C2 |
 | Darstellungsnachweis mit gebautem LVGL (T222-10) | `PASS` am Host |
 | Profile und Trial-Build (T222-11) | `PASS` auf `9ac9fc8` |
-| Independent Full Review | `PASS`, `OPEN_BLOCKERS=0` auf `66e98f6b85c3b46f5635a012c4e24a1b057842a8` (laut Owner-Auftrag „Anzeigeabnahme“) |
+| Independent Full Review | C1 bis C3: `PASS`, `OPEN_BLOCKERS=0` auf `66e98f6b85c3b46f5635a012c4e24a1b057842a8` (laut Owner-Auftrag „Anzeigeabnahme“); C4: `NOT_RUN`, steht aus |
 | Gerätenachweis `HW-222-01` | Lauf 1 am 2026-12-06 (Image `9ac9fc8`): `FAIL`/offen – abgeschnittene feste Texte ausserhalb der Tasten, `PERSIST_CHANGED` beim ersten Boot (Fortsetzung auf Ownerentscheid), Heartbeat-Abstand 3980 ms über der Grenze von 3000 ms; Home und untere Tasten laut Owner ohne Befund (Fotos unvollständig). [Ablauf, Checkliste und Protokoll](HW222_ABNAHME.md) (§8, §9) |
 | Pre-Ready | `NOT_RUN` |
 | Aktoren | `ACTUATOR_RELEASE=NO`; keine Änderung an Regelung, Safety, Sensorqualität, Persistenz oder Web |
@@ -114,8 +117,35 @@ Profil-`sdkconfig` wurden deshalb neu erzeugt (Unterschied: nur diese Zeile). An
 Buildverzeichnisse brechen mit dem `#error` des Renderers ab, bis ihre `sdkconfig` neu
 erzeugt ist. Ein Clean-Room-Build ist nicht betroffen.
 
+## C4 – feste Texte aller Seiten (E7, Plan-Commit `377c98b`)
+
+Code `eb05e71fdfd4640c02b9a13d5ad7f66a2034bac5`, danach nur `docs/` (`d41624e`).
+
+| Gegenstand | Stand |
+|---|---|
+| Umsetzung | `ScreenDrawKind::FittedText`: gemeinsame Anpassregel mit den Tasten (Montserrat 14, sonst 12, Zeilen nach Rechteckhöhe, oben ausgerichtet); `ScreenDrawCommand`, `WidgetShape` und Render-Key unverändert gross. Angewendet auf alle Titel, Zeilenname der Technikseite, Wert der Diagnose-Zeile „Zustand“, WLAN ohne Zugangsdaten (zwei Zeilen), Taste „Leeren“ und Overlay-Warnung; Texteingabe: Titel 100 px, Wertfeld `{112, 40, 200}`; Overlay `{32, 146, 256, 46}` nur mit der Warnung, `cancel  confirm` entfällt (O4) |
+| Inventar (T222-13 a/b) | 1575 Textbefehle (732 feste Texte, 843 mit dynamischem Anteil) in `test/test_renderer_boundary/fixed_text_inventory.inc`; Mengengleichheit mit dem Durchlauf aller Seiten, Seitenzustände, Netzwerk- und Webzustände, aller Werte von `ProcessState`, `RecoveryViewMode`, `FactoryResetOutcome`, `ResetCause`, `MessageCode`, aller Pagerfenster von Diagnose, Technik, Programmliste und Meldungen und der vier Tastaturmodi; der Test prüft die Enden der Aufzählungen |
+| Geometrie mit gebautem LVGL (T222-13 c) | `PASS`, [Ausgabe](replay-host-lvgl.result.txt) (SHA-256 `7477fd482221f80b4c658f2fdfda20e0aa3ed01ff43099b22da231c8143b1f7e`): für jeden der 1575 Einträge Schrift, Zeilenzahl in der Rechteckhöhe, Tinte, alle Glyphen, keine Pixel ausserhalb des Rechtecks und gleiche Pixelzahl wie die Zeilen ohne Breitengrenze; 216 Texte mit dynamischem Anteil zusätzlich im ungünstigsten Fall (Zähler 16/16, Uhr, IPv4, Fehlercode, Temperatur -999.9, 10-stellige Zahlen, 16 Zeichen Passwort aus dem Generator-Alphabet). 204 Einträge sind `FittedText`, 14 davon in Montserrat 12, 12 mehrzeilig. Die sieben S8a-Prüfungen und die Prüfungen aus T222-10 laufen unverändert `PASS` |
+| Kompositionen (T222-13 d) | `PASS`: Overlay in beiden Stufen und allen Sprachen nur mit der Warnung, Warnung im Rahmen, Rahmen über der Tastenleiste, Zeichenreihenfolge Rahmen, Warnung, Tasten; Tastenziele unverändert; Texteingabe ohne Überlappung von Titel und Wertfeld, PIN-Seite unverändert; die bestehenden Prüfungen der exakten Trefferzonen (Tastatur, Werteingabe, Einstellungen, PIN, Programmeditor) laufen unverändert `PASS` |
+| Gezielte Native-Tests | `PASS`: `test_renderer_boundary` 99/99, `test_temperature_display_validity` 13/13, `test_ui_steady_state_allocations` 33/33, `test_local_touch_ui` 62/62, `test_press_dispatcher` 77/77, `test_raw_temperature_display` 7/7, `test_fermentation_ui_models` 10/10 |
+| Builder-Self-Check | `PASS` auf `eb05e71` (`scripts/run_pre_ready_gates.sh self-check`: clang-format und clang-tidy 21); Architekturgrenzen `PASS` |
+| Builds | `esp32_bringup` 1837968 B App-Datei (1837856 B Flash gesamt, +184 B zu `9ac9fc8`), `esp32_release` 1827168 B (1827048 B, +196 B), Trial-Build 1854096 B (+192 B); DRAM (93503 / 93495 B) und IRAM (101991 B) unverändert, sdkconfig-Hashes unverändert; Build-Commit `d41624e` |
+| Trial-Image für Lauf 2 | `esp32_fermentationsschrank.hw222-d41624e.bin`, SHA-256 `d95d81326b298d0839e4d23dd75ba94bc78702ba64deedd26aa2f56475850401` (nur gebaut und gesichert, nicht geflasht; ein Flash braucht eine eigene, an den Hash gebundene Ownerfreigabe) |
+
+**Befund aus T222-13.** Die vom Gerät abgeleitete SoftAP-SSID („SSID: “ plus Name, bis zu
+28 Byte; Standardname „Fermentationsschrank“) braucht im 140-px-Feld mit zwei Zeilen Höhe
+(36 px) schon beim Standardnamen drei Zeilen; die dritte wird abgeschnitten. Das ist nach
+Plan §1 zulässig (Nutzerdaten, feste Beschriftung bleibt sichtbar) und wurde in C4 nicht
+geändert; der Test misst dafür nur Beschriftung und die ersten zwei Zeilen. Für den
+Owner offen: Soll das Feld mehr Zeilen erhalten (Layout von SSID, Passwort und IP
+verschieben)?
+
+Grenzen: Der Host belegt keine Lesbarkeit auf dem Panel und keine ESP32-Speichergrenzen.
+Der Zusatzbedarf im LVGL-Pool und im Heap wird erst im Gerätelauf 2 gemessen.
+
 ## Offen
 
+- Independent Full Review mit Schwerpunkt C4 und Regressionen C1 bis C3.
 - Gerätenachweis (`HW-222-01`): Lauf 1 am 2026-12-06 mit dem Image `db7a1735…` ist
   protokolliert ([HW222_ABNAHME §9](HW222_ABNAHME.md)): Home und untere Tasten ohne Befund laut
   Owner, aber abgeschnittene feste Texte ausserhalb der Tasten (Plan Rev. 3, E7, noch nicht
