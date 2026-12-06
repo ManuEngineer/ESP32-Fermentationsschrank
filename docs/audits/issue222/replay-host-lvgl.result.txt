@@ -1,4 +1,4 @@
-# Ausgabe von docs/audits/issue222/replay-host-lvgl.py, Renderer-Code und Inventar wie Commit eb05e71fdfd4640c02b9a13d5ad7f66a2034bac5 (C4)
+# Ausgabe von docs/audits/issue222/replay-host-lvgl.py, Renderer-Code und Listen wie Commit 3d845693261f01771670864ba14bafe7f17442d0 (C4)
 # LVGL 9.6.0 aus managed_components; Flags: LV_CONF_SKIP, LV_USE_QRCODE=1, LV_FONT_MONTSERRAT_12=1;
 # LVGL-Pool im Host-Standard 65536 B auf 64 Bit (Geraet: 49152 B auf 32 Bit); nur Pruefausgaben, CMake-Meldungen entfernt
 == S8a-Pruefungen am aktuellen Renderer-Abschnitt
@@ -176,31 +176,36 @@ slot network-reconfigure  es M14 1 Zeile(n) pad  8 Tinte 53     "Ajustes"
 slot web-access-open      es M14 2 Zeile(n) pad  0 Tinte 52/30  "Config. | web"
 slot language             es M14 1 Zeile(n) pad  8 Tinte 50     "Idioma"
 PASS: 165 Tastenbeschriftungen (55 Schluessel x 3 Sprachen), 18 in Montserrat 12, 36 zweizeilig
+fest Seite03 de T M12 1 Zeile(n) 236x18 "Fuehlerausfall: Auf Nutzer warten"
+fest Seite03 de T M12 1 Zeile(n) 236x18 "Rueckkehr: Automatisch zurueck"
 fest Seite04 de T M14 2 Zeile(n) 240x34 "Wiederherstellung nur durch Werksreset"
 fest Seite04 es T M14 2 Zeile(n) 240x34 "Restaurar solo mediante restablecimiento de fabrica"
 fest Seite05 de T M14 2 Zeile(n) 240x34 "Wiederherstellung nur durch Werksreset"
 fest Seite05 es T M14 2 Zeile(n) 240x34 "Restaurar solo mediante restablecimiento de fabrica"
 fest Seite06 es T M12 1 Zeile(n) 144x18 "Acciones de recetas"
 fest Seite12 es T M12 1 Zeile(n) 112x18 "Aire del armario"
+fest Seite13 en T M12 1 Zeile(n) 96x18 "Acknowledged"
 fest Seite14 es T M12 1 Zeile(n) 144x18 "Detalle del mensaje"
 fest Seite17 de T M12 1 Zeile(n) 160x18 "Anwendung nicht bereit"
 fest Seite17 de T M12 1 Zeile(n) 160x18 "Wiederanlauf-Pruefung"
 fest Seite17 es T M12 1 Zeile(n) 112x18 "Aire del armario"
 fest Seite17 es T M12 1 Zeile(n) 160x18 "Evaluando recuperacion"
 fest Seite17 es T M12 1 Zeile(n) 160x18 "Mantenimiento manual"
-fest Seite22 de N M14 3 Zeile(n) 140x54 "Passwort: ACDEFHJKMNPQRTU3"
-fest Seite22 de N M14 2 Zeile(n) 140x36 "SSID: Fermentationsschrank"
 fest Seite22 de T M14 2 Zeile(n) 184x34 "Zugangsdaten nicht verfuegbar"
-fest Seite22 en N M14 3 Zeile(n) 140x54 "Password: ACDEFHJKMNPQRTU3"
-fest Seite22 en N M14 2 Zeile(n) 140x36 "SSID: Fermentationsschrank"
-fest Seite22 es N M14 3 Zeile(n) 140x54 "Clave: ACDEFHJKMNPQRTU3"
-fest Seite22 es N M14 2 Zeile(n) 140x36 "SSID: Fermentationsschrank"
 fest Seite22 es T M14 2 Zeile(n) 184x34 "Datos de acceso no disponibles"
+fest Seite25 de T M12 1 Zeile(n) 104x18 "Produktwarten"
+fest Seite25 en T M12 1 Zeile(n) 104x18 "Cooling target"
 fest Seite25 es T M12 1 Zeile(n) 104x18 "Temp. objetivo"
 fest Seite27 de T M12 1 Zeile(n) 50x18 "Leeren"
 fest Seite27 es T M12 1 Zeile(n) 50x18 "Limpiar"
 fest Seite27 es T M12 1 Zeile(n) 100x18 "Nombre equipo"
-PASS: 1575 Textbefehle (732 feste Texte, 843 mit dynamischem Anteil, davon 216 zusaetzlich im unguenstigsten Fall), 204 als FittedText, 14 in Montserrat 12, 12 mehrzeilig
+PASS: 1794 feste Texte, 26 dynamische Felder (1080 Werte im ungünstigsten Fall, 75 Nutzerdaten mit sichtbarer Beschriftung), 489 als FittedText, 33 in Montserrat 12, 6 mehrzeilig
+pool Texteingabe (groesste Seite)   76 Befehle, 2 FittedText: vor C4 27144 B, nach C4 27224 B, Differenz 80 B (Host)
+pool Diagnose                       25 Befehle, 2 FittedText: vor C4 9272 B, nach C4 9352 B, Differenz 80 B (Host)
+pool WLAN mit Zugangsdaten          20 Befehle, 1 FittedText: vor C4 11024 B, nach C4 11016 B, Differenz -8 B (Host)
+pool Technik                        28 Befehle, 4 FittedText: vor C4 10720 B, nach C4 10784 B, Differenz 64 B (Host)
+pool Home                           28 Befehle, 1 FittedText: vor C4 10784 B, nach C4 10784 B, Differenz 0 B (Host)
+PASS: LVGL-Pool-Vergleich vor und nach C4 am Host, groesster Frame 27224 B
 home de y= 66 Tinte  60 von 140 "Schrank"
 home de y= 84 Tinte  42 von 140 "37.4 C"
 home de y= 66 Tinte  60 von 140 "Produkt"
