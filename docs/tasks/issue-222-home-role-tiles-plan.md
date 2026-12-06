@@ -1,20 +1,21 @@
 # Issue #222 – Home: Schrank und Produkt, Kühlkörperwarnung, vollständige untere Tasten (Plan, Revision 3)
 
-Status: **Planrevision zur Ownerfreigabe der exakten Plan-SHA.** Die Entscheidungen E1 bis E7
-sind eingearbeitet; E6 erweitert den Scope auf alle unteren Tasten, E7 (nach dem Gerätelauf
-HW-222-01, 2026-12-06) auf alle festen Texte aller Seiten. Revision 2 (SHA `2e9b1a1`, O1 bis O3
-angenommen) ist umgesetzt (C1 bis C3, Review `PASS`); diese Revision ergänzt nur C4 (§4.8)
-und beschreibt den Gerätenachweis neu. Offen ist nur O4 (§3.2), das der Owner ausdrücklich
-entscheidet (die Freigabe der SHA allein entscheidet O4 nicht). Keine Implementierung von C4
-ohne Freigabe. `ACTUATOR_RELEASE=NO`.
+Status: **freigegeben für C4 (Owner, Umsetzungsfreigabe C4).** Die Entscheidungen E1 bis E7 und
+O1 bis O4 sind eingearbeitet; E6 erweitert den Scope auf alle unteren Tasten, E7 (nach dem
+Gerätelauf HW-222-01, 2026-12-06) auf alle festen Texte aller Seiten. Revision 2 (SHA
+`2e9b1a1`, O1 bis O3 angenommen) ist umgesetzt (C1 bis C3, Review `PASS`); diese Revision
+ergänzt C4 (§4.8) und beschreibt den Gerätenachweis neu. O4 ist mit `REMOVE` entschieden
+(§3.1). Der freigegebene Planstand ist der Commit, der diese Konsolidierung enthält (im PR
+und im Handover dokumentiert). Eine weitere Planfreigabe ist nur bei materieller Abweichung
+nötig. `ACTUATOR_RELEASE=NO`.
 
 ## 0. Kontextbaseline und Quellen
 
 ```text
 CONTEXT_BASELINE_BRANCH: main
 CONTEXT_BASELINE_SHA: fc326d0bcbbc2a22b8a306a2f3dc5552912ac0aa   (Merge PR #221)
-CONTEXT_HEAD_SHA: 90f75c8                                         (Umsetzung C1 bis C3, Rev. 2 freigegeben)
-CONTEXT_PLAN_SHA: 2e9b1a19962c4b05bbfa484b8558790e10cd6b7f       (Rev. 2, freigegeben; Rev. 3 wartet auf Freigabe)
+CONTEXT_HEAD_SHA: b4f83d9bc4e6c9c8bd193b6e42f4e658ae9ca261       (Rev. 3 Korrekturdelta, geprüft: PLAN_FIX_VERIFICATION=PASS)
+CONTEXT_PLAN_SHA: 2e9b1a19962c4b05bbfa484b8558790e10cd6b7f       (Rev. 2, freigegeben und umgesetzt; Rev. 3: siehe Status)
 CONTEXT_REFRESH_MODE: INCREMENTAL
 CONTEXT_DELTA: Gerätelauf HW-222-01 (2026-12-06): abgeschnittener fester Text auf der
                WLAN-Seite (DE); Inventar aller festen Texte (Seiten x Zustände x DE/EN/ES)
@@ -179,7 +180,7 @@ Planung. Randfälle von 1 bis 2 px (Vorschub, nicht Tinte) klärt ebenfalls erst
 | Tastatur, Taste „Leeren“ | „Leeren“ (DE) / „Limpiar“ (ES) | 50 × 18 | 51 / 41; 55 / 46 |
 
 Der Bestätigungs-Overlay zeichnet ausserdem den festen englischen Rohtext `cancel  confirm`
-(passt in der Breite, Beobachtung §7).
+(passt in der Breite, kein Abschneiden); er entfällt mit O4 (§3.1).
 
 ## 3. Entscheidungen
 
@@ -194,6 +195,7 @@ Der Bestätigungs-Overlay zeichnet ausserdem den festen englischen Rohtext `canc
 | E4 | Home-Rollenname „Schrank“ / „Cabinet“ / „Armario“, Produkt wie bisher; andere Seiten unverändert |
 | E5 | Kühlkörperwarnzeile „[Symbol] Kuehlkoerper: …“ in DE/EN/ES bei `Stale`, `Failed` oder nicht verfügbar; leer bei gültigem Wert oder frischem Rohwert; kein Temperaturwert |
 | E6 | **Scopeerweiterung:** alle unteren Tasten aller Seiten und Zustände in DE/EN/ES; kein separates Follow-up |
+| O4 | **Entschieden (Owner, Umsetzungsfreigabe C4: `O4=REMOVE`):** der redundante feste englische Rohtext `cancel  confirm` im Bestätigungs-Overlay beim Programmlöschen (nur bei Programmen des Werkskatalogs, beide Stufen) entfällt ersatzlos. Begründung: er ist keine bedienbare Aktion, die Tastenleisten unterscheiden sich (Stufe 1: Zurück, Bestätigen, Abbrechen, Status; Stufe 2: Zurück, Abbrechen, Status, Löschen) und der Text suggeriert in Stufe 2 eine nicht vorhandene Bestätigen-Taste (`fermentation_touch_workspace.cpp:1520`). Die Warnung bleibt vollständig sichtbar; Bestätigungsablauf, Tasten und Hitboxen bleiben unverändert; Overlay-Geometrie nach §4.8 |
 | E7 | **Scopeerweiterung (Owner, 2026-12-06, nach Gerätelauf):** alle festen Texte aller Seiten und Zustände in DE/EN/ES vollständig sichtbar, unabhängig davon, ob sie zu einer Taste gehören; kein Follow-up. Der Plan wird erweitert und genau das nach der Anpassung am Gerät erneut geprüft |
 
 Mit E1–E5 bleibt kein UI-13-Konflikt für die neuen Zeilen: Farbe, Symbol und Text passen
@@ -207,17 +209,13 @@ vollständig (§2.5, T222-10).
 | **O2** | DE `reset` „Zuruecksetzen“ (passt nicht) | **„Reset“**, wie in EN | „Zurueck-setzen“ (65/48 px) erhält das Wort, stellt aber „Zurueck-“ in dieselbe Tastenzeile wie die Taste „Zurueck“ (Programmübersicht, Programmeditor) und lädt zur Verwechslung ein |
 | **O3** | ES: gleiche Texte für verschiedene Aktionen und ein zu langer Text | `acknowledge` **„Enterado“** statt „Confirmar“ (UI-13 trennt Quittieren und Bestätigen); `factory-reset` **„Reset fabrica“** statt „Restablecer“ (sonst gleich wie das Zurücksetzen von Werten; auch Seitentitel); `manual-holding` **„Mantener manual“** statt „Mantenimiento manual“ (passt nicht; auch Seitentitel) | „Reconocer“ (Montserrat 12) bzw. „Borrar todo“; Beibehaltung der heutigen Texte lässt die Doppelbelegungen bestehen. „Ajustes“ (Einstellungen und WLAN-Setup) bleibt in diesem Plan unverändert; Alternative „Config. WiFi“ |
 
-| **O4** | Bestätigungs-Overlay beim Programmlöschen (nur bei Programmen des Werkskatalogs, beide Stufen): der feste englische Rohtext `cancel  confirm` in jeder Sprache. Er ist keine bedienbare Aktion; die Tastenleisten unterscheiden sich (Stufe 1: Zurück, Bestätigen, Abbrechen, Status; Stufe 2: Zurück, Abbrechen, Status, Löschen), der Text suggeriert in Stufe 2 eine nicht vorhandene Bestätigen-Taste (`fermentation_touch_workspace.cpp:1520`) | **Entfernen** (Empfehlung des Reviews; am Code geprüft). Warnung und Tastenleisten bleiben vollständig, der Löschablauf ändert sich nicht. Bei Annahme beschränkt sich das Overlay auf die Warnung (§4.8, Variante O4) und beide Stufen werden digital geprüft | **Unverändert lassen** (Rohtext bleibt, in DE/EN/ES englisch, Breite passt); **lokalisieren** mit den vorhandenen Schlüsseln `cancel` und `confirm` (keine neuen Texte, aber die Fehlsuggestion in Stufe 2 bleibt). **Ausdrückliche Ownerentscheidung nötig; bis dahin wird die Basisvariante von §4.8 (Rohtext bleibt) geplant und nichts am Rohtext umgesetzt** |
 
 Mit der Planfreigabe gelten ausserdem diese Trennungen ohne Wortänderung: DE
 „Wieder-herstellung“ und „Stumm-schalten“, EN „Acknowl-edge“, ES „Recupe-racion“.
 
-Die Freigabe der Plan-SHA ohne weitere Angabe gilt für die Empfehlungen zu O1 bis O3 (mit
-Rev. 2 entschieden und umgesetzt). **O4 wird nicht durch die Freigabe der SHA entschieden**;
-der Owner nennt die gewählte Variante ausdrücklich, danach wird §4.8 konsolidiert, falls sie
-von der Basisvariante abweicht. Wählt
-der Owner eine Alternative, wird der Plan vor der Umsetzung konsolidiert und mit neuer SHA
-vorgelegt.
+O1 bis O3 sind mit Rev. 2 entschieden und umgesetzt. O4 ist in §3.1 entschieden. Weitere
+offene Entscheidungen gibt es nicht; eine neue entsteht nur bei einer materiellen Abweichung
+(dann Plan konsolidieren und mit neuer SHA vorlegen).
 
 ## 4. Entwurf
 
@@ -390,7 +388,7 @@ schliesst ihn bewusst aus (wie bei `SlotLabel`).
 
 | Stelle | Änderung |
 |---|---|
-| Overlay-Warnung der Löschbestätigung (DE, ES; beide Stufen) | **Basisvariante (Rohtext bleibt):** `FittedText` `{40, 138, 240, 34}` statt `{40, 154, 240, 18}` (zwei Zeilen Montserrat 14: „Wiederherstellung nur / durch Werksreset“, „Restaurar solo mediante / restablecimiento de fabrica“); der Rahmen wächst nach oben von `{32, 148, 256, 44}` auf `{32, 132, 256, 60}`, Unterkante 192 und Hinweiszeile `{40, 174, …}` bleiben. **Variante O4 (Rohtext entfällt, nur nach Ownerentscheidung):** Rahmen `{32, 146, 256, 46}`, `FittedText` `{40, 152, 240, 34}`, keine Hinweiszeile; Unterkante 192. Die Zeichenreihenfolge (Rahmen, Warnung, [Hinweis], dann Tastenleiste), die Tastenleisten und alle Hitboxen bleiben |
+| Overlay-Warnung der Löschbestätigung (DE, ES; beide Stufen) | Rahmen `{32, 148, 256, 44}` → `{32, 146, 256, 46}`; Warnung `FittedText` `{40, 152, 240, 34}` statt `{40, 154, 240, 18}` (zwei Zeilen Montserrat 14: „Wiederherstellung nur / durch Werksreset“, „Restaurar solo mediante / restablecimiento de fabrica“); der Rohtext `cancel  confirm` und seine Zeile `{40, 174, 224, 18}` entfallen (O4). Unterkante des Rahmens 192. Zeichenreihenfolge (Rahmen, Warnung, dann Tastenleiste), Tastenleisten und alle Hitboxen unverändert |
 | WLAN ohne Zugangsdaten | `FittedText` `{8, 68, 184, 34}`: zwei Zeilen („Zugangsdaten / nicht verfuegbar“; ES „Datos de acceso / no disponibles“); darunter ist in diesem Zustand nichts |
 | Diagnose, Wert der Zeile „Zustand“ | `FittedText` mit unverändertem Rechteck `{148, 155, 160, 18}`: einzeilig Montserrat 12 (142 bis 147 px); die Zeilengeometrie der Diagnose bleibt unberührt |
 | Technik, Zeilenname | `FittedText` `{12, y, 112, 18}`: „Aire del armario“ in Montserrat 12 |
@@ -485,7 +483,6 @@ Owneranweisung.
   einen Text, wird der Text oder die Regel als Planrevision vorgelegt, nicht abgeschnitten.
 - **Beobachtungen ohne Änderung in #222:** der feste Text „Meldungen“ auf Home steht immer im
   Warnton (UI-14-Warnungszusammenfassung fehlt); auf Werksreset-, Sprach- und Web-Setup-Seite
-  bleiben geerbte Tasten (`up`, `down`, `status`) sichtbar; das Bestätigungs-Overlay beim
-  Programmlöschen zeichnet in jeder Sprache den festen englischen Rohtext `cancel  confirm`
-  (`fermentation_ui_renderer.cpp:1708`). Er passt in seine Breite und ist kein Wortlaut der
-  Texttabellen; die Entscheidung (Entfernen, lassen, lokalisieren) liegt beim Owner (O4).
+  bleiben geerbte Tasten (`up`, `down`, `status`) sichtbar. Der englische Rohtext
+  `cancel  confirm` im Lösch-Overlay (`fermentation_ui_renderer.cpp:1797`) entfällt mit C4
+  (O4, §3.1).
