@@ -1,7 +1,13 @@
 #include <unity.h>
 
 #include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <limits>
+#include <map>
+#include <set>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -12,6 +18,15 @@
 #include "../../main/fermentation_ui_renderer.hpp"
 
 namespace {
+
+// Draw commands that put text on screen; the bottom slot labels and the fitted
+// fixed texts have their own kinds (#222) and belong to every overlap and
+// bounds check.
+bool isTextual(fermentation::main_ui::ScreenDrawKind kind) {
+    return kind == fermentation::main_ui::ScreenDrawKind::Text ||
+           kind == fermentation::main_ui::ScreenDrawKind::SlotLabel ||
+           kind == fermentation::main_ui::ScreenDrawKind::FittedText;
+}
 
 bool hasText(const fermentation::main_ui::RepresentativeScreen& screen,
              std::string_view text) {
@@ -1147,7 +1162,7 @@ void test_all_single_line_commands_have_r1_text_line_height() {
         device_platform::LocaleId{"en"});
 
     for (const auto& command : screen.commands) {
-        if (command.kind == fermentation::main_ui::ScreenDrawKind::Text ||
+        if (isTextual(command.kind) ||
             command.kind ==
                 fermentation::main_ui::ScreenDrawKind::NetworkStatusIcon) {
             TEST_ASSERT_TRUE(
@@ -1502,10 +1517,10 @@ void assertNetworkBottomLabelsFit(
     const fermentation::main_ui::RepresentativeScreen& screen) {
     std::size_t labelCount = 0U;
     for (const auto& command : screen.commands) {
-        if (command.kind != fermentation::main_ui::ScreenDrawKind::Text ||
-            command.rect.top < 200U || command.rect.width != 76U) {
+        if (command.kind != fermentation::main_ui::ScreenDrawKind::SlotLabel) {
             continue;
         }
+        TEST_ASSERT_EQUAL_UINT16(76U, command.rect.width);
         TEST_ASSERT_LESS_OR_EQUAL_UINT16(
             320U, command.rect.left + command.rect.width);
         TEST_ASSERT_LESS_OR_EQUAL_UINT16(
@@ -1710,6 +1725,327 @@ void test_network_page_missing_softap_info_is_explicit() {
         device_platform::LocaleId{"en"});
     TEST_ASSERT_TRUE(hasText(screen, "Access data unavailable"));
     TEST_ASSERT_EQUAL_UINT64(0U, screen.localNetworkInfoFingerprint);
+}
+
+// #222 T222-07: Home in every sensor state and locale. Texts never overlap,
+// stay above the bottom slots, the tiles stay above the label row, and Home
+// content offers no touch target.
+void test_issue222_home_geometry_in_every_state_and_locale() {
+    using device_platform::SensorQuality;
+    using fermentation::FermentationTemperatureRole;
+    std::vector<fermentation::FermentationUiSnapshot> states;
+    for (const auto quality :
+         {SensorQuality::Valid, SensorQuality::Stale, SensorQuality::Failed}) {
+        fermentation::FermentationUiSnapshot snapshot;
+        snapshot.home.mode = fermentation::FermentationHomeMode::Standby;
+        for (const auto role : {FermentationTemperatureRole::CabinetAir,
+                                FermentationTemperatureRole::Product,
+                                FermentationTemperatureRole::Cooling}) {
+            fermentation::TemperatureView view;
+            view.role = role;
+            view.valueCelsius = -127.9;
+            view.quality.quality = quality;
+            snapshot.temperatures.push_back(view);
+        }
+        states.push_back(snapshot);
+        for (auto& view : snapshot.temperatures) {
+            view.basis = fermentation::TemperatureValueBasis::RawUnqualified;
+        }
+        states.push_back(snapshot);
+    }
+    states.push_back({});
+    states.back().home.mode = fermentation::FermentationHomeMode::Standby;
+
+    const auto packs = fermentation::makeFermentationUiTextPacks();
+    for (const auto& snapshot : states) {
+        for (const char* locale : {"de", "en", "es"}) {
+            fermentation::FermentationTouchWorkspace workspace;
+            const auto screen = fermentation::main_ui::makeRepresentativeScreen(
+                snapshot, workspace, packs, device_platform::LocaleId{locale});
+            std::vector<device_platform::DisplayRect> texts;
+            for (const auto& command : screen.commands) {
+                assertWithinDisplay(command.rect);
+                if (command.rect.top == 62U) {
+                    TEST_ASSERT_LESS_THAN_UINT16(
+                        128U, command.rect.top + command.rect.height);
+                }
+                if (!isTextual(command.kind) || command.rect.top < 34U ||
+                    command.rect.top >= 200U || command.text.empty()) {
+                    continue;
+                }
+                TEST_ASSERT_LESS_OR_EQUAL_UINT16(
+                    200U, command.rect.top + command.rect.height);
+                for (const auto& other : texts) {
+                    TEST_ASSERT_FALSE(overlaps(other, command.rect));
+                }
+                texts.push_back(command.rect);
+            }
+            for (std::uint16_t y = 40U; y < 200U; y += 4U) {
+                for (std::uint16_t x = 4U; x < 320U; x += 12U) {
+                    TEST_ASSERT_FALSE(
+                        fermentation::main_ui::targetAt(screen, x, y)
+                            .has_value());
+                }
+            }
+        }
+    }
+}
+
+// ---- #222: bottom slot labels of every page and state -----------------------
+
+using SlotKeys = std::set<std::string>;
+
+// Draws the current page and checks what every bottom slot of every page must
+// satisfy: a SlotLabel command in its fixed rectangle with the translated
+// label, an unchanged touch target, and a translation in every locale.
+void collectBottomSlots(const fermentation::FermentationUiSnapshot& snapshot,
+                        fermentation::FermentationTouchWorkspace& workspace,
+                        const fermentation::ProgramCatalog* catalog,
+                        SlotKeys& seen) {
+    static const auto packs = fermentation::makeFermentationUiTextPacks();
+    for (const char* locale : {"de", "en", "es"}) {
+        const auto screen = fermentation::main_ui::makeRepresentativeScreen(
+            snapshot, workspace, packs, device_platform::LocaleId{locale},
+            std::nullopt, catalog);
+        std::vector<fermentation::main_ui::ScreenDrawCommand> labels;
+        for (const auto& command : screen.commands) {
+            if (command.kind ==
+                fermentation::main_ui::ScreenDrawKind::SlotLabel) {
+                labels.push_back(command);
+            }
+        }
+        TEST_ASSERT_EQUAL_UINT32(4U, labels.size());
+        for (std::uint16_t slot = 0U; slot < 4U; ++slot) {
+            const auto& label = labels[slot];
+            TEST_ASSERT_EQUAL_UINT16(slot * 80U + 2U, label.rect.left);
+            TEST_ASSERT_EQUAL_UINT16(203U, label.rect.top);
+            TEST_ASSERT_EQUAL_UINT16(76U, label.rect.width);
+            TEST_ASSERT_EQUAL_UINT16(34U, label.rect.height);
+            TEST_ASSERT_TRUE(label.wrapText);
+            const auto& key = screen.workspace.bottomSlots[slot].label;
+            const auto text = device_platform::resolveText(
+                packs, device_platform::LocaleId{locale}, key);
+            TEST_ASSERT_TRUE(text.source ==
+                             device_platform::TextLookupSource::ActiveLocale);
+            TEST_ASSERT_EQUAL_STRING(text.value.c_str(), label.text.c_str());
+            const auto target = fermentation::main_ui::targetAt(
+                screen, static_cast<std::uint16_t>(slot * 80U + 40U), 220U);
+            TEST_ASSERT_TRUE(target.has_value());
+            TEST_ASSERT_EQUAL_UINT8(slot, target->slotIndex);
+            seen.insert(std::string{key.value});
+        }
+    }
+}
+
+// T222-12: every page and state of the bottom slots reaches exactly the
+// versioned label list that the host LVGL check measures (T222-07 rectangles).
+void test_issue222_bottom_slot_labels_cover_the_versioned_list() {
+    using fermentation::FermentationHomeMode;
+    using fermentation::FermentationUiPage;
+    using fermentation::ProcessState;
+    SlotKeys seen;
+    auto catalog = makeRunnableCatalogForTest();
+    const auto selectedId = catalog.programs.back().program.id;
+
+    // Home in every mode and in the states that select other slots.
+    for (const auto mode :
+         {FermentationHomeMode::Standby, FermentationHomeMode::ActiveRun,
+          FermentationHomeMode::Waiting, FermentationHomeMode::Completed,
+          FermentationHomeMode::Recovery, FermentationHomeMode::Restricted,
+          FermentationHomeMode::Unavailable}) {
+        for (const auto state : {ProcessState::Standby, ProcessState::SafeBoot,
+                                 ProcessState::WaitingForProduct}) {
+            for (const auto recovery :
+                 {fermentation::RecoveryViewMode::Normal,
+                  fermentation::RecoveryViewMode::FallbackSelectionRequired}) {
+                fermentation::FermentationUiSnapshot snapshot;
+                snapshot.home.mode = mode;
+                snapshot.home.processState = state;
+                snapshot.recovery.mode = recovery;
+                fermentation::FermentationTouchWorkspace workspace;
+                collectBottomSlots(snapshot, workspace, &catalog, seen);
+            }
+        }
+    }
+
+    // Every other page with service locked/released, every factory reset stage
+    // and a program selected or not.
+    for (int page = static_cast<int>(FermentationUiPage::ProgramList);
+         page <= static_cast<int>(FermentationUiPage::FactoryReset); ++page) {
+        for (const bool service : {false, true}) {
+            for (int stage = 0;
+                 stage <=
+                 static_cast<int>(fermentation::FactoryResetStage::Finished);
+                 ++stage) {
+                for (const bool selected : {false, true}) {
+                    fermentation::FermentationUiSnapshot snapshot;
+                    snapshot.home.mode = FermentationHomeMode::Standby;
+                    snapshot.home.processState =
+                        service ? ProcessState::Fault : ProcessState::Standby;
+                    snapshot.service.available = service;
+                    snapshot.factoryReset.stage =
+                        static_cast<fermentation::FactoryResetStage>(stage);
+                    fermentation::RuntimeMessage message;
+                    message.id = 1U;
+                    message.active = true;
+                    snapshot.messages.push_back({message});
+                    fermentation::FermentationTouchWorkspace workspace;
+                    if (selected) {
+                        TEST_ASSERT_TRUE(
+                            workspace.selectProgram(selectedId, catalog));
+                        workspace.setSelectedMessage(1U);
+                    }
+                    workspace.setPage(static_cast<FermentationUiPage>(page));
+                    collectBottomSlots(snapshot, workspace, &catalog, seen);
+                }
+            }
+        }
+    }
+
+    // States that only the workspace itself reaches.
+    fermentation::FermentationUiSnapshot standby;
+    standby.home.mode = FermentationHomeMode::Standby;
+    const auto pressSlot = [&](fermentation::FermentationTouchWorkspace& w,
+                               std::uint8_t slot,
+                               const fermentation::ProgramCatalog* programs) {
+        static_cast<void>(w.press(
+            standby, {device_platform::DeviceUiTargetKind::BottomSlot, slot},
+            programs));
+    };
+    {  // program management over an empty catalog offers "new"
+        fermentation::ProgramCatalog empty;
+        fermentation::FermentationTouchWorkspace workspace;
+        pressSlot(workspace, 1U, &empty);
+        TEST_ASSERT_TRUE(workspace.page() == FermentationUiPage::ProgramList);
+        collectBottomSlots(standby, workspace, &empty, seen);
+    }
+    {  // program list on the start path offers manual operation
+        fermentation::FermentationTouchWorkspace workspace;
+        pressSlot(workspace, 0U, &catalog);
+        collectBottomSlots(standby, workspace, &catalog, seen);
+    }
+    {  // changed start values offer their reset
+        fermentation::FermentationTouchWorkspace workspace;
+        TEST_ASSERT_TRUE(workspace.selectProgram(selectedId, catalog));
+        workspace.setPage(FermentationUiPage::ProgramSummary);
+        fermentation::FermentationUiStartCandidate candidate;
+        candidate.programId = selectedId;
+        candidate.targetTemperatureCelsius = 31.0;
+        workspace.setStartCandidate(candidate);
+        collectBottomSlots(standby, workspace, &catalog, seen);
+    }
+    {  // an unsaved program edit must be discarded explicitly
+        fermentation::FermentationTouchWorkspace workspace;
+        TEST_ASSERT_TRUE(workspace.selectProgram(selectedId, catalog));
+        workspace.setPage(FermentationUiPage::ProgramEdit);
+        workspace.setProgramEditDirty(true);
+        collectBottomSlots(standby, workspace, &catalog, seen);
+    }
+    {  // a pending sensor selection replaces the fault reset
+        auto snapshot = standby;
+        fermentation::RuntimeMessage message;
+        message.id = 1U;
+        message.active = true;
+        snapshot.messages.push_back({message});
+        fermentation::FermentationTouchWorkspace workspace;
+        workspace.setSelectedMessage(1U);
+        workspace.setPage(FermentationUiPage::MessageDetail);
+        workspace.setSensorSelectionAction(
+            fermentation::SensorSelectionUserAction::ContinueWithAir);
+        collectBottomSlots(snapshot, workspace, &catalog, seen);
+    }
+    {  // the four keyboard modes
+        fermentation::FermentationTouchWorkspace workspace;
+        workspace.setPage(FermentationUiPage::TextEdit);
+        for (int mode = 0; mode < 4; ++mode) {
+            collectBottomSlots(standby, workspace, &catalog, seen);
+            pressSlot(workspace, 1U, &catalog);
+        }
+    }
+
+    const SlotKeys expected{
+#include "bottom_slot_labels.inc"
+    };
+    for (const auto& key : seen) {
+        TEST_ASSERT_TRUE_MESSAGE(expected.count(key) == 1U, key.c_str());
+    }
+    for (const auto& key : expected) {
+        TEST_ASSERT_TRUE_MESSAGE(seen.count(key) == 1U, key.c_str());
+    }
+}
+
+// T222-08: the actions behind the safety-relevant slots are what they were;
+// only their drawing changed.
+void test_issue222_safety_relevant_slot_actions_are_unchanged() {
+    using Action = fermentation::FermentationUiWorkspaceSlotAction;
+    using fermentation::FermentationUiPage;
+    fermentation::FermentationUiSnapshot snapshot;
+    snapshot.home.mode = fermentation::FermentationHomeMode::Standby;
+    snapshot.service.available = true;
+    snapshot.factoryReset.available = true;
+    auto catalog = makeRunnableCatalogForTest();
+    const auto selectedId = catalog.programs.back().program.id;
+
+    const auto expectSlots =
+        [&](fermentation::FermentationTouchWorkspace& workspace,
+            const std::array<Action, 4U>& actions,
+            const std::array<bool, 4U>& enabled) {
+            const auto view = workspace.view(snapshot, &catalog);
+            for (std::size_t slot = 0U; slot < 4U; ++slot) {
+                TEST_ASSERT_TRUE(view.slotActions[slot] == actions[slot]);
+                TEST_ASSERT_TRUE(view.bottomSlots[slot].enabled ==
+                                 enabled[slot]);
+            }
+        };
+    fermentation::FermentationTouchWorkspace workspace;
+    TEST_ASSERT_TRUE(workspace.selectProgram(selectedId, catalog));
+    workspace.setPage(FermentationUiPage::StopDialog);
+    expectSlots(workspace,
+                {Action::NavigateBack, Action::StopTurnOff, Action::StopAndCool,
+                 Action::NavigateStatus},
+                {true, true, false, true});
+    workspace.setPage(FermentationUiPage::ProgramDeleteConfirmation);
+    expectSlots(
+        workspace,
+        {Action::NavigateBack, Action::NavigateProgramDeleteFinalConfirmation,
+         Action::NavigateBack, Action::NavigateStatus},
+        {true, true, true, true});
+    workspace.setPage(FermentationUiPage::Recovery);
+    expectSlots(workspace,
+                {Action::NavigateBack, Action::ResumeFallback,
+                 Action::NavigateStatus, Action::NavigateDiagnostics},
+                {true, false, true, true});
+    snapshot.home.processState = fermentation::ProcessState::Fault;
+    workspace.setPage(FermentationUiPage::MessageDetail);
+    {
+        const auto view = workspace.view(snapshot, &catalog);
+        TEST_ASSERT_TRUE(view.slotActions[3] == Action::ResetFault);
+        TEST_ASSERT_TRUE(view.bottomSlots[3].enabled);
+    }
+    snapshot.factoryReset.stage = fermentation::FactoryResetStage::Hold;
+    workspace.setPage(FermentationUiPage::FactoryReset);
+    {
+        const auto view = workspace.view(snapshot, &catalog);
+        TEST_ASSERT_TRUE(view.slotActions[0] == Action::FactoryResetCancel);
+        TEST_ASSERT_TRUE(view.slotActions[1] == Action::FactoryResetHold);
+    }
+    snapshot.factoryReset.stage = fermentation::FactoryResetStage::Confirm;
+    {
+        const auto view = workspace.view(snapshot, &catalog);
+        TEST_ASSERT_TRUE(view.slotActions[0] == Action::FactoryResetCancel);
+        TEST_ASSERT_TRUE(view.slotActions[2] ==
+                         Action::FactoryResetAcknowledge);
+    }
+    snapshot.home.processState = fermentation::ProcessState::SafeBoot;
+    snapshot.home.mode = fermentation::FermentationHomeMode::Restricted;
+    workspace.setPage(FermentationUiPage::Home);
+    {
+        const auto view = workspace.view(snapshot, &catalog);
+        TEST_ASSERT_TRUE(view.slotActions[0] == Action::FactoryResetBegin);
+        TEST_ASSERT_EQUAL_STRING(
+            "factory-reset",
+            std::string{view.bottomSlots[0].label.value}.c_str());
+    }
 }
 
 }  // namespace
@@ -2069,8 +2405,7 @@ std::vector<fermentation::main_ui::ScreenDrawCommand> diagnosticsRow(
     const auto top = static_cast<std::uint16_t>(
         kDiagnosticsRowTextTop + visibleRow * kDiagnosticsRowPitch);
     for (const auto& command : screen.commands) {
-        if (command.kind == fermentation::main_ui::ScreenDrawKind::Text &&
-            command.rect.top == top) {
+        if (isTextual(command.kind) && command.rect.top == top) {
             result.push_back(command);
         }
     }
@@ -2539,16 +2874,14 @@ void test_content_pages_are_bounded_deterministic_and_do_not_overlap() {
             }
             for (std::size_t left = 0U; left < first.commands.size(); ++left) {
                 const auto& a = first.commands[left];
-                if (a.kind != fermentation::main_ui::ScreenDrawKind::Text ||
-                    a.rect.top < 34U) {
+                if (!isTextual(a.kind) || a.rect.top < 34U) {
                     continue;
                 }
                 assertWithinDisplay(a.rect);
                 for (std::size_t right = left + 1U;
                      right < first.commands.size(); ++right) {
                     const auto& b = first.commands[right];
-                    if (b.kind != fermentation::main_ui::ScreenDrawKind::Text ||
-                        b.rect.top < 34U) {
+                    if (!isTextual(b.kind) || b.rect.top < 34U) {
                         continue;
                     }
                     TEST_ASSERT_FALSE(overlaps(a.rect, b.rect));
@@ -2772,16 +3105,14 @@ void test_value_edit_page_has_no_overlap_and_a_bounded_command_count() {
         TEST_ASSERT_TRUE(screen.commands.size() <= 60U);
         for (std::size_t left = 0U; left < screen.commands.size(); ++left) {
             const auto& a = screen.commands[left];
-            if (a.kind != fermentation::main_ui::ScreenDrawKind::Text ||
-                a.rect.top < 34U) {
+            if (!isTextual(a.kind) || a.rect.top < 34U) {
                 continue;
             }
             assertWithinDisplay(a.rect);
             for (std::size_t right = left + 1U; right < screen.commands.size();
                  ++right) {
                 const auto& b = screen.commands[right];
-                if (b.kind != fermentation::main_ui::ScreenDrawKind::Text ||
-                    b.rect.top < 34U) {
+                if (!isTextual(b.kind) || b.rect.top < 34U) {
                     continue;
                 }
                 TEST_ASSERT_FALSE(overlaps(a.rect, b.rect));
@@ -3125,7 +3456,7 @@ void test_keyboard_page_shows_the_tail_of_a_long_multibyte_candidate() {
     screen = settingsScreen(workspace, snapshot, "en");
     const fermentation::main_ui::ScreenDrawCommand* shown = nullptr;
     for (const auto& command : screen.commands) {
-        if (command.rect.top == 40U && command.rect.left == 96U)
+        if (command.rect.top == 40U && command.rect.left == 112U)
             shown = &command;
     }
     TEST_ASSERT_NOT_NULL(shown);
@@ -3208,16 +3539,14 @@ void test_s10_pages_are_bounded_deterministic_and_do_not_overlap() {
             }
             for (std::size_t left = 0U; left < first.commands.size(); ++left) {
                 const auto& a = first.commands[left];
-                if (a.kind != fermentation::main_ui::ScreenDrawKind::Text ||
-                    a.rect.top < 34U) {
+                if (!isTextual(a.kind) || a.rect.top < 34U) {
                     continue;
                 }
                 assertWithinDisplay(a.rect);
                 for (std::size_t right = left + 1U;
                      right < first.commands.size(); ++right) {
                     const auto& b = first.commands[right];
-                    if (b.kind != fermentation::main_ui::ScreenDrawKind::Text ||
-                        b.rect.top < 34U) {
+                    if (!isTextual(b.kind) || b.rect.top < 34U) {
                         continue;
                     }
                     TEST_ASSERT_FALSE(overlaps(a.rect, b.rect));
@@ -3358,11 +3687,1186 @@ void test_all_pages_draw_vector_stays_within_structural_bound() {
     }
 }
 
+// ---- #222 T222-13: every text command of every page and state ---------------
+
+// Fixed texts are finite and listed in fixed_text_inventory.inc ("page|locale|
+// kind|x|y|w|h|wrap|text", kind T = FittedText, N = Text): every text that is
+// built only from texts of the text packs and separators, and single key caps.
+// Dynamic fields (values, counters, names) are not listed one by one; each
+// rectangle shape is declared below with its source and is proven at the worst
+// case of its format by dynamic_field_worst_cases.inc, produced by the real
+// renderer from extreme inputs. The geometry proof is replay-host-lvgl.py.
+std::string inventoryEscape(const std::string& text) {
+    std::string escaped;
+    for (const auto raw : text) {
+        const auto byte = static_cast<unsigned char>(raw);
+        if (raw == '\\' || raw == '"') {
+            escaped.push_back('\\');
+            escaped.push_back(raw);
+        } else if (byte < 0x20U || byte >= 0x7FU) {
+            char octal[5];
+            std::snprintf(octal, sizeof(octal), "\\%03o", byte);
+            escaped += octal;
+        } else {
+            escaped.push_back(raw);
+        }
+    }
+    return escaped;
+}
+
+struct DynamicField {
+    const char* shape;  // "x|w|h|wrap" of the text rectangle
+    char kind;  // V format bound, U user data (value may end at the field end)
+    const char* source;
+};
+
+// Every dynamic rectangle shape of the local UI and where its text comes from.
+constexpr DynamicField kDynamicFields[] = {
+#include "dynamic_text_fields.inc"
+};
+
+class TextInventory {
+   public:
+    // `worst` marks screens produced from extreme inputs.
+    void add(const char* page,
+             const fermentation::main_ui::RepresentativeScreen& screen,
+             const char* locale, bool worst) {
+        const auto& texts = packTexts(locale);
+        for (const auto& command : screen.commands) {
+            const bool text =
+                command.kind == fermentation::main_ui::ScreenDrawKind::Text ||
+                command.kind ==
+                    fermentation::main_ui::ScreenDrawKind::FittedText;
+            if (!text || command.text.empty()) continue;
+            // An enumeration value past its last enumerator (the sweeps run a
+            // few values beyond) renders the visible technical key; that is no
+            // text of the UI.
+            if (command.text.rfind("fermentation.", 0U) == 0U) continue;
+            const auto shape = std::to_string(command.rect.left) + "|" +
+                               std::to_string(command.rect.width) + "|" +
+                               std::to_string(command.rect.height) + "|" +
+                               (command.wrapText ? "1" : "0");
+            const auto line =
+                std::string{page} + "|" + locale + "|" +
+                (command.kind ==
+                         fermentation::main_ui::ScreenDrawKind::FittedText
+                     ? "T"
+                     : "N") +
+                "|" + std::to_string(command.rect.left) + "|" +
+                std::to_string(command.rect.top) + "|" +
+                std::to_string(command.rect.width) + "|" +
+                std::to_string(command.rect.height) + "|" +
+                (command.wrapText ? "1" : "0") + "|" + command.text;
+            const auto cacheKey = std::string{locale} + "\x01" + command.text;
+            auto classified = classified_.find(cacheKey);
+            if (classified == classified_.end()) {
+                classified =
+                    classified_
+                        .emplace(cacheKey,
+                                 command.text.size() == 1U ||
+                                     composedOfPackTexts(command.text, texts))
+                        .first;
+            }
+            if (classified->second) {
+                if (!worst) fixed_.insert(line);
+                continue;
+            }
+            dynamicShapes_.insert(shape);
+            examples_[shape] = command.text;
+            // The user data pass records only the fixtures of names and notes.
+            const bool marked =
+                command.text.find("WWWWWWWW") != std::string::npos;
+            if (worst && (pass == 'V' || marked))
+                worstCases_.insert(std::string(1U, pass) + "|" + shape + "|" +
+                                   line);
+        }
+    }
+    const std::set<std::string>& fixed() const { return fixed_; }
+    const std::set<std::string>& dynamicShapes() const {
+        return dynamicShapes_;
+    }
+    std::set<std::string> worstCases_;
+    // 'V': extreme values of formatted fields; 'U': widest user data.
+    char pass = 'V';
+
+    // The pack text values of a locale (fixed texts and their pieces).
+    static const std::set<std::string>& packTexts(const char* locale) {
+        static std::map<std::string, std::set<std::string>> cache;
+        auto found = cache.find(locale);
+        if (found == cache.end()) {
+            std::set<std::string> values;
+            for (const auto& pack :
+                 fermentation::makeFermentationUiTextPacks()) {
+                if (pack.locale.value() != locale) continue;
+                for (const auto& entry : pack.translations)
+                    values.insert(std::string{entry.value});
+            }
+            found = cache.emplace(locale, std::move(values)).first;
+        }
+        return found->second;
+    }
+
+   private:
+    // True if the text is a sequence of pack texts and separators (and the
+    // warning symbol), e.g. "Heatsink: Unavailable" or "End: Finish".
+    static bool composedOfPackTexts(const std::string& full,
+                                    const std::set<std::string>& values) {
+        std::string text = full;
+        if (text.rfind(fermentation::main_ui::kWarningSymbol, 0U) == 0U)
+            text.erase(0U, std::strlen(fermentation::main_ui::kWarningSymbol));
+        static const char* const separators[] = {": ", ", ", " ", ":", ","};
+        std::vector<bool> reach(text.size() + 1U, false);
+        reach[0] = true;
+        for (std::size_t at = 0U; at < text.size(); ++at) {
+            if (!reach[at]) continue;
+            for (const auto* separator : separators) {
+                const auto length = std::strlen(separator);
+                if (text.compare(at, length, separator) == 0)
+                    reach[at + length] = true;
+            }
+            for (const auto& value : values) {
+                if (!value.empty() &&
+                    text.compare(at, value.size(), value) == 0)
+                    reach[at + value.size()] = true;
+            }
+        }
+        return reach[text.size()];
+    }
+    std::set<std::string> fixed_;
+    std::set<std::string> dynamicShapes_;
+
+   public:
+    std::map<std::string, std::string> examples_;
+
+   private:
+    std::map<std::string, bool> classified_;
+};
+
+// Composition of one complete frame (T222-13 d): every command lies on the
+// display, no two text commands overlap, and the four bottom slots keep their
+// touch targets.
+void checkComposition(
+    const char* page, const char* locale,
+    const fermentation::main_ui::RepresentativeScreen& screen) {
+    using fermentation::main_ui::ScreenDrawKind;
+    std::vector<const fermentation::main_ui::ScreenDrawCommand*> texts;
+    for (const auto& command : screen.commands) {
+        const auto& r = command.rect;
+        if (command.kind == ScreenDrawKind::Logo ||
+            command.kind == ScreenDrawKind::QrCode)
+            continue;
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(320U, std::uint32_t{r.left} + r.width);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(240U, std::uint32_t{r.top} + r.height);
+        if (isTextual(command.kind) && !command.text.empty())
+            texts.push_back(&command);
+    }
+    for (std::size_t a = 0U; a < texts.size(); ++a) {
+        for (std::size_t b = a + 1U; b < texts.size(); ++b) {
+            // A text rectangle is 18 px for a 16 px line: compare the lines.
+            auto first = texts[a]->rect;
+            auto second = texts[b]->rect;
+            first.height = static_cast<std::uint16_t>(first.height - 2U);
+            second.height = static_cast<std::uint16_t>(second.height - 2U);
+            if (overlaps(first, second)) {
+                const auto message = std::string{page} + " " + locale + ": \"" +
+                                     texts[a]->text + "\" overlaps \"" +
+                                     texts[b]->text + "\"";
+                TEST_FAIL_MESSAGE(message.c_str());
+            }
+        }
+    }
+    for (std::uint16_t slot = 0U; slot < 4U; ++slot) {
+        const auto target = fermentation::main_ui::targetAt(
+            screen, static_cast<std::uint16_t>(slot * 80U + 40U), 220U);
+        TEST_ASSERT_TRUE(target.has_value());
+        TEST_ASSERT_EQUAL_UINT8(slot, target->slotIndex);
+    }
+}
+
+struct SweepInput {
+    const fermentation::FermentationUiSnapshot* snapshot;
+    fermentation::FermentationTouchWorkspace* workspace;
+    const fermentation::ProgramCatalog* catalog;
+    std::optional<device_platform::NetworkAccessPointInfo> accessPoint;
+    device_platform::ClockViewInput clock;
+};
+
+void collectTexts(TextInventory& inventory, const char* page,
+                  const SweepInput& input, bool worst) {
+    static const auto packs = fermentation::makeFermentationUiTextPacks();
+    for (const char* locale : {"de", "en", "es"}) {
+        const auto screen = fermentation::main_ui::makeRepresentativeScreen(
+            *input.snapshot, *input.workspace, packs,
+            device_platform::LocaleId{locale}, std::nullopt, input.catalog,
+            device_platform::DeviceUiNetworkStatus::Connected, input.clock,
+            input.accessPoint);
+        inventory.add(page, screen, locale, worst);
+        checkComposition(page, locale, screen);
+    }
+}
+
+std::string seitenName(int page);
+
+// Visits the first pager window and every further one the pager reaches: the
+// page's own "down" slot where it has one, else the pager itself. The number of
+// windows follows from the item count of the page view.
+void collectPagerWindows(TextInventory& inventory, const char* page,
+                         const SweepInput& input, bool worst,
+                         bool openRows = false) {
+    // The pages entered by pressing a row of the window (value edit, text edit,
+    // choice pages), once per row of the window.
+    const auto openEveryRow = [&] {
+        if (!openRows) return;
+        for (std::uint8_t row = 0U; row < 3U; ++row) {
+            auto opened = *input.workspace;
+            device_platform::DeviceUiTarget target;
+            target.kind = device_platform::DeviceUiTargetKind::ContentCell;
+            target.row = row;
+            target.column = 0U;
+            if (!opened.press(*input.snapshot, target, input.catalog).navigated)
+                continue;
+            SweepInput inner = input;
+            inner.workspace = &opened;
+            collectTexts(inventory,
+                         seitenName(static_cast<int>(opened.page())).c_str(),
+                         inner, worst);
+        }
+    };
+    collectTexts(inventory, page, input, worst);
+    openEveryRow();
+    for (std::size_t window = 0U; window < 256U; ++window) {
+        const auto view = input.workspace->view(*input.snapshot, input.catalog);
+        if (!view.pager.canMoveDown()) break;
+        bool moved = false;
+        for (std::size_t slot = 0U; slot < view.slotActions.size(); ++slot) {
+            if (view.slotActions[slot] ==
+                    fermentation::FermentationUiWorkspaceSlotAction::
+                        MovePagerDown &&
+                view.bottomSlots[slot].enabled) {
+                moved =
+                    input.workspace
+                        ->press(
+                            *input.snapshot,
+                            {device_platform::DeviceUiTargetKind::BottomSlot,
+                             static_cast<std::uint8_t>(slot)},
+                            input.catalog)
+                        .navigated;
+                break;
+            }
+        }
+        if (!moved) {
+            // Pages with the pager buttons at the right edge of the content.
+            device_platform::DeviceUiTarget down;
+            down.kind = device_platform::DeviceUiTargetKind::ContentCell;
+            down.row = 1U;
+            down.column = 1U;
+            moved = input.workspace->press(*input.snapshot, down, input.catalog)
+                        .navigated;
+        }
+        if (!moved) moved = input.workspace->movePagerDown();
+        if (!moved) break;
+        collectTexts(inventory, page, input, worst);
+        openEveryRow();
+    }
+}
+
+std::string seitenName(int page) {
+    char name[16];
+    std::snprintf(name, sizeof(name), "Seite%02d", page);
+    return name;
+}
+
+void addTemperatures(fermentation::FermentationUiSnapshot& snapshot,
+                     device_platform::SensorQuality quality, double value,
+                     fermentation::TemperatureValueBasis basis,
+                     std::uint64_t ageMs) {
+    for (const auto role :
+         {fermentation::FermentationTemperatureRole::CabinetAir,
+          fermentation::FermentationTemperatureRole::Product,
+          fermentation::FermentationTemperatureRole::Cooling}) {
+        fermentation::TemperatureView view;
+        view.role = role;
+        view.valueCelsius = value;
+        view.basis = basis;
+        view.quality.quality = quality;
+        view.quality.rawCelsius = value;
+        view.quality.correctedCelsius = value;
+        view.quality.filteredCelsius = value;
+        view.quality.lastValidSampleAgeMs = ageMs;
+        snapshot.temperatures.push_back(view);
+    }
+}
+
+fermentation::RuntimeMessage makeMessage(std::uint32_t id,
+                                         fermentation::MessageCode code,
+                                         fermentation::MessageClass cls) {
+    fermentation::RuntimeMessage message;
+    message.id = id;
+    message.code = code;
+    message.messageClass = cls;
+    message.active = true;
+    return message;
+}
+
+// Every page, with every page state, over the text-selecting inputs: the
+// states of the page itself, the values of each enumeration on its own (no
+// product of independent states) and every pager window.
+void sweepAllTexts(TextInventory& inventory) {
+    using fermentation::FermentationHomeMode;
+    using fermentation::FermentationUiPage;
+    using fermentation::ProcessState;
+    auto catalog = makeRunnableCatalogForTest();
+    const auto selectedId = catalog.programs.back().program.id;
+    device_platform::NetworkAccessPointInfo accessPoint;
+    accessPoint.ssid = "Fermentationsschrank";
+    accessPoint.password = std::string(16U, 'A');
+    accessPoint.ipv4Address = 0x0104A8C0U;
+    device_platform::ClockViewInput trustedClock;
+    trustedClock.trustedUtc = 86340;
+    trustedClock.canonicalTimeZoneId = device_platform::TimeZoneId{
+        device_platform::kSupportedTimeZones[0].canonicalIdentifier};
+    trustedClock.timeZoneRule = device_platform::kSupportedTimeZones[0].rule;
+
+    const auto allMessages = [] {
+        std::vector<fermentation::MessageView> messages;
+        std::uint32_t id = 1U;
+        for (int cls = 0;
+             cls <= static_cast<int>(fermentation::MessageClass::SafetyFault);
+             ++cls) {
+            for (int code = 0;
+                 code <=
+                 static_cast<int>(fermentation::MessageCode::SafetyFault);
+                 ++code) {
+                messages.push_back({makeMessage(
+                    id++, static_cast<fermentation::MessageCode>(code),
+                    static_cast<fermentation::MessageClass>(cls))});
+            }
+        }
+        return messages;
+    };
+
+    // Home in every mode, process state and network mode.
+    for (const auto mode :
+         {FermentationHomeMode::Standby, FermentationHomeMode::ActiveRun,
+          FermentationHomeMode::Waiting, FermentationHomeMode::Completed,
+          FermentationHomeMode::Recovery, FermentationHomeMode::Restricted,
+          FermentationHomeMode::Unavailable}) {
+        for (int state = 0; state < 32; ++state) {
+            for (const auto network :
+                 {device_platform::NetworkMode::UNSELECTED,
+                  device_platform::NetworkMode::AP_ONLY,
+                  device_platform::NetworkMode::HOME_WIFI}) {
+                fermentation::FermentationUiSnapshot snapshot;
+                snapshot.home.mode = mode;
+                snapshot.home.processState = static_cast<ProcessState>(state);
+                snapshot.network.currentMode = network;
+                fermentation::FermentationTouchWorkspace workspace;
+                collectTexts(inventory, "Home",
+                             {&snapshot, &workspace, &catalog, std::nullopt,
+                              trustedClock},
+                             false);
+            }
+        }
+    }
+
+    // Every page with its page states, and every pager window. The independent
+    // states vary one at a time around a base state (no product).
+    struct PageState {
+        bool service = false;
+        device_platform::NetworkMode network =
+            device_platform::NetworkMode::UNSELECTED;
+        fermentation::FermentationWebAccessState web =
+            fermentation::FermentationWebAccessState::NotApplicable;
+        int stage = 0;
+        bool selected = false;
+        bool ap = false;
+    };
+    std::vector<PageState> pageStates{PageState{}};
+    for (const bool service : {true}) {
+        PageState state;
+        state.service = service;
+        pageStates.push_back(state);
+    }
+    for (const auto network : {device_platform::NetworkMode::AP_ONLY,
+                               device_platform::NetworkMode::HOME_WIFI}) {
+        PageState state;
+        state.network = network;
+        pageStates.push_back(state);
+    }
+    for (const auto web :
+         {fermentation::FermentationWebAccessState::Closed,
+          fermentation::FermentationWebAccessState::WindowOpen}) {
+        PageState state;
+        state.web = web;
+        pageStates.push_back(state);
+    }
+    for (int stage = 1;
+         stage <= static_cast<int>(fermentation::FactoryResetStage::Finished);
+         ++stage) {
+        PageState state;
+        state.stage = stage;
+        pageStates.push_back(state);
+    }
+    {
+        PageState state;
+        state.selected = true;
+        pageStates.push_back(state);
+        state.ap = true;
+        state.network = device_platform::NetworkMode::AP_ONLY;
+        pageStates.push_back(state);
+    }
+    for (int page = static_cast<int>(FermentationUiPage::ProgramList);
+         page <= static_cast<int>(FermentationUiPage::FactoryReset); ++page) {
+        for (const auto& state : pageStates) {
+            fermentation::FermentationUiSnapshot snapshot;
+            snapshot.home.mode = FermentationHomeMode::Standby;
+            snapshot.service.available = state.service;
+            snapshot.network.currentMode = state.network;
+            snapshot.webAccess = state.web;
+            snapshot.factoryReset.stage =
+                static_cast<fermentation::FactoryResetStage>(state.stage);
+            snapshot.factoryReset.available = true;
+            snapshot.messages = allMessages();
+            addTemperatures(
+                snapshot, device_platform::SensorQuality::Valid, 21.5,
+                fermentation::TemperatureValueBasis::Qualified, 1200U);
+            fermentation::FermentationTouchWorkspace workspace;
+            if (state.selected) {
+                TEST_ASSERT_TRUE(workspace.selectProgram(selectedId, catalog));
+                workspace.setSelectedMessage(1U);
+            }
+            workspace.setPage(static_cast<FermentationUiPage>(page));
+            collectPagerWindows(
+                inventory, seitenName(page).c_str(),
+                {&snapshot, &workspace, &catalog,
+                 state.ap
+                     ? std::optional<
+                           device_platform::NetworkAccessPointInfo>{accessPoint}
+                     : std::nullopt,
+                 trustedClock},
+                false);
+        }
+    }
+
+    // Every value of the enumerations that select a text, on every page.
+    // A value appended to an enumeration reaches a new text key, which the
+    // key coverage test below reports.
+    const auto sweepSnapshot = [&](int processState, int recoveryMode,
+                                   int outcome, int cause,
+                                   FermentationHomeMode mode, bool ready) {
+        fermentation::FermentationUiSnapshot snapshot;
+        snapshot.home.mode = mode;
+        snapshot.home.processState = static_cast<ProcessState>(processState);
+        snapshot.recovery.mode =
+            static_cast<fermentation::RecoveryViewMode>(recoveryMode);
+        snapshot.factoryReset.outcome =
+            static_cast<fermentation::FactoryResetOutcome>(outcome);
+        snapshot.factoryReset.stage = fermentation::FactoryResetStage::Finished;
+        snapshot.factoryReset.available = true;
+        snapshot.status.ready = ready;
+        snapshot.status.presentation.resetCause =
+            static_cast<device_platform::ResetCause>(cause);
+        snapshot.messages = allMessages();
+        snapshot.service.available = true;
+        addTemperatures(snapshot, device_platform::SensorQuality::Valid, 21.5,
+                        fermentation::TemperatureValueBasis::Qualified, 1200U);
+        return snapshot;
+    };
+    // The pages whose renderer branches draw these enumerations: process state
+    // (Home, Process, Completion, Status, Diagnostics), recovery mode (Status,
+    // Recovery), factory reset outcome (FactoryReset), reset cause
+    // (Diagnostics).
+    for (const auto enumPage :
+         {FermentationUiPage::Home, FermentationUiPage::Process,
+          FermentationUiPage::Completion, FermentationUiPage::Status,
+          FermentationUiPage::Diagnostics, FermentationUiPage::Recovery,
+          FermentationUiPage::FactoryReset}) {
+        const int page = static_cast<int>(enumPage);
+        for (const auto mode :
+             {FermentationHomeMode::Standby, FermentationHomeMode::ActiveRun,
+              FermentationHomeMode::Recovery, FermentationHomeMode::Completed,
+              FermentationHomeMode::Unavailable}) {
+            for (const bool ready : {false, true}) {
+                const auto visit = [&](int processState, int recoveryMode,
+                                       int outcome, int cause) {
+                    const auto snapshot =
+                        sweepSnapshot(processState, recoveryMode, outcome,
+                                      cause, mode, ready);
+                    fermentation::FermentationTouchWorkspace workspace;
+                    workspace.setPage(static_cast<FermentationUiPage>(page));
+                    collectPagerWindows(inventory, seitenName(page).c_str(),
+                                        {&snapshot, &workspace, &catalog,
+                                         std::nullopt, trustedClock},
+                                        false);
+                };
+                for (int v = 0; v < 32; ++v) visit(v, 0, 0, 0);
+                for (int v = 0; v < 16; ++v) visit(0, v, 0, 0);
+                for (int v = 0; v < 24; ++v) visit(0, 0, v, 0);
+                for (int v = 0; v < 32; ++v) visit(0, 0, 0, v);
+            }
+        }
+    }
+
+    // Messages: every code and class, acknowledged, muted, resolved and
+    // decision required, the list, the detail of each message and no message.
+    for (int variant = 0; variant < 5; ++variant) {
+        fermentation::FermentationUiSnapshot snapshot;
+        snapshot.home.mode = FermentationHomeMode::Standby;
+        snapshot.messages = allMessages();
+        for (auto& view : snapshot.messages) {
+            view.message.acknowledged = variant == 1;
+            view.message.acousticMuted = variant == 2;
+            view.message.resolved = variant == 3;
+            view.message.decisionRequired = variant == 4;
+        }
+        for (const auto page :
+             {FermentationUiPage::Messages, FermentationUiPage::MessageDetail,
+              FermentationUiPage::Completion, FermentationUiPage::Home}) {
+            for (const auto& view : snapshot.messages) {
+                fermentation::FermentationTouchWorkspace workspace;
+                workspace.setSelectedMessage(view.message.id);
+                workspace.setPage(page);
+                collectPagerWindows(inventory,
+                                    seitenName(static_cast<int>(page)).c_str(),
+                                    {&snapshot, &workspace, &catalog,
+                                     std::nullopt, trustedClock},
+                                    false);
+            }
+        }
+    }
+    {
+        fermentation::FermentationUiSnapshot snapshot;
+        snapshot.home.mode = FermentationHomeMode::Standby;
+        fermentation::FermentationTouchWorkspace workspace;
+        workspace.setPage(FermentationUiPage::Messages);
+        collectTexts(inventory, "Seite13",
+                     {&snapshot, &workspace, &catalog, std::nullopt,
+                      device_platform::ClockViewInput{}},
+                     false);
+    }
+
+    // Clock: trusted and not trusted, on the clock page and in the header.
+    for (const bool trusted : {false, true}) {
+        fermentation::FermentationUiSnapshot snapshot;
+        snapshot.home.mode = FermentationHomeMode::Standby;
+        fermentation::FermentationTouchWorkspace workspace;
+        workspace.setPage(FermentationUiPage::HeaderClock);
+        collectTexts(
+            inventory, "Seite23",
+            {&snapshot, &workspace, &catalog, std::nullopt,
+             trusted ? trustedClock : device_platform::ClockViewInput{}},
+            false);
+    }
+
+    // Sensor quality on Home, Technical and Diagnostics, per quality and basis.
+    for (const auto quality : {device_platform::SensorQuality::Valid,
+                               device_platform::SensorQuality::Stale,
+                               device_platform::SensorQuality::Failed}) {
+        for (const auto basis :
+             {fermentation::TemperatureValueBasis::Qualified,
+              fermentation::TemperatureValueBasis::RawUnqualified}) {
+            fermentation::FermentationUiSnapshot snapshot;
+            snapshot.home.mode = FermentationHomeMode::Standby;
+            addTemperatures(snapshot, quality, 21.5, basis, 12345U);
+            for (const auto page :
+                 {FermentationUiPage::Home, FermentationUiPage::Technical,
+                  FermentationUiPage::Diagnostics}) {
+                fermentation::FermentationTouchWorkspace workspace;
+                workspace.setPage(page);
+                collectPagerWindows(inventory,
+                                    seitenName(static_cast<int>(page)).c_str(),
+                                    {&snapshot, &workspace, &catalog,
+                                     std::nullopt, trustedClock},
+                                    false);
+            }
+        }
+    }
+
+    // Service PIN: every answer of the authentication owner.
+    for (int status = 0;
+         status <=
+         static_cast<int>(fermentation::LocalServicePinStatus::Unavailable);
+         ++status) {
+        fermentation::FermentationUiSnapshot snapshot;
+        snapshot.home.mode = FermentationHomeMode::Standby;
+        snapshot.service.available = true;
+        fermentation::FermentationTouchWorkspace workspace;
+        workspace.setPage(FermentationUiPage::Pin);
+        workspace.noteServicePinOutcome(
+            {static_cast<fermentation::LocalServicePinStatus>(status), 30000U});
+        collectTexts(
+            inventory, "Seite19",
+            {&snapshot, &workspace, &catalog, std::nullopt, trustedClock},
+            false);
+    }
+
+    // Settings: at standby, with an active run (device name locked), after a
+    // refused device name, and the language page after a refused change.
+    for (const auto mode :
+         {FermentationHomeMode::Standby, FermentationHomeMode::ActiveRun}) {
+        for (const bool refused : {false, true}) {
+            fermentation::FermentationUiSnapshot snapshot;
+            snapshot.home.mode = mode;
+            if (mode == FermentationHomeMode::ActiveRun)
+                snapshot.home.activeRunId = "run-1";
+            snapshot.service.available = true;
+            fermentation::FermentationTouchWorkspace workspace;
+            workspace.setPage(FermentationUiPage::Settings);
+            if (refused) workspace.noteDeviceNameOutcome(false);
+            collectPagerWindows(
+                inventory, "Seite26",
+                {&snapshot, &workspace, &catalog, std::nullopt, trustedClock},
+                false, true);
+            fermentation::FermentationTouchWorkspace language;
+            language.setPage(FermentationUiPage::HeaderLanguage);
+            if (refused) language.noteDisplayLanguageOutcome(false);
+            collectTexts(
+                inventory, "Seite21",
+                {&snapshot, &language, &catalog, std::nullopt, trustedClock},
+                false);
+        }
+    }
+
+    // Program values: every value of each program enumeration on its own, on
+    // every program page and pager window; a disabled, invalid and
+    // not-installed program; invalid start values.
+    using fermentation::CompletionMode;
+    using fermentation::ProductSensorFailurePolicy;
+    using fermentation::ReturnStrategy;
+    using fermentation::SensorPreference;
+    const auto programPages = [&](fermentation::ProgramCatalog& variant,
+                                  bool invalidStart) {
+        fermentation::FermentationUiSnapshot snapshot;
+        snapshot.home.mode = FermentationHomeMode::Standby;
+        for (const auto page :
+             {FermentationUiPage::ProgramList,
+              FermentationUiPage::ProgramSummary,
+              FermentationUiPage::ProgramEdit,
+              FermentationUiPage::ProgramActions,
+              FermentationUiPage::ProgramDeleteConfirmation}) {
+            fermentation::FermentationTouchWorkspace workspace;
+            if (!workspace.selectProgram(variant.programs.back().program.id,
+                                         variant)) {
+                workspace.setPage(page);
+            } else {
+                workspace.setPage(page);
+            }
+            if (invalidStart) {
+                fermentation::FermentationUiStartCandidate candidate;
+                candidate.programId = variant.programs.back().program.id;
+                candidate.targetTemperatureCelsius = -1000.0;
+                workspace.setStartCandidate(candidate);
+            }
+            if (page == FermentationUiPage::ProgramEdit) {
+                workspace.setProgramEditOperation(
+                    fermentation::FermentationUiProgramEditOperation::Edit);
+                workspace.setProgramEditCandidate(variant.programs.back());
+            }
+            collectPagerWindows(
+                inventory, seitenName(static_cast<int>(page)).c_str(),
+                {&snapshot, &workspace, &variant, std::nullopt, trustedClock},
+                false, true);
+        }
+    };
+    for (int v = 0; v < 4; ++v) {
+        auto variant = makeRunnableCatalogForTest();
+        auto& program = variant.programs.back().program;
+        program.sensorPreference = static_cast<SensorPreference>(v);
+        programPages(variant, false);
+    }
+    for (int v = 0; v < 3; ++v) {
+        auto variant = makeRunnableCatalogForTest();
+        auto& program = variant.programs.back().program;
+        program.productSensorFailure.policy =
+            static_cast<ProductSensorFailurePolicy>(v);
+        programPages(variant, false);
+    }
+    for (int v = 0; v < 3; ++v) {
+        auto variant = makeRunnableCatalogForTest();
+        auto& program = variant.programs.back().program;
+        program.productSensorFailure.returnStrategy =
+            static_cast<ReturnStrategy>(v);
+        programPages(variant, false);
+    }
+    for (int v = 0; v < 4; ++v) {
+        auto variant = makeRunnableCatalogForTest();
+        auto& program = variant.programs.back().program;
+        program.completion.mode = static_cast<CompletionMode>(v);
+        if (v >= 2) {
+            program.completion.coolingTargetCelsius = 8.0;
+            program.completion.holdDurationMinutes = 120U;
+        }
+        programPages(variant, false);
+    }
+    {
+        auto variant = makeRunnableCatalogForTest();
+        variant.programs.back().program.preheat = true;
+        programPages(variant, false);
+        variant = makeRunnableCatalogForTest();
+        variant.programs.back().program.enabled = false;
+        programPages(variant, false);
+        variant = makeRunnableCatalogForTest();
+        variant.programs.back().program.maximumTargetReachMinutes = 0U;
+        programPages(variant, false);
+        variant = makeRunnableCatalogForTest();
+        programPages(variant, true);
+    }
+
+    // The four keyboard modes.
+    {
+        fermentation::FermentationUiSnapshot snapshot;
+        snapshot.home.mode = FermentationHomeMode::Standby;
+        fermentation::FermentationTouchWorkspace workspace;
+        workspace.setPage(FermentationUiPage::TextEdit);
+        for (int mode = 0; mode < 4; ++mode) {
+            collectTexts(
+                inventory, "Seite27",
+                {&snapshot, &workspace, &catalog, std::nullopt, trustedClock},
+                false);
+            static_cast<void>(workspace.press(
+                snapshot, {device_platform::DeviceUiTargetKind::BottomSlot, 1U},
+                &catalog));
+        }
+    }
+}
+
+// T222-13 (d), O4: the delete confirmation overlay shows the warning alone in
+// two lines of its box, in both stages and every locale; the redundant
+// "cancel  confirm" line is gone; the box lies in the content area above the
+// bottom slots, is drawn before the slot labels and changes no touch target.
+void test_issue222_confirmation_overlay_shows_the_warning_alone() {
+    using fermentation::FermentationUiPage;
+    using fermentation::main_ui::ScreenDrawKind;
+    fermentation::FermentationUiSnapshot snapshot;
+    snapshot.home.mode = fermentation::FermentationHomeMode::Standby;
+    auto catalog = makeRunnableCatalogForTest();
+    const auto selectedId = catalog.programs.back().program.id;
+    const auto packs = fermentation::makeFermentationUiTextPacks();
+    for (const auto page :
+         {FermentationUiPage::ProgramDeleteConfirmation,
+          FermentationUiPage::ProgramDeleteFinalConfirmation}) {
+        for (const char* locale : {"de", "en", "es"}) {
+            fermentation::FermentationTouchWorkspace workspace;
+            TEST_ASSERT_TRUE(workspace.selectProgram(selectedId, catalog));
+            workspace.setPage(page);
+            const auto screen = fermentation::main_ui::makeRepresentativeScreen(
+                snapshot, workspace, packs, device_platform::LocaleId{locale},
+                std::nullopt, &catalog);
+            const auto warning = device_platform::resolveText(
+                packs, device_platform::LocaleId{locale},
+                fermentation::fermentationTextKey("factory-reset-required"));
+            std::size_t box = screen.commands.size();
+            std::size_t text = screen.commands.size();
+            std::size_t firstSlot = screen.commands.size();
+            for (std::size_t index = 0U; index < screen.commands.size();
+                 ++index) {
+                const auto& command = screen.commands[index];
+                TEST_ASSERT_TRUE(command.text != "cancel  confirm");
+                if (command.kind == ScreenDrawKind::Fill &&
+                    command.rect.left == 32U && command.rect.top == 146U) {
+                    box = index;
+                    TEST_ASSERT_EQUAL_UINT16(256U, command.rect.width);
+                    TEST_ASSERT_EQUAL_UINT16(46U, command.rect.height);
+                    TEST_ASSERT_LESS_OR_EQUAL_UINT16(
+                        192U, command.rect.top + command.rect.height);
+                }
+                if (command.kind == ScreenDrawKind::FittedText &&
+                    command.text == warning.value) {
+                    text = index;
+                    TEST_ASSERT_EQUAL_UINT16(40U, command.rect.left);
+                    TEST_ASSERT_EQUAL_UINT16(152U, command.rect.top);
+                    TEST_ASSERT_EQUAL_UINT16(240U, command.rect.width);
+                    TEST_ASSERT_EQUAL_UINT16(34U, command.rect.height);
+                    TEST_ASSERT_TRUE(command.wrapText);
+                }
+                if (command.kind == ScreenDrawKind::SlotLabel &&
+                    firstSlot == screen.commands.size()) {
+                    firstSlot = index;
+                }
+            }
+            TEST_ASSERT_TRUE(box < text);
+            TEST_ASSERT_TRUE(text < firstSlot);
+            // The warning lies inside the box.
+            const auto& boxCommand = screen.commands[box];
+            const auto& textCommand = screen.commands[text];
+            TEST_ASSERT_GREATER_OR_EQUAL_UINT16(boxCommand.rect.left,
+                                                textCommand.rect.left);
+            TEST_ASSERT_GREATER_OR_EQUAL_UINT16(boxCommand.rect.top,
+                                                textCommand.rect.top);
+            TEST_ASSERT_LESS_OR_EQUAL_UINT16(
+                boxCommand.rect.left + boxCommand.rect.width,
+                textCommand.rect.left + textCommand.rect.width);
+            TEST_ASSERT_LESS_OR_EQUAL_UINT16(
+                boxCommand.rect.top + boxCommand.rect.height,
+                textCommand.rect.top + textCommand.rect.height);
+            // The bottom slots keep their actions and their touch targets.
+            for (std::uint16_t slot = 0U; slot < 4U; ++slot) {
+                const auto target = fermentation::main_ui::targetAt(
+                    screen, static_cast<std::uint16_t>(slot * 80U + 40U), 220U);
+                TEST_ASSERT_TRUE(target.has_value());
+                TEST_ASSERT_EQUAL_UINT8(slot, target->slotIndex);
+            }
+        }
+    }
+}
+
+// T222-13 (d): on the text edit page the title column and the value field do
+// not overlap and both stay on the screen; the PIN page keeps its geometry.
+void test_issue222_text_edit_title_and_value_field_do_not_overlap() {
+    using fermentation::FermentationUiPage;
+    using fermentation::main_ui::ScreenDrawKind;
+    fermentation::FermentationUiSnapshot snapshot;
+    snapshot.home.mode = fermentation::FermentationHomeMode::Standby;
+    const auto packs = fermentation::makeFermentationUiTextPacks();
+    for (const char* locale : {"de", "en", "es"}) {
+        fermentation::FermentationTouchWorkspace workspace;
+        workspace.setPage(FermentationUiPage::TextEdit);
+        const auto screen = fermentation::main_ui::makeRepresentativeScreen(
+            snapshot, workspace, packs, device_platform::LocaleId{locale});
+        const fermentation::main_ui::ScreenDrawCommand* title = nullptr;
+        const fermentation::main_ui::ScreenDrawCommand* value = nullptr;
+        for (const auto& command : screen.commands) {
+            if (command.rect.top != 40U) continue;
+            if (command.kind == ScreenDrawKind::FittedText &&
+                command.rect.left == 8U)
+                title = &command;
+            if (command.kind == ScreenDrawKind::Text &&
+                command.rect.left == 112U)
+                value = &command;
+        }
+        TEST_ASSERT_NOT_NULL(title);
+        TEST_ASSERT_NOT_NULL(value);
+        TEST_ASSERT_EQUAL_UINT16(100U, title->rect.width);
+        TEST_ASSERT_EQUAL_UINT16(200U, value->rect.width);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT16(value->rect.left,
+                                         title->rect.left + title->rect.width);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT16(320U,
+                                         value->rect.left + value->rect.width);
+    }
+    fermentation::FermentationTouchWorkspace pin;
+    pin.setPage(FermentationUiPage::Pin);
+    const auto pinScreen = fermentation::main_ui::makeRepresentativeScreen(
+        snapshot, pin, packs, device_platform::LocaleId{"en"});
+    bool titleSeen = false;
+    bool maskSeen = false;
+    for (const auto& command : pinScreen.commands) {
+        if (command.kind == ScreenDrawKind::FittedText &&
+            command.rect.top == 40U && command.rect.left == 8U) {
+            TEST_ASSERT_EQUAL_UINT16(84U, command.rect.width);
+            titleSeen = true;
+        }
+        if (command.kind == ScreenDrawKind::Text && command.rect.top == 40U &&
+            command.rect.left == 96U) {
+            TEST_ASSERT_EQUAL_UINT16(216U, command.rect.width);
+            maskSeen = true;
+        }
+    }
+    TEST_ASSERT_TRUE(titleSeen);
+    TEST_ASSERT_TRUE(maskSeen);
+}
+
+// The worst case of every dynamic field, from the formats of the renderer: the
+// extreme inputs go through the real renderer, so the text of each field comes
+// from its own formatter and rectangle. Sources: temperatures from the
+// DS18B20 range -55 to 125 C (tile) and the diagnostics saturation at
+// +-999.5 (+OVF/-OVF); counters from kMaximumProgramCount and
+// kMaximumRuntimeMessages (16); minutes and ages from the 32 and 64 bit types;
+// IPv4 address 255.255.255.255; the fault code as 16 bit value; SoftAP SSID
+// (28 bytes) and password (16 characters of the generator alphabet) and the
+// user data (names, notes) with the widest letter.
+// The age of the last valid sample is a 64 bit millisecond count since boot;
+// the field shows seconds and holds 8 digits (3.1 years without a valid sample,
+// far beyond a fermentation run and any supply interruption of the cabinet).
+constexpr std::uint64_t kWorstAgeMs = 99999999999ULL;
+
+void sweepWorstCases(TextInventory& inventory) {
+    using fermentation::FermentationHomeMode;
+    using fermentation::FermentationUiPage;
+    device_platform::ClockViewInput clock;
+    clock.trustedUtc = 86340;
+    clock.canonicalTimeZoneId = device_platform::TimeZoneId{
+        device_platform::kSupportedTimeZones[0].canonicalIdentifier};
+    clock.timeZoneRule = device_platform::kSupportedTimeZones[0].rule;
+
+    const std::array<fermentation::FaultCode, 11U> faults{
+        fermentation::FaultCode::ConfigurationRuntimeFailure,
+        fermentation::FaultCode::ConfigurationUnavailable,
+        fermentation::FaultCode::ConfigurationIntegrityFailure,
+        fermentation::FaultCode::ConfigurationCommitIndeterminate,
+        fermentation::FaultCode::RunPersistenceUntrusted,
+        fermentation::FaultCode::SafetySensorUnavailable,
+        fermentation::FaultCode::ActuatorRequestWatchdog,
+        fermentation::FaultCode::SystemProducerUnknown,
+        fermentation::FaultCode::TemperatureSafetyLimit,
+        static_cast<fermentation::FaultCode>(0xFFFFU),
+        static_cast<fermentation::FaultCode>(0x8888U)};
+
+    // One pass: V puts the extreme values of the formats through the real
+    // renderer, U the widest user data (names, notes, SSID).
+    for (const char pass : {'V', 'U'}) {
+        inventory.pass = pass;
+        const bool values = pass == 'V';
+        device_platform::NetworkAccessPointInfo accessPoint;
+        accessPoint.ssid =
+            values ? "Fermentationsschrank" : std::string(28U, 'W');
+        accessPoint.password =
+            values ? std::string(16U, 'W') : "ACDEFHJKMNPQRTU3";
+        accessPoint.ipv4Address = 0xFFFFFFFFU;
+
+        // A catalog and a message list of the maximum size.
+        auto catalog = makeRunnableCatalogForTest();
+        const auto last = catalog.programs.back();
+        while (catalog.programs.size() <
+               fermentation::configuration_limits::kMaximumProgramCount) {
+            auto copy = last;
+            copy.program.id =
+                "worst-" + std::to_string(catalog.programs.size());
+            catalog.programs.push_back(copy);
+        }
+        for (auto& document : catalog.programs) {
+            if (!values) {
+                document.program.name = std::string(96U, 'W');
+                document.program.notes = std::string(512U, 'W');
+            }
+        }
+        if (values) {
+            auto& program = catalog.programs.back().program;
+            program.fermentationStages.front().targetTemperatureCelsius = 45.0;
+            program.fermentationStages.front().durationMinutes = 0xFFFFFFFFU;
+            program.completion.mode =
+                fermentation::CompletionMode::CoolAndHoldForDuration;
+            program.completion.coolingTargetCelsius = 25.0;
+            program.completion.holdDurationMinutes = 0xFFFFFFFFU;
+        }
+        const auto selectedId = catalog.programs.back().program.id;
+        std::vector<fermentation::MessageView> messages;
+        for (std::uint32_t id = 1U;
+             id <= fermentation::run_command_limits::kMaximumRuntimeMessages;
+             ++id) {
+            messages.push_back(
+                {makeMessage(id, fermentation::MessageCode::SafetyFault,
+                             fermentation::MessageClass::SafetyFault)});
+        }
+
+        const auto frame = [&](double value,
+                               device_platform::SensorQuality quality,
+                               fermentation::FaultCode fault,
+                               FermentationHomeMode mode,
+                               FermentationUiPage page) {
+            fermentation::FermentationUiSnapshot snapshot;
+            snapshot.home.mode = mode;
+            if (!values) snapshot.home.programName = std::string(96U, 'W');
+            snapshot.status.presentation.faultCode = fault;
+            snapshot.status.ready = false;
+            snapshot.messages = messages;
+            snapshot.service.available = true;
+            addTemperatures(snapshot, quality, value,
+                            fermentation::TemperatureValueBasis::RawUnqualified,
+                            kWorstAgeMs);
+            fermentation::FermentationTouchWorkspace workspace;
+            if (workspace.selectProgram(selectedId, catalog))
+                workspace.setSelectedMessage(1U);
+            if (!values) workspace.adoptDeviceName(std::string(96U, 'W'));
+            workspace.setPage(page);
+            collectPagerWindows(
+                inventory, seitenName(static_cast<int>(page)).c_str(),
+                {&snapshot, &workspace, &catalog, accessPoint, clock}, true,
+                page == FermentationUiPage::Settings ||
+                    page == FermentationUiPage::ProgramEdit);
+        };
+        if (values) {
+            // Temperatures and ages on every page that shows them.
+            for (const double extreme :
+                 {125.0, -55.0, 999.4, -999.4, 1000.0, -1000.0, -99.9}) {
+                for (const auto quality :
+                     {device_platform::SensorQuality::Valid,
+                      device_platform::SensorQuality::Failed}) {
+                    for (const auto page : {FermentationUiPage::Technical,
+                                            FermentationUiPage::Diagnostics}) {
+                        frame(extreme, quality, fermentation::FaultCode::None,
+                              FermentationHomeMode::Standby, page);
+                    }
+                    for (const auto mode : {FermentationHomeMode::Standby,
+                                            FermentationHomeMode::ActiveRun}) {
+                        frame(extreme, quality, fermentation::FaultCode::None,
+                              mode, FermentationUiPage::Home);
+                    }
+                }
+            }
+            // Every fault code on the pages that show it.
+            for (const auto fault : faults) {
+                for (const auto page : {FermentationUiPage::Status,
+                                        FermentationUiPage::Diagnostics})
+                    frame(21.5, device_platform::SensorQuality::Valid, fault,
+                          FermentationHomeMode::Standby, page);
+            }
+        }
+        // Every page once, at standby and with an active run.
+        for (int page = 0;
+             page <= static_cast<int>(FermentationUiPage::FactoryReset);
+             ++page) {
+            for (const auto mode : {FermentationHomeMode::Standby,
+                                    FermentationHomeMode::ActiveRun}) {
+                frame(125.0, device_platform::SensorQuality::Valid,
+                      fermentation::FaultCode::None, mode,
+                      static_cast<FermentationUiPage>(page));
+            }
+        }
+    }
+    inventory.pass = 'V';
+}
+
+// T222-13: the commands of the sweeps (fixed texts, dynamic shapes) equal the
+// versioned lists, every dynamic shape is declared with its source, and every
+// declared shape is reached by the worst-case fixtures. Every text key of the
+// packs is drawn by the renderer or is a bottom slot label.
+void test_issue222_every_text_command_is_in_the_versioned_inventory() {
+    TextInventory inventory;
+    sweepAllTexts(inventory);
+    sweepWorstCases(inventory);
+    if (const char* path = std::getenv("ISSUE222_TEXT_INVENTORY_OUT")) {
+        std::FILE* file = std::fopen(path, "w");
+        TEST_ASSERT_NOT_NULL(file);
+        std::fputs(
+            "// Fixed text commands of every page and state in DE, EN and ES "
+            "(#222, T222-13): texts built from\n"
+            "// text pack texts, and key caps. Generated by "
+            "test_issue222_every_text_command_is_in_the_versioned_inventory\n"
+            "// with ISSUE222_TEXT_INVENTORY_OUT=<path>; format "
+            "page|locale|kind|x|y|w|h|wrap|text, kind T = FittedText, N = "
+            "Text.\n",
+            file);
+        for (const auto& line : inventory.fixed())
+            std::fprintf(file, "\"%s\",\n", inventoryEscape(line).c_str());
+        std::fclose(file);
+    }
+    if (const char* path = std::getenv("ISSUE222_TEXT_WORST_CASES_OUT")) {
+        std::FILE* file = std::fopen(path, "w");
+        TEST_ASSERT_NOT_NULL(file);
+        std::fputs(
+            "// Dynamic fields at the worst case of their format, produced by "
+            "the real "
+            "renderer from the\n"
+            "// extreme inputs of sweepWorstCases (#222, T222-13); format "
+            "x|w|h|wrap|page|locale|kind|x|y|w|h|wrap|text.\n",
+            file);
+        for (const auto& line : inventory.worstCases_)
+            std::fprintf(file, "\"%s\",\n", inventoryEscape(line).c_str());
+        std::fclose(file);
+    }
+    if (const char* path = std::getenv("ISSUE222_TEXT_SHAPES_OUT")) {
+        std::FILE* file = std::fopen(path, "w");
+        TEST_ASSERT_NOT_NULL(file);
+        for (const auto& shape : inventory.dynamicShapes())
+            std::fprintf(file, "%s|%s\n", shape.c_str(),
+                         inventory.examples_[shape].c_str());
+        std::fclose(file);
+    }
+    const std::set<std::string> expected{
+#include "fixed_text_inventory.inc"
+    };
+    for (const auto& line : inventory.fixed())
+        TEST_ASSERT_TRUE_MESSAGE(expected.count(line) == 1U, line.c_str());
+    for (const auto& line : expected)
+        TEST_ASSERT_TRUE_MESSAGE(inventory.fixed().count(line) == 1U,
+                                 line.c_str());
+    const std::set<std::string> expectedWorst{
+#include "dynamic_field_worst_cases.inc"
+    };
+    for (const auto& line : inventory.worstCases_)
+        TEST_ASSERT_TRUE_MESSAGE(expectedWorst.count(line) == 1U, line.c_str());
+    for (const auto& line : expectedWorst)
+        TEST_ASSERT_TRUE_MESSAGE(inventory.worstCases_.count(line) == 1U,
+                                 line.c_str());
+
+    std::set<std::string> declared;
+    std::set<std::string> declaredKinds;
+    for (const auto& field : kDynamicFields) {
+        declared.insert(field.shape);
+        declaredKinds.insert(std::string(1U, field.kind) + "|" + field.shape);
+    }
+    for (const auto& shape : inventory.dynamicShapes())
+        TEST_ASSERT_TRUE_MESSAGE(
+            declared.count(shape) == 1U,
+            ("undeclared dynamic text shape " + shape).c_str());
+    // Every declared field is reached by the fixtures of its kind.
+    std::set<std::string> reached;
+    for (const auto& line : inventory.worstCases_) {
+        auto bar = line.find('|');
+        for (int part = 0; part < 4; ++part) bar = line.find('|', bar + 1U);
+        reached.insert(line.substr(0U, bar));
+    }
+    for (const auto& kind : declaredKinds)
+        TEST_ASSERT_TRUE_MESSAGE(
+            reached.count(kind) == 1U,
+            ("declared field not reached " + kind).c_str());
+
+    // Every text key of the packs is a bottom slot label, drawn in at least one
+    // locale-independent command text, or explicitly not drawn by the local
+    // renderer (the list names the reason).
+    const SlotKeys slotKeys{
+#include "bottom_slot_labels.inc"
+    };
+    static const std::set<std::string> notDrawnLocally{
+#include "text_keys_not_drawn_locally.inc"
+    };
+    std::set<std::string> seenTexts;
+    for (const auto& line : inventory.fixed())
+        seenTexts.insert(line.substr(line.rfind('|') + 1U));
+    for (const auto& line : inventory.worstCases_)
+        seenTexts.insert(line.substr(line.rfind('|') + 1U));
+    const auto texts = [&](const char* locale) {
+        std::map<std::string, std::string> byKey;
+        for (const auto& pack : fermentation::makeFermentationUiTextPacks()) {
+            if (pack.locale.value() != locale) continue;
+            for (const auto& entry : pack.translations)
+                byKey[std::string{entry.key}] = std::string{entry.value};
+        }
+        return byKey;
+    };
+    const auto english = texts("en");
+    const auto alnum = [](char c) {
+        return std::isalnum(static_cast<unsigned char>(c)) != 0;
+    };
+    const auto containsPiece = [&](const std::string& value) {
+        for (const auto& text : seenTexts) {
+            for (auto at = text.find(value); at != std::string::npos;
+                 at = text.find(value, at + 1U)) {
+                const bool before =
+                    at == 0U || !alnum(text[at - 1U]) || !alnum(value.front());
+                const auto end = at + value.size();
+                const bool after = end >= text.size() || !alnum(text[end]) ||
+                                   !alnum(value.back());
+                if (before && after) return true;
+            }
+        }
+        return false;
+    };
+    std::string unreached;
+    for (const auto& [key, value] : english) {
+        if (slotKeys.count(key) == 1U || notDrawnLocally.count(key) == 1U)
+            continue;
+        if (!containsPiece(value)) unreached += " " + key;
+    }
+    TEST_ASSERT_TRUE_MESSAGE(
+        unreached.empty(),
+        ("text keys not reached by the sweeps:" + unreached).c_str());
+    for (const auto& key : notDrawnLocally)
+        TEST_ASSERT_TRUE_MESSAGE(english.count(key) == 1U,
+                                 ("stale not-drawn key " + key).c_str());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_all_pages_draw_vector_stays_within_structural_bound);
     RUN_TEST(
         test_representative_screen_uses_existing_workspace_and_three_locales);
+    RUN_TEST(test_issue222_home_geometry_in_every_state_and_locale);
+    RUN_TEST(test_issue222_bottom_slot_labels_cover_the_versioned_list);
+    RUN_TEST(test_issue222_safety_relevant_slot_actions_are_unchanged);
+    RUN_TEST(test_issue222_every_text_command_is_in_the_versioned_inventory);
+    RUN_TEST(test_issue222_confirmation_overlay_shows_the_warning_alone);
+    RUN_TEST(test_issue222_text_edit_title_and_value_field_do_not_overlap);
     RUN_TEST(test_bottom_press_returns_existing_target);
     RUN_TEST(test_network_header_target_matches_rendered_status_icon_rect);
     RUN_TEST(test_empty_home_omits_empty_pager_and_messages_pager_is_rendered);

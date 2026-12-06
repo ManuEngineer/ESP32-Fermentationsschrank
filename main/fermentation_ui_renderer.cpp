@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <iterator>
 #include <limits>
 #include <optional>
@@ -20,6 +21,8 @@ namespace fermentation::main_ui {
 namespace {
 
 constexpr std::uint16_t kHeaderHeight = 32U;
+// Home: two tiles of 148 px at x=8 and x=164.
+constexpr std::uint16_t kHomeTilePitch = 156U;
 constexpr std::uint16_t kHeaderLocaleLeft = 188U;
 constexpr std::uint16_t kHeaderLocaleWidth = 32U;
 constexpr device_platform::DisplayRect kHeaderNetworkRect{
@@ -84,6 +87,16 @@ constexpr std::uint16_t kKeyboardPitchX = 30U;
 constexpr std::uint16_t kKeyboardPitchY = 34U;
 constexpr std::uint16_t kKeyboardFaceWidth = 28U;
 constexpr std::uint16_t kKeyboardFaceHeight = 32U;
+// Text edit page: the title column is wide enough for "Nombre equipo" in the
+// small font; the value field starts right after it (#222, E7).
+constexpr std::uint16_t kTextEditTitleWidth = 100U;
+constexpr std::uint16_t kTextEditValueLeft = 112U;
+constexpr std::uint16_t kTextEditValueWidth = 200U;
+// Confirmation overlay: the warning alone, up to two lines (#222, O4).
+constexpr device_platform::DisplayRect kConfirmationBoxRect{32U, 146U, 256U,
+                                                            46U};
+constexpr device_platform::DisplayRect kConfirmationWarningRect{40U, 152U, 240U,
+                                                                34U};
 constexpr device_platform::DisplayRect kNetworkPageTitleRect{
     8U, 34U, 140U, RepresentativeScreen::kTextLineHeight};
 constexpr device_platform::DisplayRect kNetworkCurrentModeRect{
@@ -168,6 +181,39 @@ void addText(std::vector<ScreenDrawCommand>& commands,
                         background,
                         resolve(packs, locale, key).value,
                         {}});
+}
+
+// Fixed localized text with the fit rule of ScreenDrawKind::FittedText.
+void addFittedText(std::vector<ScreenDrawCommand>& commands,
+                   const std::vector<device_platform::TextPackManifest>& packs,
+                   const device_platform::LocaleId& locale,
+                   const device_platform::TextKey& key,
+                   device_platform::DisplayRect rect,
+                   device_platform::ThemeToken token,
+                   device_platform::ThemeToken background =
+                       device_platform::ThemeToken::Canvas) {
+    commands.push_back({ScreenDrawKind::FittedText,
+                        rect,
+                        token,
+                        background,
+                        resolve(packs, locale, key).value,
+                        {},
+                        true});
+}
+
+// Composed fixed text (labels and texts of the packs) with the fit rule of
+// ScreenDrawKind::FittedText.
+void addFittedRawText(std::vector<ScreenDrawCommand>& commands,
+                      device_platform::DisplayRect rect, std::string text,
+                      device_platform::ThemeToken token,
+                      device_platform::ThemeToken background) {
+    commands.push_back({ScreenDrawKind::FittedText,
+                        rect,
+                        token,
+                        background,
+                        std::move(text),
+                        {},
+                        true});
 }
 
 void addRawText(std::vector<ScreenDrawCommand>& commands,
@@ -383,22 +429,82 @@ DiagnosticSensorRow diagnosticSensorRow(const FermentationUiSnapshot& snapshot,
     return {role, view, sensorRow % 2U == 0U};
 }
 
-// Home tile heading: "status" only for a qualified Valid role, otherwise the
-// quality label of the role. Shared by the tile and the Home render key, so
-// the key changes exactly when the visible heading changes.
-[[nodiscard]] const char* homeTileHeadingId(
-    const TemperatureView& view) noexcept {
-    const bool valid =
-        view.basis == TemperatureValueBasis::Qualified &&
-        view.quality.quality == device_platform::SensorQuality::Valid;
-    return valid ? "status" : temperatureQualityTextId(view);
-}
-
 device_platform::ThemeToken temperatureStatusTone(
     const TemperatureView& view) noexcept {
     return view.quality.quality == device_platform::SensorQuality::Valid
                ? device_platform::ThemeToken::TextSecondary
                : device_platform::ThemeToken::StatusWarning;
+}
+
+// What Home shows for one sensor role. Shared by the drawn tiles, the cooling
+// warning line and the Home render key, so the key changes exactly when the
+// visible content changes. Forming it never allocates.
+struct HomeSensorProjection {
+    TemperatureText value{};         // empty for the cooling warning line
+    std::string_view qualityTextId;  // empty: no warning, never from nullptr
+    device_platform::ThemeToken tone{
+        device_platform::ThemeToken::TextSecondary};
+};
+
+[[nodiscard]] const TemperatureView* findTemperature(
+    const FermentationUiSnapshot& snapshot,
+    FermentationTemperatureRole role) noexcept {
+    for (const auto& candidate : snapshot.temperatures) {
+        if (candidate.role == role) return &candidate;
+    }
+    return nullptr;
+}
+
+[[nodiscard]] bool hasDisplayValue(const TemperatureView& view) noexcept {
+    return view.valueCelsius.has_value() && std::isfinite(*view.valueCelsius);
+}
+
+// Empty only for a qualified Valid role with a value. A missing role or a
+// state without the value it promises is reported as unavailable.
+[[nodiscard]] std::string_view homeQualityTextId(
+    const TemperatureView* view) noexcept {
+    if (view == nullptr) return "unavailable";
+    const bool raw = view->basis == TemperatureValueBasis::RawUnqualified;
+    if (raw || view->quality.quality == device_platform::SensorQuality::Valid) {
+        if (!hasDisplayValue(*view)) return "unavailable";
+        return raw ? temperatureQualityTextId(*view) : std::string_view{};
+    }
+    return temperatureQualityTextId(*view);
+}
+
+[[nodiscard]] HomeSensorProjection homeTileProjection(
+    const FermentationUiSnapshot& snapshot,
+    FermentationTemperatureRole role) noexcept {
+    const auto* view = findTemperature(snapshot, role);
+    // A failed qualified role never shows a value.
+    const bool withheld =
+        view == nullptr ||
+        (view->basis == TemperatureValueBasis::Qualified &&
+         view->quality.quality == device_platform::SensorQuality::Failed);
+    HomeSensorProjection result;
+    result.value =
+        formatCelsius(withheld ? std::optional<double>{} : view->valueCelsius);
+    result.qualityTextId = homeQualityTextId(view);
+    if (!result.qualityTextId.empty()) {
+        result.tone = device_platform::ThemeToken::StatusWarning;
+    }
+    return result;
+}
+
+// The cooling-body sensor has no tile on Home. Its line names a disturbance
+// without a value; a fresh unqualified raw reading is no disturbance.
+[[nodiscard]] HomeSensorProjection homeCoolingWarningProjection(
+    const FermentationUiSnapshot& snapshot) noexcept {
+    const auto* view =
+        findTemperature(snapshot, FermentationTemperatureRole::Cooling);
+    HomeSensorProjection result;
+    result.tone = device_platform::ThemeToken::StatusWarning;
+    if (view == nullptr ||
+        view->basis != TemperatureValueBasis::RawUnqualified ||
+        !hasDisplayValue(*view)) {
+        result.qualityTextId = homeQualityTextId(view);
+    }
+    return result;
 }
 
 // One visible diagnostics row (absolute row index in [0, row count)). Rows 0-2
@@ -476,8 +582,8 @@ void addDiagnosticsRow(
                 tone = state == ProcessState::Fault ? ThemeToken::StatusWarning
                                                     : ThemeToken::TextPrimary;
             }
-            addText(commands, packs, locale, key, value, tone,
-                    ThemeToken::Surface);
+            addFittedText(commands, packs, locale, key, value, tone,
+                          ThemeToken::Surface);
         }
         return;
     }
@@ -486,9 +592,9 @@ void addDiagnosticsRow(
     const auto tone = sensor.tone();
     const auto qualityKey = fermentationTextKey(sensor.qualityTextId());
     if (sensor.showsAge) {
-        addText(commands, packs, locale, temperatureRoleTextKey(role),
-                {12U, textTop, 112U, kLine}, ThemeToken::TextPrimary,
-                ThemeToken::Surface);
+        addFittedText(commands, packs, locale, temperatureRoleTextKey(role),
+                      {12U, textTop, 112U, kLine}, ThemeToken::TextPrimary,
+                      ThemeToken::Surface);
         addText(commands, packs, locale, qualityKey,
                 {128U, textTop, 84U, kLine}, tone, ThemeToken::Surface);
         addRawText(commands, {216U, textTop, 92U, kLine}, sensor.age().data(),
@@ -690,27 +796,30 @@ RepresentativeScreen makeRepresentativeScreen(
     addRawText(commands, {264U, 4U, 52U, RepresentativeScreen::kTextLineHeight},
                screen.clockText, device_platform::ThemeToken::TextSecondary,
                device_platform::ThemeToken::Surface);
-    addText(commands, textPacks, locale, screen.workspace.title,
-            screen.workspace.page == FermentationUiPage::HeaderNetwork
-                ? kNetworkPageTitleRect
-            : screen.workspace.page == FermentationUiPage::ProgramSummary
-                ? device_platform::
-                      DisplayRect{8U, 40U, 56U,
-                                  RepresentativeScreen::kTextLineHeight}
-            : screen.workspace.page == FermentationUiPage::ValueEdit
-                ? device_platform::
-                      DisplayRect{8U, 40U, 104U,
-                                  RepresentativeScreen::kTextLineHeight}
-            : screen.workspace.page == FermentationUiPage::TextEdit ||
-                    screen.workspace.page == FermentationUiPage::Pin
-                ? device_platform::
-                      DisplayRect{8U, 40U, 84U,
-                                  RepresentativeScreen::kTextLineHeight}
-                : device_platform::
-                      DisplayRect{8U, 40U, 144U,
-                                  RepresentativeScreen::kTextLineHeight},
-            device_platform::ThemeToken::TextPrimary,
-            device_platform::ThemeToken::Canvas);
+    addFittedText(commands, textPacks, locale, screen.workspace.title,
+                  screen.workspace.page == FermentationUiPage::HeaderNetwork
+                      ? kNetworkPageTitleRect
+                  : screen.workspace.page == FermentationUiPage::ProgramSummary
+                      ? device_platform::
+                            DisplayRect{8U, 40U, 56U,
+                                        RepresentativeScreen::kTextLineHeight}
+                  : screen.workspace.page == FermentationUiPage::ValueEdit
+                      ? device_platform::
+                            DisplayRect{8U, 40U, 104U,
+                                        RepresentativeScreen::kTextLineHeight}
+                  : screen.workspace.page == FermentationUiPage::TextEdit
+                      ? device_platform::
+                            DisplayRect{8U, 40U, kTextEditTitleWidth,
+                                        RepresentativeScreen::kTextLineHeight}
+                  : screen.workspace.page == FermentationUiPage::Pin
+                      ? device_platform::
+                            DisplayRect{8U, 40U, 84U,
+                                        RepresentativeScreen::kTextLineHeight}
+                      : device_platform::
+                            DisplayRect{8U, 40U, 144U,
+                                        RepresentativeScreen::kTextLineHeight},
+                  device_platform::ThemeToken::TextPrimary,
+                  device_platform::ThemeToken::Canvas);
     if (screen.workspace.page == FermentationUiPage::HeaderNetwork) {
         addText(commands, textPacks, locale,
                 networkModeTextKey(snapshot.network.currentMode),
@@ -867,25 +976,39 @@ RepresentativeScreen makeRepresentativeScreen(
                 device_platform::ThemeToken::StatusInformation,
                 device_platform::ThemeToken::Canvas);
 
-        const auto count = visibleRowCount(snapshot.temperatures.size(), 0U);
-        for (std::size_t index = 0U; index < count; ++index) {
-            const auto left = static_cast<std::uint16_t>(8U + index * 104U);
-            addFill(commands, {left, 68U, 96U, 48U},
+        // Two role-bound tiles. Every state and locale produces the same
+        // command sequence, so a quality change is a partial update.
+        const auto warningText = [&](std::string_view qualityTextId) {
+            if (qualityTextId.empty()) return std::string{};
+            return std::string{kWarningSymbol} + " " +
+                   resolve(textPacks, locale, appKey(qualityTextId)).value;
+        };
+        constexpr std::pair<FermentationTemperatureRole, const char*> kTiles[] =
+            {{FermentationTemperatureRole::CabinetAir, "home-role-cabinet"},
+             {FermentationTemperatureRole::Product, "temperature-product"}};
+        for (std::size_t index = 0U; index < std::size(kTiles); ++index) {
+            const auto left =
+                static_cast<std::uint16_t>(8U + index * kHomeTilePitch);
+            const auto projection =
+                homeTileProjection(snapshot, kTiles[index].first);
+            addFill(commands, {left, 62U, 148U, 62U},
                     device_platform::ThemeToken::Surface);
-            const auto& view = snapshot.temperatures[index];
-            addText(commands, textPacks, locale,
-                    appKey(homeTileHeadingId(view)),
-                    {static_cast<std::uint16_t>(left + 4U), 72U, 88U,
+            addText(commands, textPacks, locale, appKey(kTiles[index].second),
+                    {static_cast<std::uint16_t>(left + 4U), 66U, 140U,
                      RepresentativeScreen::kTextLineHeight},
-                    temperatureStatusTone(view),
+                    device_platform::ThemeToken::TextSecondary,
                     device_platform::ThemeToken::Surface);
-            commands.push_back({ScreenDrawKind::Text,
-                                {static_cast<std::uint16_t>(left + 4U), 90U,
-                                 88U, RepresentativeScreen::kTextLineHeight},
-                                device_platform::ThemeToken::StatusInformation,
-                                device_platform::ThemeToken::Surface,
-                                temperatureText(snapshot.temperatures[index]),
-                                {}});
+            addRawText(commands,
+                       {static_cast<std::uint16_t>(left + 4U), 84U, 140U,
+                        RepresentativeScreen::kTextLineHeight},
+                       projection.value.data(),
+                       device_platform::ThemeToken::StatusInformation,
+                       device_platform::ThemeToken::Surface);
+            addRawText(commands,
+                       {static_cast<std::uint16_t>(left + 1U), 102U, 146U,
+                        RepresentativeScreen::kTextLineHeight},
+                       warningText(projection.qualityTextId), projection.tone,
+                       device_platform::ThemeToken::Surface);
         }
         addText(commands, textPacks, locale, appKey("messages"),
                 {8U, 128U, 88U, RepresentativeScreen::kTextLineHeight},
@@ -903,6 +1026,18 @@ RepresentativeScreen makeRepresentativeScreen(
                 {224U, 128U, 88U, RepresentativeScreen::kTextLineHeight},
                 device_platform::ThemeToken::StatusInformation,
                 device_platform::ThemeToken::Canvas);
+        const auto cooling = homeCoolingWarningProjection(snapshot);
+        auto coolingLine = warningText(cooling.qualityTextId);
+        if (!coolingLine.empty()) {
+            coolingLine.insert(
+                std::strlen(kWarningSymbol) + 1U,
+                resolve(textPacks, locale, appKey("home-heatsink")).value +
+                    ": ");
+        }
+        addRawText(commands,
+                   {8U, 152U, 304U, RepresentativeScreen::kTextLineHeight},
+                   std::move(coolingLine), cooling.tone,
+                   device_platform::ThemeToken::Canvas);
     } else if (screen.workspace.page == FermentationUiPage::HeaderClock) {
         // The single shared time screen: trust state, canonical zone id and
         // the local time of the owner. It only shows existing values.
@@ -976,11 +1111,11 @@ RepresentativeScreen makeRepresentativeScreen(
                                     false});
             }
         } else {
-            addText(commands, textPacks, locale,
-                    fermentationTextKey("network-access-unavailable"),
-                    {8U, 68U, 184U, RepresentativeScreen::kTextLineHeight},
-                    device_platform::ThemeToken::StatusWarning,
-                    device_platform::ThemeToken::Canvas);
+            addFittedText(commands, textPacks, locale,
+                          fermentationTextKey("network-access-unavailable"),
+                          {8U, 68U, 184U, 34U},
+                          device_platform::ThemeToken::StatusWarning,
+                          device_platform::ThemeToken::Canvas);
         }
     } else {
         if (!screen.workspace.programList.empty()) {
@@ -1082,14 +1217,15 @@ RepresentativeScreen makeRepresentativeScreen(
                         : device_platform::ThemeToken::TextPrimary,
                     device_platform::ThemeToken::Surface);
                 if (message.acousticMuted || message.acknowledged) {
-                    addText(commands, textPacks, locale,
-                            fermentationTextKey(message.acousticMuted
-                                                    ? "message-muted"
-                                                    : "message-acknowledged"),
-                            {212U, textTop, 96U,
-                             RepresentativeScreen::kTextLineHeight},
-                            device_platform::ThemeToken::TextSecondary,
-                            device_platform::ThemeToken::Surface);
+                    addFittedText(
+                        commands, textPacks, locale,
+                        fermentationTextKey(message.acousticMuted
+                                                ? "message-muted"
+                                                : "message-acknowledged"),
+                        {212U, textTop, 96U,
+                         RepresentativeScreen::kTextLineHeight},
+                        device_platform::ThemeToken::TextSecondary,
+                        device_platform::ThemeToken::Surface);
                 }
             }
         } else if (screen.workspace.page == FermentationUiPage::MessageDetail &&
@@ -1278,18 +1414,25 @@ RepresentativeScreen makeRepresentativeScreen(
                          ? resolve(textPacks, locale, *row.valueKey).value
                          : row.text) +
                     (row.changed ? " *" : "");
-                addRawText(commands,
-                           {12U,
-                            static_cast<std::uint16_t>(
-                                top + (kContentRowHeight -
-                                       RepresentativeScreen::kTextLineHeight) /
-                                          2U),
-                            236U, RepresentativeScreen::kTextLineHeight},
-                           std::move(text),
-                           row.changed
-                               ? device_platform::ThemeToken::PrimaryAction
-                               : device_platform::ThemeToken::TextPrimary,
-                           device_platform::ThemeToken::Surface);
+                const device_platform::DisplayRect textRect{
+                    12U,
+                    static_cast<std::uint16_t>(
+                        top + (kContentRowHeight -
+                               RepresentativeScreen::kTextLineHeight) /
+                                  2U),
+                    236U, RepresentativeScreen::kTextLineHeight};
+                const auto token =
+                    row.changed ? device_platform::ThemeToken::PrimaryAction
+                                : device_platform::ThemeToken::TextPrimary;
+                // Rows whose value is a text of the packs are fixed texts and
+                // fit their rectangle; names, notes and numbers are data.
+                if (row.valueKey.has_value()) {
+                    addFittedRawText(commands, textRect, std::move(text), token,
+                                     device_platform::ThemeToken::Surface);
+                } else {
+                    addRawText(commands, textRect, std::move(text), token,
+                               device_platform::ThemeToken::Surface);
+                }
             }
             drawPagerButtons(edit.rowCount > kFermentationUiListVisibleRows);
         } else if (screen.workspace.pinEntry.has_value()) {
@@ -1375,7 +1518,8 @@ RepresentativeScreen makeRepresentativeScreen(
                 shown = ".." + shown.substr(cut);
             }
             addRawText(commands,
-                       {96U, 40U, 216U, RepresentativeScreen::kTextLineHeight},
+                       {kTextEditValueLeft, 40U, kTextEditValueWidth,
+                        RepresentativeScreen::kTextLineHeight},
                        shown.empty() ? std::string{"_"} : shown + "_",
                        device_platform::ThemeToken::StatusInformation,
                        device_platform::ThemeToken::Canvas);
@@ -1408,10 +1552,11 @@ RepresentativeScreen makeRepresentativeScreen(
                                                                   : width - 8U),
                             RepresentativeScreen::kTextLineHeight};
                         if (key.kind == FermentationUiKeyboardKeyKind::Clear) {
-                            addText(commands, textPacks, locale,
-                                    fermentationTextKey("clear"), labelRect,
-                                    device_platform::ThemeToken::TextPrimary,
-                                    device_platform::ThemeToken::Surface);
+                            addFittedText(
+                                commands, textPacks, locale,
+                                fermentationTextKey("clear"), labelRect,
+                                device_platform::ThemeToken::TextPrimary,
+                                device_platform::ThemeToken::Surface);
                         } else if (key.character == ' ') {
                             addText(commands, textPacks, locale,
                                     fermentationTextKey("space"), labelRect,
@@ -1482,7 +1627,7 @@ RepresentativeScreen makeRepresentativeScreen(
                         {kContentRowLeft, top, kContentRowWidth,
                          static_cast<std::uint16_t>(kContentRowHeight - 2U)},
                         device_platform::ThemeToken::Surface);
-                addText(
+                addFittedText(
                     commands, textPacks, locale,
                     temperatureRoleTextKey(temperature.role),
                     {12U, textTop, 112U, RepresentativeScreen::kTextLineHeight},
@@ -1665,7 +1810,8 @@ RepresentativeScreen makeRepresentativeScreen(
                      screen.workspace.programList.empty() &&
                              screen.workspace.page !=
                                  FermentationUiPage::HeaderLanguage &&
-                             !screen.workspace.programSummary.has_value()
+                             !screen.workspace.programSummary.has_value() &&
+                             !screen.workspace.settings.has_value()
                          ? std::uint16_t{128U}
                          : kListReasonTop,
                      304U, RepresentativeScreen::kTextLineHeight},
@@ -1696,16 +1842,13 @@ RepresentativeScreen makeRepresentativeScreen(
                    device_platform::ThemeToken::Canvas);
     }
     if (screen.workspace.confirmationWarning.has_value()) {
-        addFill(commands, {32U, 148U, 256U, 44U},
+        // The warning alone (O4): two lines of the default font fit the box
+        // in every locale; the redundant "cancel  confirm" line is gone.
+        addFill(commands, kConfirmationBoxRect,
                 device_platform::ThemeToken::Overlay);
-        addText(commands, textPacks, locale,
-                *screen.workspace.confirmationWarning,
-                {40U, 154U, 240U, RepresentativeScreen::kTextLineHeight},
-                device_platform::ThemeToken::TextPrimary,
-                device_platform::ThemeToken::Overlay);
-        addRawText(
-            commands, {40U, 174U, 224U, RepresentativeScreen::kTextLineHeight},
-            "cancel  confirm", device_platform::ThemeToken::PrimaryAction,
+        addFittedText(
+            commands, textPacks, locale, *screen.workspace.confirmationWarning,
+            kConfirmationWarningRect, device_platform::ThemeToken::TextPrimary,
             device_platform::ThemeToken::Overlay);
     }
 
@@ -1713,32 +1856,20 @@ RepresentativeScreen makeRepresentativeScreen(
          ++index) {
         const auto left = static_cast<std::uint16_t>(index * 80U);
         const auto& slot = screen.workspace.bottomSlots[index];
-        const auto labelRect =
-            screen.workspace.page == FermentationUiPage::HeaderNetwork
-                ? device_platform::
-                      DisplayRect{static_cast<std::uint16_t>(left + 2U),
-                                  static_cast<std::uint16_t>(
-                                      kControlTop +
-                                      (kControlHeight -
-                                       RepresentativeScreen::kTextLineHeight) /
-                                          2U),
-                                  76U, RepresentativeScreen::kTextLineHeight}
-                : device_platform::DisplayRect{
-                      static_cast<std::uint16_t>(left + 4U),
-                      static_cast<std::uint16_t>(
-                          kControlTop +
-                          (kControlHeight -
-                           RepresentativeScreen::kTextLineHeight) /
-                              2U),
-                      68U, RepresentativeScreen::kTextLineHeight};
-        addFill(commands, {left, kControlTop, 80U, kControlHeight},
-                slot.enabled ? device_platform::ThemeToken::PrimaryAction
-                             : device_platform::ThemeToken::SecondaryAction);
-        addText(commands, textPacks, locale, slot.label, labelRect,
-                slot.enabled ? device_platform::ThemeToken::OnPrimaryAction
-                             : device_platform::ThemeToken::TextSecondary,
-                slot.enabled ? device_platform::ThemeToken::PrimaryAction
-                             : device_platform::ThemeToken::SecondaryAction);
+        const auto background =
+            slot.enabled ? device_platform::ThemeToken::PrimaryAction
+                         : device_platform::ThemeToken::SecondaryAction;
+        addFill(commands, {left, kControlTop, 80U, kControlHeight}, background);
+        commands.push_back({ScreenDrawKind::SlotLabel,
+                            {static_cast<std::uint16_t>(left + kSlotLabelInset),
+                             kSlotLabelTop, kSlotLabelWidth, kSlotLabelHeight},
+                            slot.enabled
+                                ? device_platform::ThemeToken::OnPrimaryAction
+                                : device_platform::ThemeToken::TextSecondary,
+                            background,
+                            resolve(textPacks, locale, slot.label).value,
+                            {},
+                            true});
     }
     if (pressedTarget.has_value() &&
         pressedTarget->kind ==
@@ -1873,21 +2004,36 @@ void fillTemperatureRenderKey(ScreenRenderKey& key,
         }
         return;
     }
-    const bool technical = key.page == FermentationUiPage::Technical;
-    if (!technical && key.page != FermentationUiPage::Home) return;
+    if (key.page == FermentationUiPage::Home) {
+        // Fixed layout (no pager): cabinet tile, product tile and the cooling
+        // warning line. A cooling value alone is not visible on Home.
+        static_assert(kFermentationUiListVisibleRows >= 3U,
+                      "Home needs three render key rows");
+        const HomeSensorProjection projections[] = {
+            homeTileProjection(snapshot,
+                               FermentationTemperatureRole::CabinetAir),
+            homeTileProjection(snapshot, FermentationTemperatureRole::Product),
+            homeCoolingWarningProjection(snapshot)};
+        for (std::size_t index = 0U; index < std::size(projections); ++index) {
+            auto& row = key.temperatureRows[index];
+            row.values = projections[index].value;
+            row.qualityTextId = projections[index].qualityTextId;
+            row.qualityTone = projections[index].tone;
+        }
+        return;
+    }
+    if (key.page != FermentationUiPage::Technical) return;
 
-    if (!technical) first = 0U;
     const auto count = visibleRowCount(snapshot.temperatures.size(), first);
     // Technical displays the full item count and derives its slot enablement
-    // from that count. Home only displays the number of visible tiles.
-    key.temperatureCount = technical ? snapshot.temperatures.size() : count;
+    // from that count.
+    key.temperatureCount = snapshot.temperatures.size();
     for (std::size_t index = 0U; index < count; ++index) {
         const auto& view = snapshot.temperatures[first + index];
         auto& row = key.temperatureRows[index];
         row.values = formatCelsius(view.valueCelsius);
-        if (technical) row.role = view.role;
-        row.qualityTextId = technical ? temperatureQualityTextId(view)
-                                      : homeTileHeadingId(view);
+        row.role = view.role;
+        row.qualityTextId = temperatureQualityTextId(view);
         row.qualityTone = temperatureStatusTone(view);
     }
 }
