@@ -1,6 +1,6 @@
 # HW-222-01 – Anzeigeabnahme #222: Ablauf, Checkliste und Protokoll
 
-**Stand 2026-12-06: Lauf 1 (Image `9ac9fc8`) `FAIL`/offen, Lauf 2 (Image `e0743ac`, §10) technisch `PARTIAL`; Owner-Akzeptanz steht aus.** Zu Lauf 1: abgeschnittene feste Texte ausserhalb der unteren Tasten, ausserdem zwei Abbruchkriterien des Ablaufs ausgelöst bzw. überschritten (§9). Nach der Planerweiterung (Rev. 3, noch nicht freigegeben) wird die Abnahme als Lauf 2 wiederholt. `ACTUATOR_RELEASE=NO`.
+**Stand 2026-12-06: Lauf 1 (Image `9ac9fc8`) `FAIL`/offen, Lauf 2 (Image `e0743ac`, §10) technisch `PARTIAL`, vom Owner als `ACCEPTED_WITH_DEVIATIONS` akzeptiert.** Zu Lauf 1: abgeschnittene feste Texte ausserhalb der unteren Tasten, ausserdem zwei Abbruchkriterien des Ablaufs ausgelöst bzw. überschritten (§9). Nach der Planerweiterung (Rev. 3, noch nicht freigegeben) wird die Abnahme als Lauf 2 wiederholt. `ACTUATOR_RELEASE=NO`.
 
 **Lesehinweis.** §1 bis §7 beschreiben den **geplanten Ablauf** (Stand 2026-12-05, unverändert
 erhalten, deshalb stehen dort Aussagen wie „der Agent hat weder geflasht noch den Port
@@ -315,6 +315,13 @@ zurückgesetzt oder gelöscht.
 E7-Anlassstelle (WLAN-Seite DE/ES) ist am Gerät mit Fotos bestätigt; die übrigen Anzeigeprüfpunkte sind am Gerät
 nur als kurze Owner-Beobachtung (ES) oder gar nicht (DE-Seiten, Overlay, Editor, Meldungen) belegt und bleiben
 `NOT_RUN`; sie sind digital durch SIM-222-03 nachgewiesen. Der Owner hat erklärt, keine weiteren Prüfungen zu
-brauchen. Eine ausdrückliche Owner-Entscheidung zur Akzeptanz der begrenzten UI-Evidence liegt nicht vor; erst sie würde
-den Stand als `ACCEPTED_WITH_DEVIATIONS` festhalten (die technische Evidence bliebe `PARTIAL`). Ein `PASS` der
-gesamten Anzeigeabnahme wird hier nicht ausgesprochen. Die offenen R1-Hardwaregates sind unverändert.
+brauchen. Ein `PASS` der gesamten Anzeigeabnahme wird hier nicht ausgesprochen. Die offenen R1-Hardwaregates sind unverändert.
+
+**Owner-Entscheid (Chat 2026-12-06, Antwort „Beides ok“ auf die ausdrückliche Frage nach der Akzeptanz der
+begrenzten UI-Evidence und der Autorisierung des Pre-Ready-Laufs):** `OWNER_ACCEPTANCE=ACCEPTED_WITH_DEVIATIONS`.
+Die technische Evidence bleibt `PARTIAL`. Die akzeptierten Abweichungen sind: Lauf 2 am unveränderten Aufbau
+aus Lauf 1 statt am geforderten aktorlosen Teststand; physisch nur WLAN-Seite DE/ES (Fotos) und Home DE
+(Owner-Beobachtung) belegt, alle weiteren Seiten `OWNER_OBSERVATION_ONLY` bzw. `NOT_RUN`; nicht bewertete
+Ressourcenwerte (Heap-Tiefststand 15248 B, Stack-Reserve 5536 B); ungeklärte Ursache der früheren
+Heartbeat-Lücke; Gerät steht auf Spanisch. Daraus folgt keine Geräte- oder Aktorfreigabe,
+`ACTUATOR_RELEASE=NO`. Der finale lokale Pre-Ready-Lauf ist vom Owner autorisiert.

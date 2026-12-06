@@ -9,8 +9,9 @@ Plan-Commit `377c98bd6bc7bfdf51dab41dfd295a0226aa4d66`. Der Independent Review z
 `FIX_VERIFICATION=PASS`, `INDEPENDENT_FULL_REVIEW=PASS`, `OPEN_BLOCKERS=0`, `REVIEW_GO=YES` auf
 `0fe145e5894c61e7f6f1370a0211210d6806cde1`. Gerätelauf 1 (`HW-222-01`, Image `9ac9fc8`) ist historisch `FAIL`; Lauf 2
 (Image `e0743ac`) ist technisch `PARTIAL` ([HW222_ABNAHME §10](HW222_ABNAHME.md)), am unveränderten Aufbau aus Lauf 1
-(Abweichung vom Auftrag eines separaten aktorlosen Teststands, siehe dort). Eine Owner-Akzeptanz der begrenzten
-UI-Evidence (`ACCEPTED_WITH_DEVIATIONS`) liegt nicht vor.
+(Abweichung vom Auftrag eines separaten aktorlosen Teststands, siehe dort). Der Owner hat die begrenzte
+UI-Evidence als `ACCEPTED_WITH_DEVIATIONS` akzeptiert (Chat 2026-12-06, HW222_ABNAHME §10); die technische
+Evidence bleibt `PARTIAL`, und der finale lokale Pre-Ready-Lauf wurde autorisiert.
 
 | Gegenstand | Stand |
 |---|---|
@@ -154,7 +155,7 @@ Auf dem Gerät wurden in Lauf 2 Heap und LVGL-Pool unter anderer Bedienfolge gem
 
 ## Offen
 
-- Ausdrückliche Owner-Entscheidung zur Akzeptanz der begrenzten UI-Evidence (`ACCEPTED_WITH_DEVIATIONS`, technische Evidence bleibt `PARTIAL`) auf Grundlage von
+- Owner-Akzeptanz der begrenzten UI-Evidence ist erfolgt (`ACCEPTED_WITH_DEVIATIONS`, technische Evidence bleibt `PARTIAL`), Grundlage:
   [HW222_ABNAHME §10](HW222_ABNAHME.md): am Gerät belegt sind die WLAN-Seite DE/ES (Fotos), Flash, Boots und die
   Abwesenheit von Abbruchkriterien; alle weiteren Seiten sind am Gerät nur kurz beobachtet (ES) oder `NOT_RUN`
   und digital nachgewiesen (SIM-222-03). Lauf- und Recovery-abhängige Seiten wie der STOP-Dialog bleiben am Gerät
@@ -162,7 +163,7 @@ Auf dem Gerät wurden in Lauf 2 Heap und LVGL-Pool unter anderer Bedienfolge gem
 - Nicht bewertete Abweichungen aus Lauf 2 (Bedienfolgen nicht vergleichbar): Heap-Tiefststand 15248 B (Sitzung 2),
   Stack-Reserve 5536 B (Sitzung 1, 104 B über dem dokumentierten Vergleichswert 5432 B), kein Low-Memory-Skip; die frühere Heartbeat-Lücke von 3980 ms trat nicht wieder auf, ihre Ursache bleibt offen. Das
   Gerät steht nach Lauf 2 auf Spanisch (vorher Deutsch).
-- Pre-Ready nur auf Owneranweisung. Die schwere GitHub-CI ist wegen `sdkconfig.defaults` bei Ready Pflicht.
+- Pre-Ready: vom Owner autorisiert (Chat 2026-12-06); das Ergebnis steht als Commit Status `pre-ready/local` auf dem getesteten HEAD. Die schwere GitHub-CI ist wegen `sdkconfig.defaults` bei Ready Pflicht.
 - Beobachtungen ohne Änderung (Plan §7): fester Home-Text „Meldungen“ im Warnton; geerbte Tasten auf Werksreset-,
   Sprach- und Web-Setup-Seite. Der Rohtext `cancel  confirm` im Lösch-Overlay ist mit C4 entfernt (O4). Die aus dem
   Gerätenamen abgeleitete SSID wird im 36-px-Feld bei langen Namen abgeschnitten (nach Plan §1 zulässig, kein
