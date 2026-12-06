@@ -38,6 +38,11 @@ enum class ScreenDrawKind : std::uint8_t {
     // Label of a bottom slot. The LVGL renderer fits its font and vertical
     // inset to the text; kind, rectangle and wrapping stay the widget shape.
     SlotLabel,
+    // Fixed text whose rectangle is too narrow for the default font in some
+    // locale (#222, E7). The LVGL renderer applies the slot label rule to the
+    // command rectangle: the default font if every word fits and the text
+    // fits the rectangle height, else Montserrat 12; top aligned.
+    FittedText,
 };
 
 struct ScreenDrawCommand {

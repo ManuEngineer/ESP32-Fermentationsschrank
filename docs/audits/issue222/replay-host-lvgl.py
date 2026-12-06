@@ -73,6 +73,7 @@ PREFIX = r'''
 #include <cassert>
 #include <cinttypes>
 #include <cstdio>
+#include <cctype>
 #include <cstring>
 #include <set>
 #include <string>
@@ -484,6 +485,220 @@ static void checkUpdatesAndRetry() {
                 bar[0], bar[1], static_cast<std::ptrdiff_t>(bar[1]) - static_cast<std::ptrdiff_t>(bar[0]));
 }
 
+// ---- T222-13: every text command of every page and state -----------------------
+static const char* const kInventory[] = {
+#include "fixed_text_inventory.inc"
+};
+
+struct InventoryEntry {
+    std::string page, locale, cls, kind, text;
+    int x = 0, y = 0, w = 0, h = 0;
+    bool wrap = false;
+};
+
+static InventoryEntry parseEntry(const std::string& line) {
+    std::vector<std::string> part;
+    std::size_t start = 0U;
+    for (int field = 0; field < 9; ++field) {
+        const auto bar = line.find('|', start);
+        CHECK(bar != std::string::npos, "inventory line \"%s\"", line.c_str());
+        part.push_back(line.substr(start, bar - start));
+        start = bar + 1U;
+    }
+    InventoryEntry entry;
+    entry.page = part[0];
+    entry.locale = part[1];
+    entry.cls = part[2];
+    entry.kind = part[3];
+    entry.x = std::stoi(part[4]);
+    entry.y = std::stoi(part[5]);
+    entry.w = std::stoi(part[6]);
+    entry.h = std::stoi(part[7]);
+    entry.wrap = part[8] == "1";
+    entry.text = line.substr(start);
+    return entry;
+}
+
+// Widest glyph of a character set in the default font (digits are tabular in
+// Montserrat, hexadecimal digits are not).
+static char widestOf(const char* set) {
+    char best = set[0];
+    int width = -1;
+    for (const char* c = set; *c != '\0'; ++c) {
+        const int w = lv_font_get_glyph_width(LV_FONT_DEFAULT, static_cast<unsigned char>(*c), 0U);
+        if (w > width) {
+            width = w;
+            best = *c;
+        }
+    }
+    return best;
+}
+
+// Worst case of a text with a dynamic part, from the documented formats:
+// counters n/N with n, N <= 16 (kMaximumProgramCount, kMaximumRuntimeMessages),
+// the clock HH:MM, an IPv4 address, the fault code 0x%04X, the SoftAP
+// password (same length, widest letter), a temperature with one decimal
+// -999.9, any other digit run 10 digits (a 32 bit value).
+static std::string worstCase(const InventoryEntry& entry) {
+    const auto& t = entry.text;
+    const char digit = widestOf("0123456789");
+    const char hex = widestOf("0123456789ABCDEF");
+    if (t.size() == 1U) return t;  // a key cap
+    if (entry.x == 248 && entry.y == 40 && entry.w == 64) return "16/16";
+    if (t.size() == 5U && t[2] == ':') return std::string(2U, digit) + ":" + std::string(2U, digit);
+    if (t.rfind("IP: ", 0U) == 0U && t.find('.') != std::string::npos)
+        return "IP: " + std::string(3U, digit) + "." + std::string(3U, digit) + "." + std::string(3U, digit) + "." +
+               std::string(3U, digit);
+    std::string out;
+    for (std::size_t i = 0U; i < t.size();) {
+        if (t.compare(i, 2U, "0x") == 0 && i + 6U <= t.size()) {
+            out += std::string("0x") + std::string(4U, hex);
+            i += 6U;
+        } else if (std::isdigit(static_cast<unsigned char>(t[i])) != 0) {
+            const auto begin = i;
+            while (i < t.size() && std::isdigit(static_cast<unsigned char>(t[i])) != 0) ++i;
+            if (i + 1U < t.size() && t[i] == '.' && std::isdigit(static_cast<unsigned char>(t[i + 1U])) != 0 &&
+                (i + 2U >= t.size() || std::isdigit(static_cast<unsigned char>(t[i + 2U])) == 0)) {
+                // A temperature with one decimal: sign, three integer digits.
+                out += (begin > 0U && t[begin - 1U] == '-' ? "" : "-") + std::string(3U, digit) + "." + std::string(1U, digit);
+                i += 2U;
+            } else {
+                out += std::string(10U, digit);
+            }
+        } else {
+            out.push_back(t[i++]);
+        }
+    }
+    // The SoftAP password: 16 characters of the generator alphabet, widest letter.
+    const auto colon = t.find(": ");
+    if (entry.wrap && colon != std::string::npos && t.find('.') == std::string::npos && entry.h >= 54)
+        out = t.substr(0U, colon + 2U) +
+              std::string(t.size() - colon - 2U, widestOf("ACDEFHJKMNPQRTUVWXYacdefhjkmnpqrtuvwxy3479"));
+    return out;
+}
+
+static unsigned lastFixedLines, lastFixedSize;
+
+// Renders one text command alone and proves: the font follows the rule, every
+// line is inside the rectangle and the rectangle height, and no visible pixel
+// is lost (the frame holds exactly the pixels of the lines drawn alone).
+static void checkEntry(const InventoryEntry& entry, const std::string& text, const char* what) {
+    RepresentativeScreen frame;
+    frame.workspace.page = FermentationUiPage::StopDialog;
+    const bool fitted = entry.kind == "T";
+    frame.commands = {{ScreenDrawKind::Fill, {0U, 0U, kWidth, kHeight}, ThemeToken::Canvas},
+                      {fitted ? ScreenDrawKind::FittedText : ScreenDrawKind::Text,
+                       {static_cast<std::uint16_t>(entry.x), static_cast<std::uint16_t>(entry.y),
+                        static_cast<std::uint16_t>(entry.w), static_cast<std::uint16_t>(entry.h)},
+                       ThemeToken::TextPrimary, ThemeToken::Canvas, text, {}, entry.wrap}};
+    ActiveWidgets widgets;
+    lv_obj_clean(root);
+    CHECK(widgets.synchronize(root, frame), "sync %s %s", what, entry.page.c_str());
+    auto* label = lv_obj_get_child(root, 1);
+    const auto* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+    const bool small = font == &lv_font_montserrat_12;
+    CHECK(small || font == LV_FONT_DEFAULT, "font of %s", what);
+    CHECK(fitted || !small, "plain text %s %s in the small font", what, entry.page.c_str());
+    const auto pad = lv_obj_get_style_pad_top(label, LV_PART_MAIN);
+    CHECK(pad == 0, "inset %s", what);
+    lv_point_t size{};
+    lv_text_get_size(&size, text.c_str(), font, 0, 0, entry.w, LV_TEXT_FLAG_NONE);
+    const auto lineHeight = lv_font_get_line_height(font);
+    // The SoftAP SSID is derived from the device name (user data, up to 28
+    // bytes): its label stays visible and the value may end at the field end.
+    const bool truncatable = entry.wrap && entry.page == "Seite22" && entry.y == 72;
+    const int fieldLines = std::max<int>(1, entry.h / lineHeight);
+    const int lines = std::min(static_cast<int>(size.y / lineHeight), truncatable ? fieldLines : 1000);
+    CHECK(lines >= 1 && lines * lineHeight <= std::max<int>(entry.h, lv_font_get_line_height(LV_FONT_DEFAULT)),
+          "%s %s %s: %d lines of %d px in %d px (%dx%d \"%s\")", what, entry.page.c_str(), entry.locale.c_str(), lines,
+          lineHeight, entry.h, entry.x, entry.y, text.c_str());
+    if (!entry.wrap)
+        CHECK(lines == 1, "%s %s %s wraps without wrap flag: \"%s\"", what, entry.page.c_str(), entry.locale.c_str(),
+              text.c_str());
+    // Ink of every line in the rectangle width.
+    std::vector<std::string> shown;
+    {
+        lv_text_attributes_t attributes;
+        lv_text_attributes_init(&attributes);
+        attributes.max_width = entry.w;
+        std::size_t start = 0U;
+        while (start < text.size() && static_cast<int>(shown.size()) < lines) {
+            const auto length = lv_text_get_next_line(text.c_str() + start, LV_TEXT_LEN_MAX, font, nullptr, &attributes);
+            auto line = text.substr(start, length);
+            while (!line.empty() && line.back() == ' ') line.pop_back();
+            shown.push_back(line);
+            start += length;
+        }
+    }
+    for (const auto& line : shown) {
+        int left = 0, right = 0;
+        inkExtent(line, font, left, right);
+        // A glyph box may start 1 px left of its origin without a lit pixel;
+        // the pixel comparison below is the authority on the left edge.
+        CHECK(left >= -2 && right <= entry.w, "%s %s %s ink %d..%d of %d px in \"%s\"", what, entry.page.c_str(),
+              entry.locale.c_str(), left, right, entry.w, line.c_str());
+    }
+    render();
+    const auto background = panel565(ThemeToken::Canvas);
+    const auto total = litPixels(0, 0, kWidth, kHeight, background);
+    const auto inRect = litPixels(entry.x, entry.y, entry.x + entry.w, entry.y + entry.h, background);
+    CHECK(total == inRect, "%s %s %s: pixels outside the rectangle", what, entry.page.c_str(), entry.locale.c_str());
+    unsigned reference = 0U;
+    for (const auto& line : shown) {
+        lv_obj_clean(root);
+        auto* one = lv_label_create(root);
+        lv_obj_set_pos(one, 0, 0);
+        lv_obj_set_size(one, kWidth, lv_font_get_line_height(font));
+        initializeBackground(one);
+        lv_label_set_long_mode(one, LV_LABEL_LONG_CLIP);
+        lv_obj_set_style_text_font(one, font, 0U);
+        lv_obj_set_style_text_color(one, color565ToLv(themeColor565(ThemeToken::TextPrimary)), 0U);
+        lv_obj_set_style_bg_color(one, color565ToLv(themeColor565(ThemeToken::Canvas)), 0U);
+        lv_label_set_text(one, line.c_str());
+        render();
+        reference += litPixels(0, 0, kWidth, kHeight, background);
+    }
+    CHECK(truncatable ? total >= reference : reference == total, "%s %s %s clipped: %u of %u pixels in \"%s\"", what, entry.page.c_str(),
+          entry.locale.c_str(), total, reference, text.c_str());
+    lastFixedLines = static_cast<unsigned>(lines);
+    lastFixedSize = small ? 12U : 14U;
+    lv_obj_clean(root);
+}
+
+static void checkFixedTexts() {
+    unsigned entries = 0U, fixedChecked = 0U, worst = 0U, small = 0U, multi = 0U, fitted = 0U;
+    std::set<std::string> printed;
+    for (const char* raw : kInventory) {
+        const auto entry = parseEntry(raw);
+        checkEntry(entry, entry.text, "sample");
+        ++entries;
+        fitted += entry.kind == "T";
+        if (entry.cls == "F") ++fixedChecked;
+        small += lastFixedSize == 12U;
+        multi += lastFixedLines > 1U;
+        const bool notable = lastFixedSize == 12U || lastFixedLines > 1U;
+        const auto lines = lastFixedLines;
+        const auto size = lastFixedSize;
+        if (entry.cls == "D") {
+            const auto text = worstCase(entry);
+            if (text != entry.text) {
+                checkEntry(entry, text, "worst case");
+                ++worst;
+            }
+        }
+        if (notable) {
+            const auto key = entry.page + entry.locale + entry.text;
+            if (printed.insert(key).second)
+                std::printf("fest %-7s %s %s M%u %u Zeile(n) %dx%d \"%s\"\n", entry.page.c_str(), entry.locale.c_str(),
+                            entry.kind.c_str(), size, lines, entry.w, entry.h, entry.text.c_str());
+        }
+    }
+    std::printf(
+        "PASS: %u Textbefehle (%u feste Texte, %u mit dynamischem Anteil, davon %u zusaetzlich im unguenstigsten Fall), "
+        "%u als FittedText, %u in Montserrat 12, %u mehrzeilig\n",
+        entries, fixedChecked, entries - fixedChecked, worst, fitted, small, multi);
+}
+
 static void run(const std::string& out) {
     CHECK(std::strcmp(kWarningSymbol, LV_SYMBOL_WARNING) == 0, "warning symbol");
     lv_init();
@@ -495,6 +710,7 @@ static void run(const std::string& out) {
     lv_obj_set_style_bg_color(root, color565ToLv(themeColor565(ThemeToken::Canvas)), 0U);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0U);
     checkSlotLabels(out);
+    checkFixedTexts();
     checkHome(out);
     checkUpdatesAndRetry();
 }

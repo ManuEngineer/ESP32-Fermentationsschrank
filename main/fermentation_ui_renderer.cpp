@@ -87,6 +87,16 @@ constexpr std::uint16_t kKeyboardPitchX = 30U;
 constexpr std::uint16_t kKeyboardPitchY = 34U;
 constexpr std::uint16_t kKeyboardFaceWidth = 28U;
 constexpr std::uint16_t kKeyboardFaceHeight = 32U;
+// Text edit page: the title column is wide enough for "Nombre equipo" in the
+// small font; the value field starts right after it (#222, E7).
+constexpr std::uint16_t kTextEditTitleWidth = 100U;
+constexpr std::uint16_t kTextEditValueLeft = 112U;
+constexpr std::uint16_t kTextEditValueWidth = 200U;
+// Confirmation overlay: the warning alone, up to two lines (#222, O4).
+constexpr device_platform::DisplayRect kConfirmationBoxRect{32U, 146U, 256U,
+                                                            46U};
+constexpr device_platform::DisplayRect kConfirmationWarningRect{40U, 152U, 240U,
+                                                                34U};
 constexpr device_platform::DisplayRect kNetworkPageTitleRect{
     8U, 34U, 140U, RepresentativeScreen::kTextLineHeight};
 constexpr device_platform::DisplayRect kNetworkCurrentModeRect{
@@ -171,6 +181,24 @@ void addText(std::vector<ScreenDrawCommand>& commands,
                         background,
                         resolve(packs, locale, key).value,
                         {}});
+}
+
+// Fixed localized text with the fit rule of ScreenDrawKind::FittedText.
+void addFittedText(std::vector<ScreenDrawCommand>& commands,
+                   const std::vector<device_platform::TextPackManifest>& packs,
+                   const device_platform::LocaleId& locale,
+                   const device_platform::TextKey& key,
+                   device_platform::DisplayRect rect,
+                   device_platform::ThemeToken token,
+                   device_platform::ThemeToken background =
+                       device_platform::ThemeToken::Canvas) {
+    commands.push_back({ScreenDrawKind::FittedText,
+                        rect,
+                        token,
+                        background,
+                        resolve(packs, locale, key).value,
+                        {},
+                        true});
 }
 
 void addRawText(std::vector<ScreenDrawCommand>& commands,
@@ -539,8 +567,8 @@ void addDiagnosticsRow(
                 tone = state == ProcessState::Fault ? ThemeToken::StatusWarning
                                                     : ThemeToken::TextPrimary;
             }
-            addText(commands, packs, locale, key, value, tone,
-                    ThemeToken::Surface);
+            addFittedText(commands, packs, locale, key, value, tone,
+                          ThemeToken::Surface);
         }
         return;
     }
@@ -549,9 +577,9 @@ void addDiagnosticsRow(
     const auto tone = sensor.tone();
     const auto qualityKey = fermentationTextKey(sensor.qualityTextId());
     if (sensor.showsAge) {
-        addText(commands, packs, locale, temperatureRoleTextKey(role),
-                {12U, textTop, 112U, kLine}, ThemeToken::TextPrimary,
-                ThemeToken::Surface);
+        addFittedText(commands, packs, locale, temperatureRoleTextKey(role),
+                      {12U, textTop, 112U, kLine}, ThemeToken::TextPrimary,
+                      ThemeToken::Surface);
         addText(commands, packs, locale, qualityKey,
                 {128U, textTop, 84U, kLine}, tone, ThemeToken::Surface);
         addRawText(commands, {216U, textTop, 92U, kLine}, sensor.age().data(),
@@ -753,27 +781,30 @@ RepresentativeScreen makeRepresentativeScreen(
     addRawText(commands, {264U, 4U, 52U, RepresentativeScreen::kTextLineHeight},
                screen.clockText, device_platform::ThemeToken::TextSecondary,
                device_platform::ThemeToken::Surface);
-    addText(commands, textPacks, locale, screen.workspace.title,
-            screen.workspace.page == FermentationUiPage::HeaderNetwork
-                ? kNetworkPageTitleRect
-            : screen.workspace.page == FermentationUiPage::ProgramSummary
-                ? device_platform::
-                      DisplayRect{8U, 40U, 56U,
-                                  RepresentativeScreen::kTextLineHeight}
-            : screen.workspace.page == FermentationUiPage::ValueEdit
-                ? device_platform::
-                      DisplayRect{8U, 40U, 104U,
-                                  RepresentativeScreen::kTextLineHeight}
-            : screen.workspace.page == FermentationUiPage::TextEdit ||
-                    screen.workspace.page == FermentationUiPage::Pin
-                ? device_platform::
-                      DisplayRect{8U, 40U, 84U,
-                                  RepresentativeScreen::kTextLineHeight}
-                : device_platform::
-                      DisplayRect{8U, 40U, 144U,
-                                  RepresentativeScreen::kTextLineHeight},
-            device_platform::ThemeToken::TextPrimary,
-            device_platform::ThemeToken::Canvas);
+    addFittedText(commands, textPacks, locale, screen.workspace.title,
+                  screen.workspace.page == FermentationUiPage::HeaderNetwork
+                      ? kNetworkPageTitleRect
+                  : screen.workspace.page == FermentationUiPage::ProgramSummary
+                      ? device_platform::
+                            DisplayRect{8U, 40U, 56U,
+                                        RepresentativeScreen::kTextLineHeight}
+                  : screen.workspace.page == FermentationUiPage::ValueEdit
+                      ? device_platform::
+                            DisplayRect{8U, 40U, 104U,
+                                        RepresentativeScreen::kTextLineHeight}
+                  : screen.workspace.page == FermentationUiPage::TextEdit
+                      ? device_platform::
+                            DisplayRect{8U, 40U, kTextEditTitleWidth,
+                                        RepresentativeScreen::kTextLineHeight}
+                  : screen.workspace.page == FermentationUiPage::Pin
+                      ? device_platform::
+                            DisplayRect{8U, 40U, 84U,
+                                        RepresentativeScreen::kTextLineHeight}
+                      : device_platform::
+                            DisplayRect{8U, 40U, 144U,
+                                        RepresentativeScreen::kTextLineHeight},
+                  device_platform::ThemeToken::TextPrimary,
+                  device_platform::ThemeToken::Canvas);
     if (screen.workspace.page == FermentationUiPage::HeaderNetwork) {
         addText(commands, textPacks, locale,
                 networkModeTextKey(snapshot.network.currentMode),
@@ -1065,11 +1096,11 @@ RepresentativeScreen makeRepresentativeScreen(
                                     false});
             }
         } else {
-            addText(commands, textPacks, locale,
-                    fermentationTextKey("network-access-unavailable"),
-                    {8U, 68U, 184U, RepresentativeScreen::kTextLineHeight},
-                    device_platform::ThemeToken::StatusWarning,
-                    device_platform::ThemeToken::Canvas);
+            addFittedText(commands, textPacks, locale,
+                          fermentationTextKey("network-access-unavailable"),
+                          {8U, 68U, 184U, 34U},
+                          device_platform::ThemeToken::StatusWarning,
+                          device_platform::ThemeToken::Canvas);
         }
     } else {
         if (!screen.workspace.programList.empty()) {
@@ -1464,7 +1495,8 @@ RepresentativeScreen makeRepresentativeScreen(
                 shown = ".." + shown.substr(cut);
             }
             addRawText(commands,
-                       {96U, 40U, 216U, RepresentativeScreen::kTextLineHeight},
+                       {kTextEditValueLeft, 40U, kTextEditValueWidth,
+                        RepresentativeScreen::kTextLineHeight},
                        shown.empty() ? std::string{"_"} : shown + "_",
                        device_platform::ThemeToken::StatusInformation,
                        device_platform::ThemeToken::Canvas);
@@ -1497,10 +1529,11 @@ RepresentativeScreen makeRepresentativeScreen(
                                                                   : width - 8U),
                             RepresentativeScreen::kTextLineHeight};
                         if (key.kind == FermentationUiKeyboardKeyKind::Clear) {
-                            addText(commands, textPacks, locale,
-                                    fermentationTextKey("clear"), labelRect,
-                                    device_platform::ThemeToken::TextPrimary,
-                                    device_platform::ThemeToken::Surface);
+                            addFittedText(
+                                commands, textPacks, locale,
+                                fermentationTextKey("clear"), labelRect,
+                                device_platform::ThemeToken::TextPrimary,
+                                device_platform::ThemeToken::Surface);
                         } else if (key.character == ' ') {
                             addText(commands, textPacks, locale,
                                     fermentationTextKey("space"), labelRect,
@@ -1571,7 +1604,7 @@ RepresentativeScreen makeRepresentativeScreen(
                         {kContentRowLeft, top, kContentRowWidth,
                          static_cast<std::uint16_t>(kContentRowHeight - 2U)},
                         device_platform::ThemeToken::Surface);
-                addText(
+                addFittedText(
                     commands, textPacks, locale,
                     temperatureRoleTextKey(temperature.role),
                     {12U, textTop, 112U, RepresentativeScreen::kTextLineHeight},
@@ -1785,16 +1818,13 @@ RepresentativeScreen makeRepresentativeScreen(
                    device_platform::ThemeToken::Canvas);
     }
     if (screen.workspace.confirmationWarning.has_value()) {
-        addFill(commands, {32U, 148U, 256U, 44U},
+        // The warning alone (O4): two lines of the default font fit the box
+        // in every locale; the redundant "cancel  confirm" line is gone.
+        addFill(commands, kConfirmationBoxRect,
                 device_platform::ThemeToken::Overlay);
-        addText(commands, textPacks, locale,
-                *screen.workspace.confirmationWarning,
-                {40U, 154U, 240U, RepresentativeScreen::kTextLineHeight},
-                device_platform::ThemeToken::TextPrimary,
-                device_platform::ThemeToken::Overlay);
-        addRawText(
-            commands, {40U, 174U, 224U, RepresentativeScreen::kTextLineHeight},
-            "cancel  confirm", device_platform::ThemeToken::PrimaryAction,
+        addFittedText(
+            commands, textPacks, locale, *screen.workspace.confirmationWarning,
+            kConfirmationWarningRect, device_platform::ThemeToken::TextPrimary,
             device_platform::ThemeToken::Overlay);
     }
 

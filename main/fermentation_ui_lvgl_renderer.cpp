@@ -140,6 +140,7 @@ const lv_obj_class_t* widgetClass(ScreenDrawKind kind) noexcept {
         case ScreenDrawKind::Text:
         case ScreenDrawKind::NetworkStatusIcon:
         case ScreenDrawKind::SlotLabel:
+        case ScreenDrawKind::FittedText:
             return &lv_label_class;
         case ScreenDrawKind::Logo:
             return &lv_image_class;
@@ -232,35 +233,40 @@ std::int32_t wrappedHeight(const char* text, const lv_font_t* font,
     return size.y;
 }
 
-struct SlotLabelFit {
+struct LabelFit {
     const lv_font_t* font;
     std::int32_t padTop;
 };
 
-// Bottom slot label rule (#222): the default Montserrat 14 if every word fits
-// and the text needs at most two lines, otherwise Montserrat 12. The inset
-// centres the text in the two-line height of the default font. That every
-// reachable label fits is proven on the host, not decided here.
-SlotLabelFit fitSlotLabel(const char* text, std::int32_t width) {
+// Fitted label rule (#222): the default Montserrat 14 if every word fits the
+// width and the text fits `lines` lines of the default font, otherwise
+// Montserrat 12. A bottom slot label (two lines) is centred vertically by the
+// inset; fitted text keeps the top of its rectangle. That every reachable text
+// fits is proven on the host, not decided here.
+LabelFit fitLabel(const char* text, std::int32_t width, std::int32_t lines,
+                  bool centre) {
     const lv_font_t* font = LV_FONT_DEFAULT;
-    const auto area = 2 * lv_font_get_line_height(font);
+    const auto area = lines * lv_font_get_line_height(font);
     auto height = wrappedHeight(text, font, width);
     if (!wordsFit(text, font, width) || height > area) {
         font = &lv_font_montserrat_12;
         height = wrappedHeight(text, font, width);
     }
-    return {font, std::max<std::int32_t>(0, (area - height) / 2)};
+    return {font, centre ? std::max<std::int32_t>(0, (area - height) / 2) : 0};
 }
 
 // The text is set last: a label that already shows the desired text has had its
 // font and inset verified, and a failed update discards the whole widget tree
 // (ActiveWidgets), so the next render rebuilds and fits it again. Unchanged
 // labels are not measured.
-bool updateSlotLabel(lv_obj_t* label, const char* desired, std::int32_t width,
-                     RenderMeasurements& measurements) {
+bool updateFittedLabel(lv_obj_t* label, const char* desired,
+                       const DisplayRect& rect, bool centre,
+                       RenderMeasurements& measurements) {
     const auto* current = lv_label_get_text(label);
     if (current != nullptr && std::strcmp(current, desired) == 0) return true;
-    const auto fit = fitSlotLabel(desired, width);
+    const auto lineHeight = lv_font_get_line_height(LV_FONT_DEFAULT);
+    const auto lines = std::max<std::int32_t>(1, rect.height / lineHeight);
+    const auto fit = fitLabel(desired, rect.width, lines, centre);
     return updateFont(label, fit.font) && updatePadTop(label, fit.padTop) &&
            updateText(label, desired, measurements);
 }
@@ -292,7 +298,8 @@ lv_obj_t* createWidget(lv_obj_t* root, const ScreenDrawCommand& command) {
             }
             return label;
         }
-        case ScreenDrawKind::SlotLabel: {
+        case ScreenDrawKind::SlotLabel:
+        case ScreenDrawKind::FittedText: {
             auto* label = lv_label_create(root);
             if (label != nullptr) {
                 initializeLabel(label, command.rect, true);
@@ -352,8 +359,10 @@ bool updateWidget(lv_obj_t* object, const ScreenDrawCommand& command,
                    updateColor(object, LV_STYLE_BG_COLOR,
                                command.backgroundToken, &measurements);
         case ScreenDrawKind::SlotLabel:
-            return updateSlotLabel(object, command.text.c_str(),
-                                   command.rect.width, measurements) &&
+        case ScreenDrawKind::FittedText:
+            return updateFittedLabel(object, command.text.c_str(), command.rect,
+                                     command.kind == ScreenDrawKind::SlotLabel,
+                                     measurements) &&
                    updateColor(object, LV_STYLE_TEXT_COLOR, command.token,
                                &measurements) &&
                    updateColor(object, LV_STYLE_BG_COLOR,
