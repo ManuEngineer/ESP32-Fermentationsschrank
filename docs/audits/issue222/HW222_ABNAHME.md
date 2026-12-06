@@ -1,6 +1,6 @@
 # HW-222-01 – Anzeigeabnahme #222: Ablauf, Checkliste und Protokoll
 
-**Stand 2026-12-06: Lauf 1 (Image `9ac9fc8`) `FAIL`/offen, Lauf 2 (Image `e0743ac`, §10) ohne Abbruchkriterium, physisch teilweise belegt.** Zu Lauf 1: abgeschnittene feste Texte ausserhalb der unteren Tasten, ausserdem zwei Abbruchkriterien des Ablaufs ausgelöst bzw. überschritten (§9). Nach der Planerweiterung (Rev. 3, noch nicht freigegeben) wird die Abnahme als Lauf 2 wiederholt. `ACTUATOR_RELEASE=NO`.
+**Stand 2026-12-06: Lauf 1 (Image `9ac9fc8`) `FAIL`/offen, Lauf 2 (Image `e0743ac`, §10) technisch `PARTIAL`; Owner-Akzeptanz steht aus.** Zu Lauf 1: abgeschnittene feste Texte ausserhalb der unteren Tasten, ausserdem zwei Abbruchkriterien des Ablaufs ausgelöst bzw. überschritten (§9). Nach der Planerweiterung (Rev. 3, noch nicht freigegeben) wird die Abnahme als Lauf 2 wiederholt. `ACTUATOR_RELEASE=NO`.
 
 **Lesehinweis.** §1 bis §7 beschreiben den **geplanten Ablauf** (Stand 2026-12-05, unverändert
 erhalten, deshalb stehen dort Aussagen wie „der Agent hat weder geflasht noch den Port
@@ -220,8 +220,8 @@ belegt ist; keine rückwirkende Erfüllung):
 | Heartbeat-Lücke | 3980 ms bei 216–220 s (Uptime 215997 → 219975 ms), weitere neun von 1110 bis 1240 ms. Aus dem Log nicht unterscheidbar, ob die Heartbeat-Aufgabe verzögert war oder Zeilen im Mitschnitt fehlen (bei 1000-ms-Takt fehlen drei Zeilen); der nächste Tastendruck liegt erst bei 221,2 s; ein Zusammenhang mit einer Seite ist nicht belegt. Zuordnung in Lauf 2 über ein Bedienprotokoll (Plan T222-14) |
 
 Die Sitzungswerte sind wegen der Bedienung nicht mit S10 vergleichbar und werden nicht mit
-Hostwerten gleichgesetzt. Die Stack-Reserve 5600 B liegt über den in #192 vom Owner
-akzeptierten 5432 B.
+Hostwerten gleichgesetzt. Die Stack-Reserve 5600 B liegt über dem in #192 dokumentierten
+Vergleichswert von 5432 B.
 
 **Persistenz.** Prüfsummen vor dem Flash `nvs` `9dc78001…`, `state_store` `f6d3bc9a…`; nach den
 beiden unberührten Boots `nvs` `3c3707c8…`, `state_store` unverändert; nach der Sitzung `nvs`
@@ -260,19 +260,23 @@ Skript und Antworten, je mit Prüfsummen).
 
 **Aufbau und Identität.** Vor dem Flash wurden Identität und Eignung des Artefakts bestätigt (alle Dateien
 nach `SHA256SUMS` unverändert, Build-Stand `e0743ac`, App-Version im Boot-Log `e0743ac`, Partitionstabelle
-gleich der aus Lauf 1). Der Owner stuft den Aufbau als **isolierten Teststand** ein (Chat 2026-12-06); er ist
-nach seiner Angabe derselbe Aufbau wie in Lauf 1 (selbes Setup, keine neue Einzelangabe: nur 12 V, zwei
-kleine Lüfter und BTS7960 nur mit Logikleitungen angeschlossen, Peltier-Leistungspfad nicht angeschlossen,
-Whitescreen-Prüfung nicht durchgeführt). Owner bedient, Agent flasht und schreibt mit. Kein Programmstart,
-keine Konsolenbefehle, keine Aktoraktivierung, kein Reset oder Löschen von Daten ausser dem normalen
-App-only-Flash.
+gleich der aus Lauf 1). Owner bedient, Agent flasht und schreibt mit. Kein Programmstart, keine
+Konsolenbefehle, keine Aktoraktivierung, kein Reset oder Löschen von Daten ausser dem normalen App-only-Flash.
+
+**Abweichung vom Auftrag.** Gefordert war ein separater, sicherer USB-Niederspannungs-Display-Teststand ohne
+angeschlossene Aktoren oder Leistungselektronik. Tatsächlich lief Lauf 2 am **unveränderten Aufbau aus Lauf 1**
+(Ownerangabe im Chat 2026-12-06: „immer noch das selbe setup“; keine neue Einzelangabe): nur 12 V, zwei kleine
+Lüfter und BTS7960 mit Logikleitungen **angeschlossen**, Peltier-Leistungspfad nicht angeschlossen,
+Whitescreen-Prüfung nicht durchgeführt. Der Owner bezeichnet diesen Aufbau als isolierten Teststand; die
+Bezeichnung ist kein Nachweis der geforderten Trennung. Aus Lauf 2 folgt keine Geräte- oder Aktorfreigabe;
+weitere Gerätearbeiten sind nicht beauftragt, `ACTUATOR_RELEASE=NO`.
 
 | Nr. | Prüfpunkt | Nachweis | Ergebnis |
 |---|---|---|---|
 | L2-1 | App-only-Flash, `verify-flash` | `write.log`, `verify.log` | `PASS` (Digest stimmt, 1854288 B ab 0x10000) |
 | L2-2 | Zwei unberührte Boots je 300 s | `boot1.log`, `boot2.log` | `PASS`: App-Version `e0743ac`, keine `E`-Zeile, keine Panic, Heartbeat 1000/1010/Max 1050 ms |
 | L2-3 | Prüfsummen `nvs`/`state_store` über Flash und beide Boots | `persist-before/after.sha` | `PASS`: unverändert (`3c3707c8…`/`1c788223…`); anders als in Lauf 1 löste der Boot hier kein `PERSIST_CHANGED` aus. Das ist kein Integritätsnachweis, nur die Feststellung, dass die Kriterien des Skripts erfüllt sind |
-| L2-4 | Abbruchkriterien in beiden Sitzungen | `touch.log`, `analyze.py` | kein Abbruchkriterium: Heartbeat grösster Abstand 1090 ms (Sitzung 1) und 1070 ms (Sitzung 2), also nie über 3000 ms und nie über 1100 ms; 0 `E`-Zeilen, 0 Panic, `ui_skipped_low_memory` 0, `fault=0x0000`, `run_active=0` |
+| L2-4 | Beobachtete Abbruchkriterien in beiden Sitzungen: Heartbeat-Lücke über 3000 ms, `E`-Zeilen und Panic im Log, Prüfsummenänderung (nur L2-3). Nicht gesondert ausgewertet: Whitescreen, Ausgangsaktivität, Plausibilität der Rohwerte | `touch.log`, `analyze.py` | keines der beobachteten Kriterien erfüllt: Heartbeat grösster Abstand 1090 ms (Sitzung 1) und 1070 ms (Sitzung 2), also nie über 3000 ms und nie über 1100 ms; 0 `E`-Zeilen, 0 Panic, `ui_skipped_low_memory` 0, `fault=0x0000`, `run_active=0` |
 | L2-5 | WLAN-Seite ohne Zugangsdaten DE und ES (E7-Auslöser) | Fotos `wlan-de-1624.jpg`, `wlan-es-1625.jpg` | `PASS` laut Fotos: „Zugangsdaten nicht / verfuegbar“ und „Datos de acceso no / disponibles“ in zwei Zeilen vollständig sichtbar, untere Tasten („Zurueck, Nur AP, Heimnetz, Setup“ bzw. „Atras, Solo AP, WiFi casa, Ajustes“) vollständig und lesbar |
 | L2-6 | Home DE (Regression) und Anzeige DE nach dem Boot | Owner-Beobachtung (Schritt 1, 16:25) | `PASS (Owner-Beobachtung)`: „Alles vollständig“; kein Foto von Home |
 | L2-7 | ES: Home, Technik („Aire del armario“), Werteingabe-Titel („Temp. objetivo“), Gerätename („Nombre equipo“, Taste „Limpiar“) | Owner-Beobachtung (Block 2, Antwort 16:40:48) | `OWNER_OBSERVATION_ONLY`: Antwort „Alles vollständig, nichts überlappt“; keine Fotos, die einzelnen Seiten und ihre Reihenfolge sind nicht belegt. Der Mitschnitt zeigt Bedienung in dieser Zeit (71 Projektionen, 14 Neuaufbauten bis 16:42:38) |
@@ -284,7 +288,7 @@ App-only-Flash.
 | Messpunkt | Wert |
 |---|---|
 | Boot 1 / Boot 2 (je 300 s, unberührt) | Heap-Tiefststand 22704 / 22628 B, grösster Block 29696 / 28672 B, Stack-Reserve 7376 B, LVGL-Peak 14032 B (Lauf 1 Boot 1: 14028 B, S10: 13844 B), Heartbeat Median/p95/Max 1000/1010/1050 ms |
-| Sitzung 1 (1500 s, 63 Projektionen, 6 Neuaufbauten) | Heap-Tiefststand 18840 B, grösster Block 22528 B, **Stack-Reserve 5536 B** (Grenze aus #192: 5432 B, Abstand 104 B), LVGL-Peak 14108 B (Fragmentierung 7 %), Heartbeat Median/p95/Max 1000/1010/1090 ms |
+| Sitzung 1 (1500 s, 63 Projektionen, 6 Neuaufbauten) | Heap-Tiefststand 18840 B, grösster Block 22528 B, **Stack-Reserve 5536 B** (dokumentierter Vergleichswert aus #192: 5432 B, Abstand 104 B), LVGL-Peak 14108 B (Fragmentierung 7 %), Heartbeat Median/p95/Max 1000/1010/1090 ms |
 | Sitzung 2 (2400 s, 71 Projektionen, 14 Neuaufbauten) | Heap-Tiefststand **15248 B**, grösster Block 28672 B, Stack-Reserve 6304 B, LVGL-Peak 14100 B (Fragmentierung 2 %), Heartbeat Median/p95/Max 1000/1010/1070 ms |
 | Fehler | 0 `E`-Zeilen, 0 Panic, `ui_skipped_low_memory` 0 in beiden Sitzungen |
 
@@ -292,7 +296,7 @@ Die Sitzungswerte sind wegen unterschiedlicher Bedienung nicht mit den Boots ode
 werden nicht mit Hostwerten gleichgesetzt. **Abweichungen, nicht bewertet:** der Heap-Tiefststand von 15248 B in
 Sitzung 2 liegt unter dem aus Lauf 1 (17116 B) und aus dem unberührten Betrieb (rund 22,6 kB); der Zusatzbedarf
 von C4 kann ihn nicht erklären (Host-Pool +80 B bei der grössten Seite) und ist nicht untersucht; die
-Stack-Reserve von 5536 B in Sitzung 1 liegt knapp über der akzeptierten Grenze von 5432 B. Es wurde keine Grenze
+Stack-Reserve von 5536 B in Sitzung 1 liegt 104 B über dem in #192 dokumentierten Vergleichswert von 5432 B. Es wurde keine Grenze
 geändert und keine Optimierung vorgenommen.
 
 **Frühere Lücke von 3980 ms.** Sie ist in Lauf 2 nicht wieder aufgetreten (grösster Abstand 1090 ms in 3890 s
@@ -307,9 +311,10 @@ Der Inhalt wurde nicht dekodiert, die Änderung ist daher nur durch den zeitlich
 Integritätsnachweis. **Das Gerät steht nach Lauf 2 auf Spanisch (vorher Deutsch)**; es wurde nichts
 zurückgesetzt oder gelöscht.
 
-**Gesamtbewertung Lauf 2.** Keine Abbruchkriterien ausgelöst; Identität des Artefakts und Flash belegt; die
+**Gesamtbewertung Lauf 2: technisch `PARTIAL`.** Keines der beobachteten Abbruchkriterien ausgelöst; Identität des Artefakts und Flash belegt; die
 E7-Anlassstelle (WLAN-Seite DE/ES) ist am Gerät mit Fotos bestätigt; die übrigen Anzeigeprüfpunkte sind am Gerät
 nur als kurze Owner-Beobachtung (ES) oder gar nicht (DE-Seiten, Overlay, Editor, Meldungen) belegt und bleiben
 `NOT_RUN`; sie sind digital durch SIM-222-03 nachgewiesen. Der Owner hat erklärt, keine weiteren Prüfungen zu
-brauchen. Ob das für die Abschlussbewertung genügt, entscheidet der Owner; ein `PASS` der gesamten Anzeigeabnahme
-wird hier nicht ausgesprochen.
+brauchen. Eine ausdrückliche Owner-Entscheidung zur Akzeptanz der begrenzten UI-Evidence liegt nicht vor; erst sie würde
+den Stand als `ACCEPTED_WITH_DEVIATIONS` festhalten (die technische Evidence bliebe `PARTIAL`). Ein `PASS` der
+gesamten Anzeigeabnahme wird hier nicht ausgesprochen. Die offenen R1-Hardwaregates sind unverändert.

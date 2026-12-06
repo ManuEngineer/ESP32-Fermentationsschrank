@@ -7,9 +7,10 @@ Stand `66e98f6`, die für C4 für `3d84569` (Abschnitt „C4“). Planstand: [Re
 Plan-Commit `377c98bd6bc7bfdf51dab41dfd295a0226aa4d66`. Der Independent Review zu C4 ergab erst
 `CHANGES_REQUIRED` (B1 bis B3); nach der Korrektur gilt laut Owner-Auftrag „Anzeigeabnahme Lauf 2“
 `FIX_VERIFICATION=PASS`, `INDEPENDENT_FULL_REVIEW=PASS`, `OPEN_BLOCKERS=0`, `REVIEW_GO=YES` auf
-`0fe145e5894c61e7f6f1370a0211210d6806cde1`. Gerätelauf 1 (`HW-222-01`, Image `9ac9fc8`) ist `FAIL`/offen, Lauf 2
-(Image `e0743ac`) hatte kein Abbruchkriterium und ist physisch teilweise belegt
-([HW222_ABNAHME §10](HW222_ABNAHME.md)).
+`0fe145e5894c61e7f6f1370a0211210d6806cde1`. Gerätelauf 1 (`HW-222-01`, Image `9ac9fc8`) ist historisch `FAIL`; Lauf 2
+(Image `e0743ac`) ist technisch `PARTIAL` ([HW222_ABNAHME §10](HW222_ABNAHME.md)), am unveränderten Aufbau aus Lauf 1
+(Abweichung vom Auftrag eines separaten aktorlosen Teststands, siehe dort). Eine Owner-Akzeptanz der begrenzten
+UI-Evidence (`ACCEPTED_WITH_DEVIATIONS`) liegt nicht vor.
 
 | Gegenstand | Stand |
 |---|---|
@@ -132,11 +133,11 @@ Review-Korrekturdelta ergänzt), danach nur `docs/`.
 | Dynamische Felder (T222-13 b) | `dynamic_text_fields.inc`: 26 Felder (Rechteckform, Art Wert `V` oder Nutzerdaten `U`, Quelle); der Test verlangt, dass jede im Durchlauf beobachtete dynamische Form deklariert ist und jedes deklarierte Feld von den Fixtures seiner Art erreicht wird. `dynamic_field_worst_cases.inc`: Texte des echten Renderers aus Extremeingaben: Temperaturen −55/125 °C (Kachel, Technik; bis ±1000 °C gemessen), Diagnosewerte mit Sättigung ±OVF, Alter bis 8 Stellen Sekunden, Zähler 16/16 (`kMaximumProgramCount`, `kMaximumRuntimeMessages`), Uhr, IPv4 255.255.255.255, jeder Fehlercode, Minuten als 32-Bit-Wert, SoftAP-Passwort aus 16 breitesten Zeichen des Generators; Nutzerdaten (Namen 96 Byte, Notizen, SSID 28 Byte, Gerätename, Texteingabe) mit dem breitesten Buchstaben. Die Eingabekandidaten der Werteingabe (höchstens 8 Zeichen plus Einheit) misst das Host-Skript im Rechteck des Feldes |
 | Geometrie mit gebautem LVGL (T222-13 c) | `PASS`, [Ausgabe](replay-host-lvgl.result.txt) (SHA-256 `c0201f9d706ba186f2136f32f98a63a81557a0d9974a323d9e0e471251fda22b`): 1794 feste Texte und 1155 Worst-Case-Texte je Feld in jeder Sprache; je Eintrag Schrift, Zeilenzahl in der Rechteckhöhe, Tinte, alle Glyphen, keine Pixel ausserhalb des Rechtecks und gleiche Pixelzahl wie die Zeilen ohne Breitengrenze. Bei Nutzerdaten muss die feste Beschriftung vollständig sichtbar sein, der Wert darf am Feldende enden. 489 Einträge sind `FittedText`, davon 33 in Montserrat 12 und 6 mehrzeilig. Die sieben S8a-Prüfungen und die Prüfungen aus T222-10 laufen unverändert `PASS` |
 | Kompositionen (T222-13 d) | `PASS` in jedem Frame des Durchlaufs (`checkComposition`): alle Befehle im Bildschirm, keine Überlappung zweier Textzeilen, Touch-Ziele der vier Tasten; dazu die Tests zum Overlay (Warnung allein, im Rahmen, Zeichenreihenfolge) und zur Texteingabe (Titel/Wertfeld). Die bestehenden Prüfungen der exakten Trefferzonen laufen unverändert `PASS` |
-| Host-Pool vor/nach C4 (Plan §7) | `PASS`, gleiche Hostkonfiguration (Pool 65536 B, 64 Bit) und identische Frames, einmal wie vom Modell erzeugt, einmal mit `FittedText` als `Text` (Stand vor C4): Texteingabe (grösste Seite, 76 Befehle, 2 `FittedText`) 27144 → 27224 B (+80 B), Diagnose +80 B, Technik (4 `FittedText`) +64 B, WLAN −8 B, Home ±0 B. Gerätewerte bleiben offen (Lauf 2) |
+| Host-Pool vor/nach C4 (Plan §7) | `PASS`, gleiche Hostkonfiguration (Pool 65536 B, 64 Bit) und identische Frames, einmal wie vom Modell erzeugt, einmal mit `FittedText` als `Text` (Stand vor C4): Texteingabe (grösste Seite, 76 Befehle, 2 `FittedText`) 27144 → 27224 B (+80 B), Diagnose +80 B, Technik (4 `FittedText`) +64 B, WLAN −8 B, Home ±0 B. Gerätewerte: Lauf 2 (siehe HW222_ABNAHME §10) mit anderer Bedienfolge, daher keine Vergleichsmessung dieser Differenz |
 | Gezielte Native-Tests | `PASS`: `test_renderer_boundary` 99/99, `test_temperature_display_validity` 13/13, `test_ui_steady_state_allocations` 33/33, `test_local_touch_ui` 62/62, `test_press_dispatcher` 77/77, `test_raw_temperature_display` 7/7, `test_fermentation_ui_models` 10/10 |
 | Builder-Self-Check | `PASS` auf `3d84569` (`scripts/run_pre_ready_gates.sh self-check`: clang-format und clang-tidy 21); Architekturgrenzen `PASS` |
 | Builds | `esp32_bringup` 1838160 B App-Datei (1838044 B Flash gesamt, +372 B zu `9ac9fc8`), `esp32_release` 1827344 B (1827228 B, +376 B), Trial-Build 1854288 B (+384 B); DRAM (93503 / 93495 B) und IRAM (101991 B) unverändert, sdkconfig-Hashes unverändert; Build-Commit `e0743ac` |
-| Trial-Image für Lauf 2 | `esp32_fermentationsschrank.hw222-e0743ac.bin`, SHA-256 `646e771b57616b84c4257e612540e229b4bb42115303f699483c28af82e5dd48` (nur gebaut und gesichert, nicht geflasht; ein Flash braucht eine eigene, an den Hash gebundene Ownerfreigabe) |
+| Trial-Image für Lauf 2 | `esp32_fermentationsschrank.hw222-e0743ac.bin`, SHA-256 `646e771b57616b84c4257e612540e229b4bb42115303f699483c28af82e5dd48` (historisch: bis zum Gerätelauf 2 nur gebaut und gesichert; **in Lauf 2 am 2026-12-06 geflasht**, siehe HW222_ABNAHME §10) |
 
 **Beobachtung (kein Auftrag an C4).** Die aus dem Gerätenamen abgeleitete SoftAP-SSID („SSID: “
 plus Name, bis zu 28 Byte; Standardname „Fermentationsschrank“) braucht im 140-px-Feld mit zwei
@@ -149,17 +150,17 @@ gültige Probe) vollständig; das Format erlaubt 64 Bit (17 Stellen), die hier n
 passen, aber im Betrieb nicht erreichbar sind (Zeit seit dem Start).
 
 Grenzen: Der Host belegt keine Lesbarkeit auf dem Panel und keine ESP32-Speichergrenzen.
-Der Zusatzbedarf im LVGL-Pool und im Heap auf dem Gerät wird erst im Gerätelauf 2 gemessen.
+Auf dem Gerät wurden in Lauf 2 Heap und LVGL-Pool unter anderer Bedienfolge gemessen (Heap-Tiefststand 15248 B, Stack-Reserve 5536 B, LVGL-Peak 14108 B, kein Low-Memory-Skip); der Zusatzbedarf von C4 ist daraus nicht isoliert ableitbar.
 
 ## Offen
 
-- Abschlussbewertung der Anzeigeabnahme durch den Owner auf Grundlage von
+- Ausdrückliche Owner-Entscheidung zur Akzeptanz der begrenzten UI-Evidence (`ACCEPTED_WITH_DEVIATIONS`, technische Evidence bleibt `PARTIAL`) auf Grundlage von
   [HW222_ABNAHME §10](HW222_ABNAHME.md): am Gerät belegt sind die WLAN-Seite DE/ES (Fotos), Flash, Boots und die
   Abwesenheit von Abbruchkriterien; alle weiteren Seiten sind am Gerät nur kurz beobachtet (ES) oder `NOT_RUN`
   und digital nachgewiesen (SIM-222-03). Lauf- und Recovery-abhängige Seiten wie der STOP-Dialog bleiben am Gerät
   `NOT_RUN`.
-- Nicht bewertete Abweichungen aus Lauf 2: Heap-Tiefststand 15248 B (Sitzung 2), Stack-Reserve 5536 B (Sitzung 1,
-  Grenze 5432 B); die frühere Heartbeat-Lücke von 3980 ms trat nicht wieder auf, ihre Ursache bleibt offen. Das
+- Nicht bewertete Abweichungen aus Lauf 2 (Bedienfolgen nicht vergleichbar): Heap-Tiefststand 15248 B (Sitzung 2),
+  Stack-Reserve 5536 B (Sitzung 1, 104 B über dem dokumentierten Vergleichswert 5432 B), kein Low-Memory-Skip; die frühere Heartbeat-Lücke von 3980 ms trat nicht wieder auf, ihre Ursache bleibt offen. Das
   Gerät steht nach Lauf 2 auf Spanisch (vorher Deutsch).
 - Pre-Ready nur auf Owneranweisung. Die schwere GitHub-CI ist wegen `sdkconfig.defaults` bei Ready Pflicht.
 - Beobachtungen ohne Änderung (Plan §7): fester Home-Text „Meldungen“ im Warnton; geerbte Tasten auf Werksreset-,
