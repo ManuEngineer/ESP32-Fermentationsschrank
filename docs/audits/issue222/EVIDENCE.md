@@ -7,7 +7,7 @@ auf `2e9b1a19962c4b05bbfa484b8558790e10cd6b7f`. [Revision 3](../../tasks/issue-2
 (E7, C4) ist mit Plan-Commit `377c98bd6bc7bfdf51dab41dfd295a0226aa4d66` für C4 freigegeben
 (Owner-Auftrag „PR #223 – Umsetzungsfreigabe C4“: `REVIEWED_HEAD=b4f83d9…`,
 `PLAN_FIX_VERIFICATION=PASS`, `OPEN_PLAN_BLOCKERS=0`, `O4=REMOVE`, `IMPLEMENTATION_GO=YES`).
-C4 ist umgesetzt (Abschnitt „C4“ unten); der Independent Full Review dazu steht aus.
+C4 ist umgesetzt (Abschnitt „C4“ unten). Der Independent Full Review ergab `CHANGES_REQUIRED` (B1 bis B3: Zustandsabdeckung, Feldgrenzen, Pool-Vergleich); die Korrekturen sind umgesetzt, die Fix Verification steht aus.
 Gerätelauf 1 (`HW-222-01`) ist `FAIL`/offen, Lauf 2 mit dem Image nach C4 ist `NOT_RUN`.
 
 | Gegenstand | Stand |
@@ -119,29 +119,36 @@ erzeugt ist. Ein Clean-Room-Build ist nicht betroffen.
 
 ## C4 – feste Texte aller Seiten (E7, Plan-Commit `377c98b`)
 
-Code `eb05e71fdfd4640c02b9a13d5ad7f66a2034bac5`, danach nur `docs/` (`d41624e`).
+Code und Tests `3d845693261f01771670864ba14bafe7f17442d0` (zuerst `eb05e71`, nach dem
+Review-Korrekturdelta ergänzt), danach nur `docs/`.
 
 | Gegenstand | Stand |
 |---|---|
-| Umsetzung | `ScreenDrawKind::FittedText`: gemeinsame Anpassregel mit den Tasten (Montserrat 14, sonst 12, Zeilen nach Rechteckhöhe, oben ausgerichtet); `ScreenDrawCommand`, `WidgetShape` und Render-Key unverändert gross. Angewendet auf alle Titel, Zeilenname der Technikseite, Wert der Diagnose-Zeile „Zustand“, WLAN ohne Zugangsdaten (zwei Zeilen), Taste „Leeren“ und Overlay-Warnung; Texteingabe: Titel 100 px, Wertfeld `{112, 40, 200}`; Overlay `{32, 146, 256, 46}` nur mit der Warnung, `cancel  confirm` entfällt (O4) |
-| Inventar (T222-13 a/b) | 1575 Textbefehle (732 feste Texte, 843 mit dynamischem Anteil) in `test/test_renderer_boundary/fixed_text_inventory.inc`; Mengengleichheit mit dem Durchlauf aller Seiten, Seitenzustände, Netzwerk- und Webzustände, aller Werte von `ProcessState`, `RecoveryViewMode`, `FactoryResetOutcome`, `ResetCause`, `MessageCode`, aller Pagerfenster von Diagnose, Technik, Programmliste und Meldungen und der vier Tastaturmodi; der Test prüft die Enden der Aufzählungen |
-| Geometrie mit gebautem LVGL (T222-13 c) | `PASS`, [Ausgabe](replay-host-lvgl.result.txt) (SHA-256 `7477fd482221f80b4c658f2fdfda20e0aa3ed01ff43099b22da231c8143b1f7e`): für jeden der 1575 Einträge Schrift, Zeilenzahl in der Rechteckhöhe, Tinte, alle Glyphen, keine Pixel ausserhalb des Rechtecks und gleiche Pixelzahl wie die Zeilen ohne Breitengrenze; 216 Texte mit dynamischem Anteil zusätzlich im ungünstigsten Fall (Zähler 16/16, Uhr, IPv4, Fehlercode, Temperatur -999.9, 10-stellige Zahlen, 16 Zeichen Passwort aus dem Generator-Alphabet). 204 Einträge sind `FittedText`, 14 davon in Montserrat 12, 12 mehrzeilig. Die sieben S8a-Prüfungen und die Prüfungen aus T222-10 laufen unverändert `PASS` |
-| Kompositionen (T222-13 d) | `PASS`: Overlay in beiden Stufen und allen Sprachen nur mit der Warnung, Warnung im Rahmen, Rahmen über der Tastenleiste, Zeichenreihenfolge Rahmen, Warnung, Tasten; Tastenziele unverändert; Texteingabe ohne Überlappung von Titel und Wertfeld, PIN-Seite unverändert; die bestehenden Prüfungen der exakten Trefferzonen (Tastatur, Werteingabe, Einstellungen, PIN, Programmeditor) laufen unverändert `PASS` |
+| Umsetzung | `ScreenDrawKind::FittedText`: gemeinsame Anpassregel mit den Tasten (Montserrat 14, sonst 12, Zeilen nach Rechteckhöhe, oben ausgerichtet); `ScreenDrawCommand`, `WidgetShape` und Render-Key unverändert gross. Angewendet auf alle Titel, Zeilenname der Technikseite, Wert der Diagnose-Zeile „Zustand“, WLAN ohne Zugangsdaten (zwei Zeilen), Taste „Leeren“, Overlay-Warnung, Meldungsstatus („quittiert“/„stumm“) und die Programm-Editor-Zeilen mit Textwert; Texteingabe: Titel 100 px, Wertfeld `{112, 40, 200}`; Overlay `{32, 146, 256, 46}` nur mit der Warnung, `cancel  confirm` entfällt (O4) |
+| Durch T222-13 zusätzlich gefunden (Plan §4.8: dieselbe Regel) | Programm-Editor DE: „Fuehlerausfall: Auf Nutzer warten“ und „Rueckkehr: Automatisch zurueck“ (243/242 px in 236 px); Meldungen EN: „Acknowledged“ (111 px in 96 px). Beide jetzt `FittedText` (Montserrat 12). Ausserdem lag der Grund „Name nicht geaendert“ der Einstellungen auf y = 128 über Zeile 2 der Liste; er steht jetzt wie bei den Listen unter den Zeilen (y = 182) |
+| Fester Texte (T222-13 a/b) | `fixed_text_inventory.inc`: nur endliche feste Texte (aus Texten der Pakete und Trennzeichen zusammengesetzt, einschliesslich Beschriftung plus Aufzählungstext, und Tastenkappen); Mengengleichheit mit dem Durchlauf. Der Durchlauf umfasst alle Seiten mit ihren Seitenzuständen (jeweils einzeln um einen Grundzustand variiert), alle Pagerfenster (über die „Runter“-Taste bzw. die Pagertasten der Seite, Anzahl aus dem Seitenumfang), die Zeilen der Fenster als geöffnete Seiten (Werteingabe, Texteingabe), jeden Wert von `ProcessState`, `RecoveryViewMode`, `FactoryResetOutcome`, `ResetCause` (auf den Seiten, die sie zeichnen), alle `MessageCode` × `MessageClass` mit quittiert, stumm, erledigt und Entscheidung, Meldungsliste und -detail, leere Meldungsliste, Uhr vertrauenswürdig und nicht, Sensorqualität und Basis auf Home, Technik und Diagnose, jede PIN-Antwort, Einstellungen im Standby und mit aktivem Lauf, nach abgelehntem Namen und abgelehnter Sprache, jeden Wert der Programm-Aufzählungen einzeln, nicht aktives, ungültiges Programm, ungültige Startwerte und die vier Tastaturmodi |
+| Schlüsselabdeckung | Ein Test prüft, dass jeder der 231 Textschlüssel entweder eine Tastenbeschriftung (`bottom_slot_labels.inc`), in einem Befehlstext des Durchlaufs enthalten oder in `text_keys_not_drawn_locally.inc` aufgeführt ist. Aufgeführt sind vier Schlüssel ohne Verwendung ausser den Texttabellen (`uninstall`, `program-not-installed`, `network-current`, `network-browser-setup`). Ein später ergänzter Enumerationswert mit neuem Text fällt dadurch auf; die früheren festen Enum-Enden entfallen (der Durchlauf geht bewusst über die letzten Enumeratoren hinaus, technische Schlüssel ausserhalb der Enumeration werden ausgenommen) |
+| Dynamische Felder (T222-13 b) | `dynamic_text_fields.inc`: 26 Felder (Rechteckform, Art Wert `V` oder Nutzerdaten `U`, Quelle); der Test verlangt, dass jede im Durchlauf beobachtete dynamische Form deklariert ist und jedes deklarierte Feld von den Fixtures seiner Art erreicht wird. `dynamic_field_worst_cases.inc`: Texte des echten Renderers aus Extremeingaben: Temperaturen −55/125 °C (Kachel, Technik; bis ±1000 °C gemessen), Diagnosewerte mit Sättigung ±OVF, Alter bis 8 Stellen Sekunden, Zähler 16/16 (`kMaximumProgramCount`, `kMaximumRuntimeMessages`), Uhr, IPv4 255.255.255.255, jeder Fehlercode, Minuten als 32-Bit-Wert, SoftAP-Passwort aus 16 breitesten Zeichen des Generators; Nutzerdaten (Namen 96 Byte, Notizen, SSID 28 Byte, Gerätename, Texteingabe) mit dem breitesten Buchstaben. Die Eingabekandidaten der Werteingabe (höchstens 8 Zeichen plus Einheit) misst das Host-Skript im Rechteck des Feldes |
+| Geometrie mit gebautem LVGL (T222-13 c) | `PASS`, [Ausgabe](replay-host-lvgl.result.txt) (SHA-256 `c0201f9d706ba186f2136f32f98a63a81557a0d9974a323d9e0e471251fda22b`): 1794 feste Texte und 1155 Worst-Case-Texte je Feld in jeder Sprache; je Eintrag Schrift, Zeilenzahl in der Rechteckhöhe, Tinte, alle Glyphen, keine Pixel ausserhalb des Rechtecks und gleiche Pixelzahl wie die Zeilen ohne Breitengrenze. Bei Nutzerdaten muss die feste Beschriftung vollständig sichtbar sein, der Wert darf am Feldende enden. 489 Einträge sind `FittedText`, davon 33 in Montserrat 12 und 6 mehrzeilig. Die sieben S8a-Prüfungen und die Prüfungen aus T222-10 laufen unverändert `PASS` |
+| Kompositionen (T222-13 d) | `PASS` in jedem Frame des Durchlaufs (`checkComposition`): alle Befehle im Bildschirm, keine Überlappung zweier Textzeilen, Touch-Ziele der vier Tasten; dazu die Tests zum Overlay (Warnung allein, im Rahmen, Zeichenreihenfolge) und zur Texteingabe (Titel/Wertfeld). Die bestehenden Prüfungen der exakten Trefferzonen laufen unverändert `PASS` |
+| Host-Pool vor/nach C4 (Plan §7) | `PASS`, gleiche Hostkonfiguration (Pool 65536 B, 64 Bit) und identische Frames, einmal wie vom Modell erzeugt, einmal mit `FittedText` als `Text` (Stand vor C4): Texteingabe (grösste Seite, 76 Befehle, 2 `FittedText`) 27144 → 27224 B (+80 B), Diagnose +80 B, Technik (4 `FittedText`) +64 B, WLAN −8 B, Home ±0 B. Gerätewerte bleiben offen (Lauf 2) |
 | Gezielte Native-Tests | `PASS`: `test_renderer_boundary` 99/99, `test_temperature_display_validity` 13/13, `test_ui_steady_state_allocations` 33/33, `test_local_touch_ui` 62/62, `test_press_dispatcher` 77/77, `test_raw_temperature_display` 7/7, `test_fermentation_ui_models` 10/10 |
-| Builder-Self-Check | `PASS` auf `eb05e71` (`scripts/run_pre_ready_gates.sh self-check`: clang-format und clang-tidy 21); Architekturgrenzen `PASS` |
-| Builds | `esp32_bringup` 1837968 B App-Datei (1837856 B Flash gesamt, +184 B zu `9ac9fc8`), `esp32_release` 1827168 B (1827048 B, +196 B), Trial-Build 1854096 B (+192 B); DRAM (93503 / 93495 B) und IRAM (101991 B) unverändert, sdkconfig-Hashes unverändert; Build-Commit `d41624e` |
-| Trial-Image für Lauf 2 | `esp32_fermentationsschrank.hw222-d41624e.bin`, SHA-256 `d95d81326b298d0839e4d23dd75ba94bc78702ba64deedd26aa2f56475850401` (nur gebaut und gesichert, nicht geflasht; ein Flash braucht eine eigene, an den Hash gebundene Ownerfreigabe) |
+| Builder-Self-Check | `PASS` auf `3d84569` (`scripts/run_pre_ready_gates.sh self-check`: clang-format und clang-tidy 21); Architekturgrenzen `PASS` |
+| Builds | `esp32_bringup` 1838160 B App-Datei (1838044 B Flash gesamt, +372 B zu `9ac9fc8`), `esp32_release` 1827344 B (1827228 B, +376 B), Trial-Build 1854288 B (+384 B); DRAM (93503 / 93495 B) und IRAM (101991 B) unverändert, sdkconfig-Hashes unverändert; Build-Commit `e0743ac` |
+| Trial-Image für Lauf 2 | `esp32_fermentationsschrank.hw222-e0743ac.bin`, SHA-256 `646e771b57616b84c4257e612540e229b4bb42115303f699483c28af82e5dd48` (nur gebaut und gesichert, nicht geflasht; ein Flash braucht eine eigene, an den Hash gebundene Ownerfreigabe) |
 
-**Befund aus T222-13.** Die vom Gerät abgeleitete SoftAP-SSID („SSID: “ plus Name, bis zu
-28 Byte; Standardname „Fermentationsschrank“) braucht im 140-px-Feld mit zwei Zeilen Höhe
-(36 px) schon beim Standardnamen drei Zeilen; die dritte wird abgeschnitten. Das ist nach
-Plan §1 zulässig (Nutzerdaten, feste Beschriftung bleibt sichtbar) und wurde in C4 nicht
-geändert; der Test misst dafür nur Beschriftung und die ersten zwei Zeilen. Für den
-Owner offen: Soll das Feld mehr Zeilen erhalten (Layout von SSID, Passwort und IP
-verschieben)?
+**Beobachtung (kein Auftrag an C4).** Die aus dem Gerätenamen abgeleitete SoftAP-SSID („SSID: “
+plus Name, bis zu 28 Byte; Standardname „Fermentationsschrank“) braucht im 140-px-Feld mit zwei
+Zeilen Höhe (36 px) schon beim Standardnamen drei Zeilen; die dritte wird abgeschnitten. Das
+ist nach Plan §1 zulässig (Nutzerdaten, feste Beschriftung bleibt sichtbar); das Layout wurde
+nicht verändert. Der Test prüft Beschriftung und Feldgrenzen, nicht den ganzen Wert.
+
+**Annahme zum Alter in der Diagnose.** Das Feld zeigt Sekunden bis 8 Stellen (3,1 Jahre ohne
+gültige Probe) vollständig; das Format erlaubt 64 Bit (17 Stellen), die hier nicht in das Feld
+passen, aber im Betrieb nicht erreichbar sind (Zeit seit dem Start).
 
 Grenzen: Der Host belegt keine Lesbarkeit auf dem Panel und keine ESP32-Speichergrenzen.
-Der Zusatzbedarf im LVGL-Pool und im Heap wird erst im Gerätelauf 2 gemessen.
+Der Zusatzbedarf im LVGL-Pool und im Heap auf dem Gerät wird erst im Gerätelauf 2 gemessen.
 
 ## Offen
 
