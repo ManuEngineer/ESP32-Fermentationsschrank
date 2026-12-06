@@ -19,7 +19,9 @@ namespace {
 constexpr char kTag[] = "r1_control_trial";
 // Must exceed the UART hardware FIFO (128 bytes) (uart_driver_install).
 constexpr int kUartRxBufferBytes = 256;
-constexpr uint64_t kStatusPeriodMs = 5000U;
+// Static line storage: nothing of the diagnosis lives on the app_main stack.
+char gChainStateLine[kChainLineCapacity];
+char gChainDetailLine[kChainLineCapacity];
 
 const char* statusName(device_platform::TemperatureSampleStatus status) {
     using S = device_platform::TemperatureSampleStatus;
@@ -152,6 +154,17 @@ void Harness::logStatus() noexcept {
     logRaw("product", raw.product, nowMs);
     showThermal();
     showPlanner();
+    // Diagnosis of the COMPUTED results of the last tick (never a confirmed
+    // output state), only here in the existing status raster.
+    const auto observation = application_.actuationObservation();
+    static_cast<void>(formatChainStateLine(gChainStateLine,
+                                           sizeof(gChainStateLine), observation,
+                                           nowMs, chainMemory_));
+    static_cast<void>(formatChainDetailLine(
+        gChainDetailLine, sizeof(gChainDetailLine), observation, nowMs));
+    ESP_LOGI(kTag, "%s", gChainStateLine);
+    ESP_LOGI(kTag, "%s", gChainDetailLine);
+    chainMemory_ = nextChainLogMemory(observation);
     const auto& presentation = application_.presentationState();
     ESP_LOGI(
         kTag,
@@ -166,8 +179,7 @@ void Harness::logStatus() noexcept {
 
 void Harness::update() noexcept {
     const uint64_t nowMs = time_.monotonicMillis();
-    if (nowMs >= nextStatusMs_) {
-        nextStatusMs_ = nowMs + kStatusPeriodMs;
+    if (statusRaster_.due(nowMs)) {
         logStatus();
     }
     for (std::size_t attempts = 0U; attempts < 64U; ++attempts) {
