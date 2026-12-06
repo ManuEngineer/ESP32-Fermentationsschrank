@@ -48,6 +48,15 @@ eine zweite Zeile werden nur eingesetzt, wo sie dafuer noetig sind. Abschneiden,
 Auslassungszeichen und Lauftext sind fuer Aktionsbeschriftungen unzulaessig. Eine
 kuerzere Beschriftung darf keine andere Aktion nahelegen.
 
+Dasselbe gilt fuer jeden festen Text jeder Seite und jedes Zustands (Titel,
+Zeilen, Werte aus Aufzaehlungen, Hinweise, Tastaturtasten, Bestaetigungswarnung;
+Ownerentscheid 2026-12-06, Issue #222): vollstaendig sichtbar in DE, EN und ES,
+mit Montserrat 14, nur wo noetig Montserrat 12 oder Zeilenumbruch im Rechteck des
+Textes, ohne Aenderung des Wortlauts. Ausgenommen ist nur das Abschneiden
+freigegebener Nutzerdaten am Feldende (Programmname, Gerätename, davon abgeleitete
+SSID); ihre feste Beschriftung bleibt sichtbar. Das Loeschen-Overlay zeigt nur die
+Warnung.
+
 Nur Splashscreen, Touchkalibrierung, kritische Recoverybildschirme und
 ausdruecklich nicht unterbrechbare Sicherheits- oder Bestaetigungsablaeufe
 duerfen die Shell voruebergehend vollflaechig ersetzen. Status und Service sind
