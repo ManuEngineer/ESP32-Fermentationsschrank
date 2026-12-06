@@ -486,103 +486,92 @@ static void checkUpdatesAndRetry() {
 }
 
 // ---- T222-13: every text command of every page and state -----------------------
+// fixed_text_inventory.inc: the finite fixed texts ("page|locale|kind|x|y|w|h|wrap|text").
+// dynamic_field_worst_cases.inc: dynamic fields at the worst case of their format, produced by the
+// real renderer from extreme inputs ("K|x|w|h|wrap|" and the line above, K = V value or U user data).
+// dynamic_text_fields.inc: every dynamic rectangle with its kind and source.
 static const char* const kInventory[] = {
 #include "fixed_text_inventory.inc"
 };
-
-struct InventoryEntry {
-    std::string page, locale, cls, kind, text;
-    int x = 0, y = 0, w = 0, h = 0;
-    bool wrap = false;
+static const char* const kWorstCases[] = {
+#include "dynamic_field_worst_cases.inc"
+};
+struct DynamicField {
+    const char* shape;
+    char kind;
+    const char* source;
+};
+static const DynamicField kDynamicFields[] = {
+#include "dynamic_text_fields.inc"
 };
 
-static InventoryEntry parseEntry(const std::string& line) {
+struct InventoryEntry {
+    std::string page, locale, kind, text;
+    int x = 0, y = 0, w = 0, h = 0;
+    bool wrap = false;
+    char cls = 'F';  // F fixed, V value at the worst case, U user data
+    std::string shape;
+};
+
+static std::vector<std::string> splitFields(const std::string& line, int fields, std::size_t& rest) {
     std::vector<std::string> part;
     std::size_t start = 0U;
-    for (int field = 0; field < 9; ++field) {
+    for (int field = 0; field < fields; ++field) {
         const auto bar = line.find('|', start);
         CHECK(bar != std::string::npos, "inventory line \"%s\"", line.c_str());
         part.push_back(line.substr(start, bar - start));
         start = bar + 1U;
     }
+    rest = start;
+    return part;
+}
+
+static InventoryEntry parseEntry(const std::string& line, bool worst) {
     InventoryEntry entry;
+    std::string body = line;
+    if (worst) {
+        std::size_t rest = 0U;
+        const auto head = splitFields(line, 5, rest);
+        entry.cls = head[0][0];
+        entry.shape = head[1] + "|" + head[2] + "|" + head[3] + "|" + head[4];
+        body = line.substr(rest);
+    }
+    std::size_t rest = 0U;
+    const auto part = splitFields(body, 8, rest);
     entry.page = part[0];
     entry.locale = part[1];
-    entry.cls = part[2];
-    entry.kind = part[3];
-    entry.x = std::stoi(part[4]);
-    entry.y = std::stoi(part[5]);
-    entry.w = std::stoi(part[6]);
-    entry.h = std::stoi(part[7]);
-    entry.wrap = part[8] == "1";
-    entry.text = line.substr(start);
+    entry.kind = part[2];
+    entry.x = std::stoi(part[3]);
+    entry.y = std::stoi(part[4]);
+    entry.w = std::stoi(part[5]);
+    entry.h = std::stoi(part[6]);
+    entry.wrap = part[7] == "1";
+    entry.text = body.substr(rest);
     return entry;
 }
 
-// Widest glyph of a character set in the default font (digits are tabular in
-// Montserrat, hexadecimal digits are not).
-static char widestOf(const char* set) {
-    char best = set[0];
-    int width = -1;
-    for (const char* c = set; *c != '\0'; ++c) {
-        const int w = lv_font_get_glyph_width(LV_FONT_DEFAULT, static_cast<unsigned char>(*c), 0U);
-        if (w > width) {
-            width = w;
-            best = *c;
-        }
+// The criteria of a dynamic line: its kind from the field table. A shape that is
+// only declared as user data (the SSID) is measured as user data in every pass.
+static char declaredKind(const InventoryEntry& entry) {
+    bool value = false, user = false;
+    for (const auto& field : kDynamicFields) {
+        if (entry.shape != field.shape) continue;
+        (field.kind == 'V' ? value : user) = true;
     }
-    return best;
-}
-
-// Worst case of a text with a dynamic part, from the documented formats:
-// counters n/N with n, N <= 16 (kMaximumProgramCount, kMaximumRuntimeMessages),
-// the clock HH:MM, an IPv4 address, the fault code 0x%04X, the SoftAP
-// password (same length, widest letter), a temperature with one decimal
-// -999.9, any other digit run 10 digits (a 32 bit value).
-static std::string worstCase(const InventoryEntry& entry) {
-    const auto& t = entry.text;
-    const char digit = widestOf("0123456789");
-    const char hex = widestOf("0123456789ABCDEF");
-    if (t.size() == 1U) return t;  // a key cap
-    if (entry.x == 248 && entry.y == 40 && entry.w == 64) return "16/16";
-    if (t.size() == 5U && t[2] == ':') return std::string(2U, digit) + ":" + std::string(2U, digit);
-    if (t.rfind("IP: ", 0U) == 0U && t.find('.') != std::string::npos)
-        return "IP: " + std::string(3U, digit) + "." + std::string(3U, digit) + "." + std::string(3U, digit) + "." +
-               std::string(3U, digit);
-    std::string out;
-    for (std::size_t i = 0U; i < t.size();) {
-        if (t.compare(i, 2U, "0x") == 0 && i + 6U <= t.size()) {
-            out += std::string("0x") + std::string(4U, hex);
-            i += 6U;
-        } else if (std::isdigit(static_cast<unsigned char>(t[i])) != 0) {
-            const auto begin = i;
-            while (i < t.size() && std::isdigit(static_cast<unsigned char>(t[i])) != 0) ++i;
-            if (i + 1U < t.size() && t[i] == '.' && std::isdigit(static_cast<unsigned char>(t[i + 1U])) != 0 &&
-                (i + 2U >= t.size() || std::isdigit(static_cast<unsigned char>(t[i + 2U])) == 0)) {
-                // A temperature with one decimal: sign, three integer digits.
-                out += (begin > 0U && t[begin - 1U] == '-' ? "" : "-") + std::string(3U, digit) + "." + std::string(1U, digit);
-                i += 2U;
-            } else {
-                out += std::string(10U, digit);
-            }
-        } else {
-            out.push_back(t[i++]);
-        }
-    }
-    // The SoftAP password: 16 characters of the generator alphabet, widest letter.
-    const auto colon = t.find(": ");
-    if (entry.wrap && colon != std::string::npos && t.find('.') == std::string::npos && entry.h >= 54)
-        out = t.substr(0U, colon + 2U) +
-              std::string(t.size() - colon - 2U, widestOf("ACDEFHJKMNPQRTUVWXYacdefhjkmnpqrtuvwxy3479"));
-    return out;
+    CHECK(value || user, "undeclared dynamic field %s", entry.shape.c_str());
+    if (value && user) return entry.cls;
+    return value ? 'V' : 'U';
 }
 
 static unsigned lastFixedLines, lastFixedSize;
 
 // Renders one text command alone and proves: the font follows the rule, every
 // line is inside the rectangle and the rectangle height, and no visible pixel
-// is lost (the frame holds exactly the pixels of the lines drawn alone).
-static void checkEntry(const InventoryEntry& entry, const std::string& text, const char* what) {
+// is lost (the frame holds exactly the pixels of the lines drawn alone). For user
+// data the fixed label (the text up to the first ": ") has to be visible in full,
+// nothing may be drawn outside the rectangle, and the value may end at the field end.
+static void checkEntry(const InventoryEntry& entry, bool user) {
+    const std::string& text = entry.text;
     RepresentativeScreen frame;
     frame.workspace.page = FermentationUiPage::StopDialog;
     const bool fitted = entry.kind == "T";
@@ -593,36 +582,31 @@ static void checkEntry(const InventoryEntry& entry, const std::string& text, con
                        ThemeToken::TextPrimary, ThemeToken::Canvas, text, {}, entry.wrap}};
     ActiveWidgets widgets;
     lv_obj_clean(root);
-    CHECK(widgets.synchronize(root, frame), "sync %s %s", what, entry.page.c_str());
+    CHECK(widgets.synchronize(root, frame), "sync %s", entry.page.c_str());
     auto* label = lv_obj_get_child(root, 1);
     const auto* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
     const bool small = font == &lv_font_montserrat_12;
-    CHECK(small || font == LV_FONT_DEFAULT, "font of %s", what);
-    CHECK(fitted || !small, "plain text %s %s in the small font", what, entry.page.c_str());
-    const auto pad = lv_obj_get_style_pad_top(label, LV_PART_MAIN);
-    CHECK(pad == 0, "inset %s", what);
+    CHECK(small || font == LV_FONT_DEFAULT, "font of %s", entry.page.c_str());
+    CHECK(fitted || !small, "plain text %s in the small font", entry.page.c_str());
+    CHECK(lv_obj_get_style_pad_top(label, LV_PART_MAIN) == 0, "inset %s", entry.page.c_str());
     lv_point_t size{};
     lv_text_get_size(&size, text.c_str(), font, 0, 0, entry.w, LV_TEXT_FLAG_NONE);
     const auto lineHeight = lv_font_get_line_height(font);
-    // The SoftAP SSID is derived from the device name (user data, up to 28
-    // bytes): its label stays visible and the value may end at the field end.
-    const bool truncatable = entry.wrap && entry.page == "Seite22" && entry.y == 72;
-    const int fieldLines = std::max<int>(1, entry.h / lineHeight);
-    const int lines = std::min(static_cast<int>(size.y / lineHeight), truncatable ? fieldLines : 1000);
+    const int fieldLines = std::max<int>(1, entry.h / lv_font_get_line_height(LV_FONT_DEFAULT));
+    const int lines = std::min(static_cast<int>(size.y / lineHeight), user ? fieldLines : 1000);
     CHECK(lines >= 1 && lines * lineHeight <= std::max<int>(entry.h, lv_font_get_line_height(LV_FONT_DEFAULT)),
-          "%s %s %s: %d lines of %d px in %d px (%dx%d \"%s\")", what, entry.page.c_str(), entry.locale.c_str(), lines,
+          "%s %s: %d lines of %d px in %d px (%dx%d \"%s\")", entry.page.c_str(), entry.locale.c_str(), lines,
           lineHeight, entry.h, entry.x, entry.y, text.c_str());
-    if (!entry.wrap)
-        CHECK(lines == 1, "%s %s %s wraps without wrap flag: \"%s\"", what, entry.page.c_str(), entry.locale.c_str(),
-              text.c_str());
-    // Ink of every line in the rectangle width.
+    if (!entry.wrap && !user)
+        CHECK(static_cast<int>(size.y / lineHeight) == 1, "%s %s wraps without wrap flag: \"%s\"", entry.page.c_str(),
+              entry.locale.c_str(), text.c_str());
     std::vector<std::string> shown;
     {
         lv_text_attributes_t attributes;
         lv_text_attributes_init(&attributes);
         attributes.max_width = entry.w;
         std::size_t start = 0U;
-        while (start < text.size() && static_cast<int>(shown.size()) < lines) {
+        while (start < text.size() && static_cast<int>(shown.size()) < (user ? fieldLines : 1000)) {
             const auto length = lv_text_get_next_line(text.c_str() + start, LV_TEXT_LEN_MAX, font, nullptr, &attributes);
             auto line = text.substr(start, length);
             while (!line.empty() && line.back() == ' ') line.pop_back();
@@ -633,16 +617,26 @@ static void checkEntry(const InventoryEntry& entry, const std::string& text, con
     for (const auto& line : shown) {
         int left = 0, right = 0;
         inkExtent(line, font, left, right);
-        // A glyph box may start 1 px left of its origin without a lit pixel;
-        // the pixel comparison below is the authority on the left edge.
-        CHECK(left >= -2 && right <= entry.w, "%s %s %s ink %d..%d of %d px in \"%s\"", what, entry.page.c_str(),
+        // A glyph box may start 1 px left of its origin without a lit pixel; the pixel
+        // comparison below is the authority on the left edge.
+        CHECK(left >= -2 && (user || right <= entry.w), "%s %s ink %d..%d of %d px in \"%s\"", entry.page.c_str(),
               entry.locale.c_str(), left, right, entry.w, line.c_str());
+    }
+    if (user) {
+        // The fixed label in full: the text up to and including the first ": ".
+        const auto colon = text.find(": ");
+        if (colon != std::string::npos) {
+            int left = 0, right = 0;
+            inkExtent(text.substr(0U, colon + 1U), font, left, right);
+            CHECK(right <= entry.w, "%s %s label \"%s\" ink %d of %d px", entry.page.c_str(), entry.locale.c_str(),
+                  text.substr(0U, colon + 1U).c_str(), right, entry.w);
+        }
     }
     render();
     const auto background = panel565(ThemeToken::Canvas);
     const auto total = litPixels(0, 0, kWidth, kHeight, background);
     const auto inRect = litPixels(entry.x, entry.y, entry.x + entry.w, entry.y + entry.h, background);
-    CHECK(total == inRect, "%s %s %s: pixels outside the rectangle", what, entry.page.c_str(), entry.locale.c_str());
+    CHECK(total == inRect, "%s %s: pixels outside the rectangle", entry.page.c_str(), entry.locale.c_str());
     unsigned reference = 0U;
     for (const auto& line : shown) {
         lv_obj_clean(root);
@@ -658,7 +652,7 @@ static void checkEntry(const InventoryEntry& entry, const std::string& text, con
         render();
         reference += litPixels(0, 0, kWidth, kHeight, background);
     }
-    CHECK(truncatable ? total >= reference : reference == total, "%s %s %s clipped: %u of %u pixels in \"%s\"", what, entry.page.c_str(),
+    CHECK(user ? total >= reference : reference == total, "%s %s clipped: %u of %u pixels in \"%s\"", entry.page.c_str(),
           entry.locale.c_str(), total, reference, text.c_str());
     lastFixedLines = static_cast<unsigned>(lines);
     lastFixedSize = small ? 12U : 14U;
@@ -666,37 +660,111 @@ static void checkEntry(const InventoryEntry& entry, const std::string& text, con
 }
 
 static void checkFixedTexts() {
-    unsigned entries = 0U, fixedChecked = 0U, worst = 0U, small = 0U, multi = 0U, fitted = 0U;
-    std::set<std::string> printed;
+    unsigned fixedEntries = 0U, small = 0U, multi = 0U, fitted = 0U, values = 0U, users = 0U;
+    std::set<std::string> printed, reachedFields;
     for (const char* raw : kInventory) {
-        const auto entry = parseEntry(raw);
-        checkEntry(entry, entry.text, "sample");
-        ++entries;
+        const auto entry = parseEntry(raw, false);
+        checkEntry(entry, false);
+        ++fixedEntries;
         fitted += entry.kind == "T";
-        if (entry.cls == "F") ++fixedChecked;
         small += lastFixedSize == 12U;
         multi += lastFixedLines > 1U;
-        const bool notable = lastFixedSize == 12U || lastFixedLines > 1U;
-        const auto lines = lastFixedLines;
-        const auto size = lastFixedSize;
-        if (entry.cls == "D") {
-            const auto text = worstCase(entry);
-            if (text != entry.text) {
-                checkEntry(entry, text, "worst case");
-                ++worst;
-            }
-        }
-        if (notable) {
+        if (lastFixedSize == 12U || lastFixedLines > 1U) {
             const auto key = entry.page + entry.locale + entry.text;
             if (printed.insert(key).second)
                 std::printf("fest %-7s %s %s M%u %u Zeile(n) %dx%d \"%s\"\n", entry.page.c_str(), entry.locale.c_str(),
-                            entry.kind.c_str(), size, lines, entry.w, entry.h, entry.text.c_str());
+                            entry.kind.c_str(), lastFixedSize, lastFixedLines, entry.w, entry.h, entry.text.c_str());
         }
     }
+    for (const char* raw : kWorstCases) {
+        const auto entry = parseEntry(raw, true);
+        const char kind = declaredKind(entry);
+        checkEntry(entry, kind == 'U');
+        (kind == 'U' ? users : values) += 1U;
+        reachedFields.insert(std::string(1U, kind) + "|" + entry.shape);
+    }
+    // The value edit candidate has at most kMaxValueEditCharacters (8) keypad characters before the
+    // unit; the widest digit and the unit are measured in its rectangle.
+    {
+        InventoryEntry candidate;
+        candidate.page = "Seite25";
+        candidate.locale = "de";
+        candidate.kind = "N";
+        candidate.x = 120;
+        candidate.y = 40;
+        candidate.w = 192;
+        candidate.h = 18;
+        candidate.shape = "120|192|18|0";
+        candidate.text = std::string(8U, '8') + " min";
+        checkEntry(candidate, false);
+    }
+    for (const auto& field : kDynamicFields)
+        CHECK(reachedFields.count(std::string(1U, field.kind) + "|" + field.shape) == 1U,
+              "dynamic field %s not measured", field.shape);
     std::printf(
-        "PASS: %u Textbefehle (%u feste Texte, %u mit dynamischem Anteil, davon %u zusaetzlich im unguenstigsten Fall), "
+        "PASS: %u feste Texte, %zu dynamische Felder (%u Werte im ungünstigsten Fall, %u Nutzerdaten mit sichtbarer Beschriftung), "
         "%u als FittedText, %u in Montserrat 12, %u mehrzeilig\n",
-        entries, fixedChecked, entries - fixedChecked, worst, fitted, small, multi);
+        fixedEntries, std::size(kDynamicFields), values, users, fitted, small, multi);
+}
+
+// ---- T222-13 / Plan §7: LVGL pool of the largest pages before and after C4 ----------
+// The same frame is built twice with the production widget code: as the model produces it, and
+// with every FittedText drawn as the plain Text it was before C4 (no font and inset styles).
+static std::size_t poolOfFrame(const RepresentativeScreen& screen) {
+    lv_obj_clean(root);
+    ActiveWidgets widgets;
+    const auto base = poolUsed();
+    CHECK(widgets.synchronize(root, screen), "pool frame sync");
+    const auto used = poolUsed() - base;
+    lv_obj_clean(root);
+    return used;
+}
+
+static void checkPoolComparison() {
+    const auto packs = fermentation::makeFermentationUiTextPacks();
+    struct Scenario {
+        const char* name;
+        fermentation::FermentationUiPage page;
+        bool accessPoint;
+    };
+    const Scenario scenarios[] = {{"Texteingabe (groesste Seite)", FermentationUiPage::TextEdit, false},
+                                  {"Diagnose", FermentationUiPage::Diagnostics, false},
+                                  {"WLAN mit Zugangsdaten", FermentationUiPage::HeaderNetwork, true},
+                                  {"Technik", FermentationUiPage::Technical, false},
+                                  {"Home", FermentationUiPage::Home, false}};
+    std::size_t largest = 0U;
+    for (const auto& scenario : scenarios) {
+        for (const char* locale : kLocales) {
+            auto snapshot = homeSnapshot(device_platform::SensorQuality::Valid, false, true, 21.5);
+            fermentation::FermentationTouchWorkspace workspace;
+            workspace.setPage(scenario.page);
+            device_platform::NetworkAccessPointInfo accessPoint;
+            accessPoint.ssid = "Fermentationsschrank";
+            accessPoint.password = "ACDEFHJKMNPQRTU3";
+            accessPoint.ipv4Address = 0x0104A8C0U;
+            auto screen = makeRepresentativeScreen(
+                snapshot, workspace, packs, device_platform::LocaleId{locale}, std::nullopt, nullptr,
+                device_platform::DeviceUiNetworkStatus::Connected, {},
+                scenario.accessPoint ? std::optional<device_platform::NetworkAccessPointInfo>{accessPoint}
+                                     : std::nullopt);
+            const auto after = poolOfFrame(screen);
+            unsigned fitted = 0U;
+            for (auto& command : screen.commands) {
+                if (command.kind == ScreenDrawKind::FittedText) {
+                    command.kind = ScreenDrawKind::Text;
+                    command.wrapText = false;
+                    ++fitted;
+                }
+            }
+            const auto before = poolOfFrame(screen);
+            largest = std::max(largest, after);
+            if (std::strcmp(locale, "de") == 0)
+                std::printf("pool %-30s %zu Befehle, %u FittedText: vor C4 %zu B, nach C4 %zu B, Differenz %zd B (Host)\n",
+                            scenario.name, screen.commands.size(), fitted, before, after,
+                            static_cast<std::ptrdiff_t>(after) - static_cast<std::ptrdiff_t>(before));
+        }
+    }
+    std::printf("PASS: LVGL-Pool-Vergleich vor und nach C4 am Host, groesster Frame %zu B\n", largest);
 }
 
 static void run(const std::string& out) {
@@ -711,6 +779,7 @@ static void run(const std::string& out) {
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0U);
     checkSlotLabels(out);
     checkFixedTexts();
+    checkPoolComparison();
     checkHome(out);
     checkUpdatesAndRetry();
 }

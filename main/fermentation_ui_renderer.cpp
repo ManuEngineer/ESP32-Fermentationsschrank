@@ -201,6 +201,21 @@ void addFittedText(std::vector<ScreenDrawCommand>& commands,
                         true});
 }
 
+// Composed fixed text (labels and texts of the packs) with the fit rule of
+// ScreenDrawKind::FittedText.
+void addFittedRawText(std::vector<ScreenDrawCommand>& commands,
+                      device_platform::DisplayRect rect, std::string text,
+                      device_platform::ThemeToken token,
+                      device_platform::ThemeToken background) {
+    commands.push_back({ScreenDrawKind::FittedText,
+                        rect,
+                        token,
+                        background,
+                        std::move(text),
+                        {},
+                        true});
+}
+
 void addRawText(std::vector<ScreenDrawCommand>& commands,
                 device_platform::DisplayRect rect, std::string text,
                 device_platform::ThemeToken token,
@@ -1202,14 +1217,15 @@ RepresentativeScreen makeRepresentativeScreen(
                         : device_platform::ThemeToken::TextPrimary,
                     device_platform::ThemeToken::Surface);
                 if (message.acousticMuted || message.acknowledged) {
-                    addText(commands, textPacks, locale,
-                            fermentationTextKey(message.acousticMuted
-                                                    ? "message-muted"
-                                                    : "message-acknowledged"),
-                            {212U, textTop, 96U,
-                             RepresentativeScreen::kTextLineHeight},
-                            device_platform::ThemeToken::TextSecondary,
-                            device_platform::ThemeToken::Surface);
+                    addFittedText(
+                        commands, textPacks, locale,
+                        fermentationTextKey(message.acousticMuted
+                                                ? "message-muted"
+                                                : "message-acknowledged"),
+                        {212U, textTop, 96U,
+                         RepresentativeScreen::kTextLineHeight},
+                        device_platform::ThemeToken::TextSecondary,
+                        device_platform::ThemeToken::Surface);
                 }
             }
         } else if (screen.workspace.page == FermentationUiPage::MessageDetail &&
@@ -1398,18 +1414,25 @@ RepresentativeScreen makeRepresentativeScreen(
                          ? resolve(textPacks, locale, *row.valueKey).value
                          : row.text) +
                     (row.changed ? " *" : "");
-                addRawText(commands,
-                           {12U,
-                            static_cast<std::uint16_t>(
-                                top + (kContentRowHeight -
-                                       RepresentativeScreen::kTextLineHeight) /
-                                          2U),
-                            236U, RepresentativeScreen::kTextLineHeight},
-                           std::move(text),
-                           row.changed
-                               ? device_platform::ThemeToken::PrimaryAction
-                               : device_platform::ThemeToken::TextPrimary,
-                           device_platform::ThemeToken::Surface);
+                const device_platform::DisplayRect textRect{
+                    12U,
+                    static_cast<std::uint16_t>(
+                        top + (kContentRowHeight -
+                               RepresentativeScreen::kTextLineHeight) /
+                                  2U),
+                    236U, RepresentativeScreen::kTextLineHeight};
+                const auto token =
+                    row.changed ? device_platform::ThemeToken::PrimaryAction
+                                : device_platform::ThemeToken::TextPrimary;
+                // Rows whose value is a text of the packs are fixed texts and
+                // fit their rectangle; names, notes and numbers are data.
+                if (row.valueKey.has_value()) {
+                    addFittedRawText(commands, textRect, std::move(text), token,
+                                     device_platform::ThemeToken::Surface);
+                } else {
+                    addRawText(commands, textRect, std::move(text), token,
+                               device_platform::ThemeToken::Surface);
+                }
             }
             drawPagerButtons(edit.rowCount > kFermentationUiListVisibleRows);
         } else if (screen.workspace.pinEntry.has_value()) {
@@ -1787,7 +1810,8 @@ RepresentativeScreen makeRepresentativeScreen(
                      screen.workspace.programList.empty() &&
                              screen.workspace.page !=
                                  FermentationUiPage::HeaderLanguage &&
-                             !screen.workspace.programSummary.has_value()
+                             !screen.workspace.programSummary.has_value() &&
+                             !screen.workspace.settings.has_value()
                          ? std::uint16_t{128U}
                          : kListReasonTop,
                      304U, RepresentativeScreen::kTextLineHeight},
