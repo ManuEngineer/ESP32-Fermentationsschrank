@@ -1,6 +1,11 @@
 # HW-222-01 – Anzeigeabnahme #222: Ablauf, Checkliste und Protokoll
 
-**Stand 2026-12-06: Lauf 1 am Gerät durchgeführt (Image `9ac9fc8`), Ergebnis `FAIL`/offen wegen abgeschnittener fester Texte ausserhalb der unteren Tasten (siehe §9); nach der Planerweiterung wird die Abnahme als Lauf 2 wiederholt.** `ACTUATOR_RELEASE=NO`.
+**Stand 2026-12-06: Lauf 1 am Gerät durchgeführt (Image `9ac9fc8`); Ergebnis `FAIL`/offen:** abgeschnittene feste Texte ausserhalb der unteren Tasten, ausserdem zwei Abbruchkriterien des Ablaufs ausgelöst bzw. überschritten (§9). Nach der Planerweiterung (Rev. 3, noch nicht freigegeben) wird die Abnahme als Lauf 2 wiederholt. `ACTUATOR_RELEASE=NO`.
+
+**Lesehinweis.** §1 bis §7 beschreiben den **geplanten Ablauf** (Stand 2026-12-05, unverändert
+erhalten, deshalb stehen dort Aussagen wie „der Agent hat weder geflasht noch den Port
+geöffnet“ im Zustand vor dem Lauf). Die **tatsächliche Durchführung** und ihre Abweichungen
+stehen in §8 (Protokoll) und §9 (Ergebnis Lauf 1).
 
 ## 1. Bindung
 
@@ -27,7 +32,7 @@ Sicherung ausserhalb des Repositorys: `../hw-evidence-pr223/hw-222-01/` (App, EL
 Partitionstabelle, `sdkconfig`, Skripte), `SHA256SUMS`
 `d8374ad77da681a56a824e9c25d0c7f2289e3392c35e39007fe3ef916cc43318`.
 
-## 3. Zuständigkeit und Vorbedingungen
+## 3. Zuständigkeit und Vorbedingungen (geplanter Ablauf; Durchführung siehe §9)
 
 Der zuletzt dokumentierte Aufbau ist der **integrierte** 12-V-Aufbau (Lüfter und
 BTS7960-Logik angeschlossen, Peltier-Leistung nicht angeschlossen) und vom Owner als
@@ -49,7 +54,7 @@ Vor dem Flash fragt das Skript ab und hält fest:
 Keine Änderung an Verkabelung, Leistungspfad, Schutzparametern oder Aktorsteuerung, keine
 Konsolenbefehle, keine Web-Anmeldung, keine physische Fehlerinjektion.
 
-## 4. Durchführung
+## 4. Durchführung (geplanter Ablauf; tatsächliche Durchführung siehe §9)
 
 Voraussetzung: ESP-IDF-Python mit `esptool` und `pyserial`, FT232 `A05B06CL`.
 
@@ -153,7 +158,8 @@ gleichgesetzt. Auswertung mit `analyze.py` aus der Sicherung.
 Sonstige Abweichung ohne Verletzung der Akzeptanzkriterien: `FOLLOW-UP`. Ownerentscheid
 2026-12-06 (Lauf 1): abgeschnittene feste Texte ausserhalb der Tasten sind kein Follow-up,
 sondern gehören in #222 (E7, Plan Rev. 3). Eine durch den
-Sprachwechsel geänderte Prüfsumme ist erwartet. Ohne Nachweis kein `PASS`.
+Sprachwechsel geänderte Prüfsumme von `state_store` war als Erwartung geplant, ist aber kein
+Integritätsnachweis. Ohne Nachweis kein `PASS`.
 
 ## 8. Ergebnisprotokoll
 
@@ -161,11 +167,12 @@ Sprachwechsel geänderte Prüfsumme ist erwartet. Ohne Nachweis kein `PASS`.
 |---|---|---|---|
 | P1 | Angaben nach §3 vor dem Flash | `authorization.txt` | `DONE_WITH_DEVIATION` (Agent flasht auf Ownerwunsch, nur dieser Lauf; Whitescreen-Prüfung nicht als bestanden gewertet) |
 | P2 | Partitionstabelle, App-only-Flash, `verify-flash` | `write.log`, `verify.log` | `PASS` (Digest stimmt, 1853904 B ab 0x10000) |
-| P3 | Unberührte Boots, keine Abbruchkriterien, App-Version `9ac9fc8`, Prüfsummen unverändert | `boot1.log`, `boot2.log`, `persist-*.sha` | `PARTIAL`: keine `E`/Panic, App-Version `9ac9fc8`; `state_store` unverändert, `nvs` geändert (siehe §9) |
+| P3 | Unberührte Boots, keine Abbruchkriterien, App-Version `9ac9fc8`, Prüfsummen unverändert | `boot1.log`, `boot2.log`, `persist-*.sha` | `NOT_MET`: in den Boot-Logs keine `E`-Zeilen und keine Panic, App-Version `9ac9fc8`; aber `PERSIST_CHANGED` (`nvs`) ausgelöst, Fortsetzung nur auf Ownerentscheid (siehe §9) |
 | P4 | Home DE/EN/ES: zwei Kacheln, Rollen, leere Warnzeilen, kein Kühlkörperwert | Fotos (lokal, nicht im Repository) | `PASS (Owner-Beobachtung, Fotos unvollständig)`: „alles passt, nichts Falsches gefunden“ |
 | P5 | Zugängliche Seiten: Tasten vollständig und lesbar, beide Schriften, zweizeilige Tasten | Fotos, Urteil | `PASS (Owner-Beobachtung)` für die unteren Tasten; `FAIL` für feste Texte ausserhalb der Tasten (WLAN-Seite DE, siehe §9) |
-| P6 | Normale Touchbedienung | Beobachtung, `touch.log` | `PASS (Owner-Beobachtung)`, 890 Heartbeat-Zeilen, kein Abbruchkriterium |
-| P7 | Ressourcen- und Render-Telemetrie | Logs, Auswertung | `DONE`, siehe §9 |
+| P6 | Normale Touchbedienung | Beobachtung, `touch.log` | `PASS (Owner-Beobachtung)` nur zur Bedienbarkeit; sagt nichts über die Abbruchkriterien |
+| P6a | Abbruchkriterium Heartbeat-Lücke über 3000 ms (§4) | `touch.log`, `analyze.py` | `NOT_MET`: 3980 ms in der Sitzung bei 216–220 s; erst bei der nachträglichen Auswertung festgestellt, Sitzung lief zu Ende; Ursache offen |
+| P7 | Ressourcen- und Render-Telemetrie | Logs, Auswertung | `DONE` (Messwerte siehe §9; keine Bewertung gegen S10 für die Sitzung) |
 | P8 | Veraltet/Fehler/Wiederkehr und Kühlkörperzeile am Gerät | nur bei gelieferter Beobachtung | `NOT_RUN` |
 | P9 | Lauf- und Recovery-abhängige Seiten am Gerät | – | `NOT_RUN` |
 
@@ -174,8 +181,9 @@ Sprachwechsel geänderte Prüfsumme ist erwartet. Ohne Nachweis kein `PASS`.
 Sicherung ausserhalb des Repositorys: `hw-evidence-pr223/hw-222-01/` (Flash `20261206-103049-flash`,
 Sitzung `20261206-111141-session`, je mit `SHA256SUMS`).
 
-**Durchführung.** Owner bedient und beobachtet, Agent flasht und schreibt mit
-(Abweichung von §3, ausdrücklich nur für diesen Lauf). Beobachtungsreihenfolge laut Owner:
+**Durchführung (tatsächlich).** Owner bedient und beobachtet, Agent flasht und schreibt mit
+(Abweichung von §3, ausdrücklich nur für diesen Lauf; der Owner trat dabei an die Stelle der
+Fachperson). Beobachtungsreihenfolge laut Owner:
 zuerst Produkt erhitzt, dann Kühlkörper abkühlen lassen, dann Schrank erhitzt. Nicht von allem
 wurden Fotos gemacht.
 
@@ -189,25 +197,46 @@ Texte ausserhalb der unteren Tasten werden in einzelnen Sprachen abgeschnitten, 
 unteren Tasten ab. Die Erweiterung steht in Plan Rev. 3; erst danach wird am Gerät erneut
 geprüft (Lauf 2).
 
-**Telemetrie (`analyze.py`).**
+**Abbruchkriterien aus §4, Bewertung Lauf 1** (nur, was in den vorhandenen Logs und Protokollen
+belegt ist; keine rückwirkende Erfüllung):
+
+| Kriterium | Lauf 1 |
+|---|---|
+| Whitescreen | Vorprüfung nicht als bestanden gewertet (Ownerangabe in `authorization.txt`); im Lauf vom Owner als „Display bisher normal“ gemeldet (Chat, nicht protokolliert) |
+| Panic/WDT/Abort/Backtrace | in Boot- und Sitzungslogs nicht gefunden (`analyze.py`) |
+| unerwartete `E`-Zeilen | in Boot- und Sitzungslogs nicht gefunden |
+| Ausgangsaktivität, Plausibilität der Rohwerte | nicht gesondert ausgewertet (Sampler lief, `fault=0x0000`, `run_active=0`) |
+| Partitionstabelle | Vergleich im Skript, kein Abbruch |
+| Prüfsummenänderung ohne Bedienung | **ausgelöst**: `PERSIST_CHANGED` beim ersten Boot (`nvs`); das Skript brach ab, der Owner entschied nach der Prüfung, mit der Sitzung fortzufahren (separate Ownerentscheidung, kein `PASS` des Kriteriums) |
+| Heartbeat-Lücke über 3000 ms | **überschritten**: 3980 ms in der Sitzung (nur dort; Boots maximal 1050 ms); die Sitzung wurde nicht abgebrochen, weil die Lücke erst nachträglich auffiel; Ursache offen |
+
+**Telemetrie (`analyze.py`; die Spalte „Max“ der Auswertung ist der grösste Abstand).**
 
 | Messpunkt | Wert |
 |---|---|
 | Boot 1 (unberührt, 299 s) | Heap-Tiefststand 22720 B, grösster Block 29696 B, Stack-Reserve 7376 B, LVGL-Peak 14028 B (S10: 13844 B), Heartbeat Median/p95/Max 1000/1010/1050 ms |
 | Sitzung (899 s, 444 Projektionen, 89 Widget-Rebuilds, 0 Wurzel-Invalidierungen) | Heap-Tiefststand 17116 B, grösster Block 20480 B, Stack-Reserve 5600 B, LVGL-Peak 16504 B (29 %, Fragmentierung 15 %), Heartbeat Median/p95 1000/1010 ms |
-| Abbruch/Fehler | 0 `E`-Zeilen, 0 Panic, `ui_skipped_low_memory` 0, `fault=0x0000`, `run_active=0` |
-| Auffälligkeit | ein Heartbeat-Abstand von 3980 ms bei 216–220 s (Uptime 215997 → 219975 ms, also drei fehlende Zeilen beim 1000-ms-Takt), weitere neun von 1110–1240 ms. Das Log unterscheidet nicht zwischen einer Verzögerung der Heartbeat-Aufgabe und einer Lücke im Mitschnitt; der nächste Tastendruck liegt erst bei 221,2 s, ein Zusammenhang mit einer Seite ist nicht belegt. Zuordnung in Lauf 2 über ein Bedienprotokoll (Plan T222-14); dem Owner als offene Beobachtung gemeldet |
+| Fehler | 0 `E`-Zeilen, 0 Panic, `ui_skipped_low_memory` 0 |
+| Heartbeat-Lücke | 3980 ms bei 216–220 s (Uptime 215997 → 219975 ms), weitere neun von 1110 bis 1240 ms. Aus dem Log nicht unterscheidbar, ob die Heartbeat-Aufgabe verzögert war oder Zeilen im Mitschnitt fehlen (bei 1000-ms-Takt fehlen drei Zeilen); der nächste Tastendruck liegt erst bei 221,2 s; ein Zusammenhang mit einer Seite ist nicht belegt. Zuordnung in Lauf 2 über ein Bedienprotokoll (Plan T222-14) |
 
-Die Sitzungswerte sind wegen der Bedienung (Sprachwechsel, viele Rebuilds) nicht mit S10
-vergleichbar und werden nicht mit Hostwerten gleichgesetzt. Die Stack-Reserve 5600 B liegt über
-den in #192 vom Owner akzeptierten 5432 B.
+Die Sitzungswerte sind wegen der Bedienung nicht mit S10 vergleichbar und werden nicht mit
+Hostwerten gleichgesetzt. Die Stack-Reserve 5600 B liegt über den in #192 vom Owner
+akzeptierten 5432 B.
 
-**Persistenz.** `state_store` nach dem Flash unverändert (`f6d3bc9a…`), nach der Sitzung
-geändert (`1c788223…`, erwartet durch Sprachwechsel; Inhalt nicht dekodiert). `nvs` änderte sich
-beim ersten Boot (`9dc78001…` → `3c3707c8…`, danach stabil): die PHY-Kalibrierdaten des
-WLAN-Treibers werden beim ersten Boot der neuen App geschrieben. Das Abbruchkriterium
-`PERSIST_CHANGED` des Skripts wurde dadurch ausgelöst; der Owner entschied nach der Prüfung
-weiterzumachen. Das Kriterium „Prüfsummen unverändert“ ist damit nicht erfüllt.
+**Persistenz.** Prüfsummen vor dem Flash `nvs` `9dc78001…`, `state_store` `f6d3bc9a…`; nach den
+beiden unberührten Boots `nvs` `3c3707c8…`, `state_store` unverändert; nach der Sitzung `nvs`
+unverändert, `state_store` `1c788223…`. Der Boot-Log zeigt beim ersten Boot
+„phy_init: Saving new calibration data …“ (`boot1.log`, im zweiten Boot nicht mehr); das ist mit
+der `nvs`-Änderung vereinbar, der Inhalt wurde aber nicht dekodiert, die Ursache bleibt daher
+eine plausible Erklärung. Die `state_store`-Änderung fällt in die Bediensitzung (Owner
+wechselte laut Chat die Sprache); ein Logeintrag dazu liegt nicht vor, der Inhalt wurde nicht
+dekodiert, die Ursache ist ebenfalls nur plausibel. Geänderte Prüfsummen sind kein
+Integritätsnachweis; der Zustand des Geräts vor und nach dem Lauf wurde nicht anderweitig
+belegt.
+
+**Gesamtergebnis Lauf 1:** `FAIL`/offen. Gründe: abgeschnittene feste Texte (Befund oben),
+ausgelöstes `PERSIST_CHANGED`, überschrittene Heartbeat-Grenze. Eine Wiederholung als Lauf 2
+folgt auf das Image nach C4 mit eigener Freigabe.
 
 **Nicht geprüft am Gerät (`NOT_RUN`).** Veraltet/Fehler/Wiederkehr, sichtbare Kühlkörper-Warnzeile,
 Lauf- und Recovery-abhängige Seiten, STOP-Dialog, Rohwert-Seiten, Programmstart.

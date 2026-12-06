@@ -1,8 +1,11 @@
 # Issue #222 – Home und untere Tasten: Evidence (C1–C3)
 
-**Statusstand 2026-12-05.** Freigegebener Plan:
-[Revision 2](../../tasks/issue-222-home-role-tiles-plan.md) auf
-`2e9b1a19962c4b05bbfa484b8558790e10cd6b7f` (unverändert).
+**Statusstand 2026-12-06.** Die digitalen Nachweise unten gelten historisch für C1 bis C3
+(Stand `66e98f6`). Freigegebener Plan:
+[Revision 2](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/2e9b1a19962c4b05bbfa484b8558790e10cd6b7f/docs/tasks/issue-222-home-role-tiles-plan.md)
+auf `2e9b1a19962c4b05bbfa484b8558790e10cd6b7f`. [Revision 3](../../tasks/issue-222-home-role-tiles-plan.md)
+(E7, C4) ist **noch nicht freigegeben**; sie ändert diese Nachweise nicht, C4 ist nicht
+umgesetzt. Gerätelauf 1 (`HW-222-01`) ist `FAIL`/offen.
 
 | Gegenstand | Stand |
 |---|---|
@@ -12,7 +15,7 @@
 | Darstellungsnachweis mit gebautem LVGL (T222-10) | `PASS` am Host |
 | Profile und Trial-Build (T222-11) | `PASS` auf `9ac9fc8` |
 | Independent Full Review | `PASS`, `OPEN_BLOCKERS=0` auf `66e98f6b85c3b46f5635a012c4e24a1b057842a8` (laut Owner-Auftrag „Anzeigeabnahme“) |
-| Gerätenachweis `HW-222-01` | vorbereitet, `NOT_RUN`: [Ablauf, Checkliste und Protokoll](HW222_ABNAHME.md) (kein Flash, kein Portzugriff) |
+| Gerätenachweis `HW-222-01` | Lauf 1 am 2026-12-06 (Image `9ac9fc8`): `FAIL`/offen – abgeschnittene feste Texte ausserhalb der Tasten, `PERSIST_CHANGED` beim ersten Boot (Fortsetzung auf Ownerentscheid), Heartbeat-Abstand 3980 ms über der Grenze von 3000 ms; Home und untere Tasten laut Owner ohne Befund (Fotos unvollständig). [Ablauf, Checkliste und Protokoll](HW222_ABNAHME.md) (§8, §9) |
 | Pre-Ready | `NOT_RUN` |
 | Aktoren | `ACTUATOR_RELEASE=NO`; keine Änderung an Regelung, Safety, Sensorqualität, Persistenz oder Web |
 
@@ -115,8 +118,9 @@ erzeugt ist. Ein Clean-Room-Build ist nicht betroffen.
 
 - Gerätenachweis (`HW-222-01`): Lauf 1 am 2026-12-06 mit dem Image `db7a1735…` ist
   protokolliert ([HW222_ABNAHME §9](HW222_ABNAHME.md)): Home und untere Tasten ohne Befund laut
-  Owner, aber abgeschnittene feste Texte ausserhalb der Tasten (Plan Rev. 3, E7). Das Ergebnis
-  bleibt offen bis Lauf 2 mit dem Image nach C4. Lauf- und Recovery-abhängige Seiten wie der
+  Owner, aber abgeschnittene feste Texte ausserhalb der Tasten (Plan Rev. 3, E7, noch nicht
+  freigegeben); zwei Abbruchkriterien ausgelöst bzw. überschritten. Das Ergebnis bleibt offen
+  bis Lauf 2 mit dem Image nach C4. Lauf- und Recovery-abhängige Seiten wie der
   STOP-Dialog bleiben am Gerät `NOT_RUN`.
 - Pre-Ready nur auf Owneranweisung. Die schwere GitHub-CI ist
   wegen `sdkconfig.defaults` bei Ready Pflicht.
