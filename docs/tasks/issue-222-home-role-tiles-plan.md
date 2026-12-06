@@ -1,25 +1,29 @@
-# Issue #222 – Home: Schrank und Produkt, Kühlkörperwarnung, vollständige untere Tasten (Plan, Revision 2)
+# Issue #222 – Home: Schrank und Produkt, Kühlkörperwarnung, vollständige untere Tasten (Plan, Revision 3)
 
-Status: **Planrevision zur Ownerfreigabe der exakten Plan-SHA.** Die Entscheidungen E1 bis E6
-aus dem Workshop sind eingearbeitet; E6 erweitert den Scope auf alle unteren Tasten. Offen
-sind O1 bis O3 (§3.2). Keine Implementierung ohne Freigabe. `ACTUATOR_RELEASE=NO`.
+Status: **Planrevision zur Ownerfreigabe der exakten Plan-SHA.** Die Entscheidungen E1 bis E7
+sind eingearbeitet; E6 erweitert den Scope auf alle unteren Tasten, E7 (nach dem Gerätelauf
+HW-222-01, 2026-12-06) auf alle festen Texte aller Seiten. Revision 2 (SHA `2e9b1a1`, O1 bis O3
+angenommen) ist umgesetzt (C1 bis C3, Review `PASS`); diese Revision ergänzt nur C4 (§4.8)
+und beschreibt den Gerätenachweis neu. Offen ist nur O4 (§3.2). Keine Implementierung von C4
+ohne Freigabe. `ACTUATOR_RELEASE=NO`.
 
 ## 0. Kontextbaseline und Quellen
 
 ```text
 CONTEXT_BASELINE_BRANCH: main
 CONTEXT_BASELINE_SHA: fc326d0bcbbc2a22b8a306a2f3dc5552912ac0aa   (Merge PR #221)
-CONTEXT_HEAD_SHA: f2ed7e2acb08d9209147bc9fb15e9ab403f18fbd       (Plan Revision 1, nur docs/)
-CONTEXT_PLAN_SHA: NONE (noch keine Revision freigegeben)
+CONTEXT_HEAD_SHA: 90f75c8                                         (Umsetzung C1 bis C3, Rev. 2 freigegeben)
+CONTEXT_PLAN_SHA: 2e9b1a19962c4b05bbfa484b8558790e10cd6b7f       (Rev. 2, freigegeben; Rev. 3 wartet auf Freigabe)
 CONTEXT_REFRESH_MODE: INCREMENTAL
-CONTEXT_DELTA: Planänderungsauftrag nach Owner-Workshop; alle Belegungen der unteren Tasten
-               in fermentation_touch_workspace.cpp, Texttabellen, LVGL-Umbruch (9.6.0),
-               Web-Beschriftungen
+CONTEXT_DELTA: Gerätelauf HW-222-01 (2026-12-06): abgeschnittener fester Text auf der
+               WLAN-Seite (DE); Inventar aller festen Texte (Seiten x Zustände x DE/EN/ES)
+               gegen die Glyphentabellen von LVGL 9.6.0; Renderer-Rechtecke
 SOURCE_OF_TRUTH_CONFLICT: NONE (LOCAL_UI.md in dieser Revision nachgeführt)
 ```
 
 Quellen: [Issue #222](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/222),
-Planungsauftrag und Planänderungsauftrag nach Workshop (2026-12-05),
+Planungsauftrag und Planänderungsauftrag nach Workshop (2026-12-05), Ownerentscheid E7 im
+Chat (2026-12-06), [Gerätelauf 1](../audits/issue222/HW222_ABNAHME.md),
 [LOCAL_UI](../LOCAL_UI.md),
 [DEVICE_UI_ARCHITECTURE_DECISIONS](../DEVICE_UI_ARCHITECTURE_DECISIONS.md) (UI-13, UI-14),
 [Plan zu PR #221](r1-sensor-display-and-control-trial-plan.md) (S8a: Render-Trigger und
@@ -36,11 +40,14 @@ Ziel:
 2. Eine Störung des Kühlkörperfühlers erscheint auf Home als Warnzeile ohne Temperaturwert.
 3. **Alle Beschriftungen der vier unteren Tasten** sind auf allen lokalen Seiten und Zuständen
    in DE, EN und ES vollständig lesbar.
-4. `LOCAL_UI.md` und Issue #222 beschreiben diesen Umfang.
+4. **Alle festen Texte aller lokalen Seiten und Zustände** (Titel, Zeilen, Werte, Hinweise,
+   Tastaturtasten, Overlay) sind in DE/EN/ES vollständig sichtbar (E7).
+5. `LOCAL_UI.md` und Issue #222 beschreiben diesen Umfang.
 
 Nicht-Ziele: Änderungen an Sensorqualität, Regelung, Safety, Interlock, Persistenz, Web,
 Meldungsmodell, Diagnoseinhalten, Hitboxen, Navigation, Routing, Enabled-Logik,
-Bestätigungsschritten oder Aktionen; Seiteninhalte oberhalb der Tasten ausser Home;
+Bestätigungsschritten oder Aktionen; Wortlaut der Texte (E7 ändert nur Schrift, Umbruch und
+Rechtecke, keinen Text); Nutzerdaten (Programmnamen, Gerätename, SSID, Passwort, Zahlen);
 Layoutframework, weiteres Fontpaket, Lauftext, Scrollen, Auslassungszeichen oder
 Abschneiden; eine allgemeine Speicheroptimierung; Gerätearbeiten, Flash oder
 Aktorfreigabe. C0 aus PR #221 wird nicht neu eröffnet.
@@ -140,6 +147,37 @@ Textbreite 117 einzeilig in Montserrat 14, 23 zweizeilig in Montserrat 14, 12 ei
 verschiedene Aktionen denselben Text: „Confirmar“ (Bestätigen und Quittieren),
 „Restablecer“ (Werksreset und Zurücksetzen), „Ajustes“ (Einstellungen und WLAN-Setup).
 
+### 2.6 Feste Texte ausserhalb der Tasten (Befund aus Gerätelauf 1)
+
+Im Gerätelauf (Image `9ac9fc8`) fiel auf der WLAN-Seite in Deutsch ein abgeschnittener Text
+auf. Ein Inventar aller Textbefehle des Bildschirmmodells mit den echten Textpaketen gegen die
+Vorschubbreiten von Montserrat 14 (Planungsanalyse, 894 verschiedene Textbefehle) ergibt diese
+festen Texte, die breiter sind als ihr Rechteck. Durchlaufen wurden alle Seiten und
+Seitenzustände, alle 15 `ProcessState`, alle 7 `RecoveryViewMode`, alle `FactoryResetOutcome`,
+alle `ResetCause` und alle 7 `MessageCode` je Sprache; Schlüssel, die der Renderer an keiner
+Stelle zeichnet (z. B. `network-browser-setup`), sind ausgenommen. Einzeilige Rechtecke sind
+18 px hoch (eine Zeile). Zeilen mit Umbruch (SSID, Passwort) sind bewusst mehrzeilig; ihre
+Höhe lässt sich nur mit dem echten LVGL-Umbruch prüfen (T222-13), nicht mit der Näherung der
+Planung. Randfälle von 1 bis 2 px (Vorschub, nicht Tinte) klärt ebenfalls erst T222-13.
+
+| Seite / Zustand | Text (Sprache) | Rechteck | M14 / M12 (px) |
+|---|---|---|---|
+| Löschbestätigung (beide Stufen), Overlay-Warnung | „Wiederherstellung nur durch Werksreset“ (DE) | 240 × 18 | 303 / 245 |
+| ebenda | „Restaurar solo mediante restablecimiento de fabrica“ (ES) | 240 × 18 | 382 / 315 |
+| WLAN, ohne Zugangsdaten | „Zugangsdaten nicht verfuegbar“ (DE) | 184 × 18 | 234 / 191 |
+| ebenda | „Datos de acceso no disponibles“ (ES) | 184 × 18 | 229 / 189 |
+| Diagnose, Zeile „Zustand“, Prozesszustand und nicht bereit | „Anwendung nicht bereit“ (DE) | 160 × 18 | 180 / 147 |
+| ebenda | „Wiederanlauf-Pruefung“ (DE), „Evaluando recuperacion“ (ES), „Mantenimiento manual“ (ES) | 160 × 18 | 174 / 141; 177 / 147; 172 / 142 |
+| Technik, Zeilenname | „Aire del armario“ (ES) | 112 × 18 | 116 / 96 |
+| Titel Programmaktionen | „Acciones de recetas“ (ES) | 144 × 18 | 145 / 120 |
+| Titel Meldungsdetail | „Detalle del mensaje“ (ES) | 144 × 18 | 145 / 117 |
+| Titel Werteingabe | „Temp. objetivo“ (ES) | 104 × 18 | 106 / 89 |
+| Titel Texteingabe (Gerätename) | „Geraetename“ (DE) / „Device name“ (EN) / „Nombre equipo“ (ES) | 84 × 18 | 100 / 82; 95 / 79; 116 / 96 |
+| Tastatur, Taste „Leeren“ | „Leeren“ (DE) / „Limpiar“ (ES) | 50 × 18 | 51 / 41; 55 / 46 |
+
+Der Bestätigungs-Overlay zeichnet ausserdem den festen englischen Rohtext `cancel  confirm`
+(passt in der Breite, Beobachtung §7).
+
 ## 3. Entscheidungen
 
 ### 3.1 Ownerentscheide (entschieden)
@@ -153,6 +191,7 @@ verschiedene Aktionen denselben Text: „Confirmar“ (Bestätigen und Quittiere
 | E4 | Home-Rollenname „Schrank“ / „Cabinet“ / „Armario“, Produkt wie bisher; andere Seiten unverändert |
 | E5 | Kühlkörperwarnzeile „[Symbol] Kuehlkoerper: …“ in DE/EN/ES bei `Stale`, `Failed` oder nicht verfügbar; leer bei gültigem Wert oder frischem Rohwert; kein Temperaturwert |
 | E6 | **Scopeerweiterung:** alle unteren Tasten aller Seiten und Zustände in DE/EN/ES; kein separates Follow-up |
+| E7 | **Scopeerweiterung (Owner, 2026-12-06, nach Gerätelauf):** alle festen Texte aller Seiten und Zustände in DE/EN/ES vollständig sichtbar, unabhängig davon, ob sie zu einer Taste gehören; kein Follow-up. Der Plan wird erweitert und genau das nach der Anpassung am Gerät erneut geprüft |
 
 Mit E1–E5 bleibt kein UI-13-Konflikt für die neuen Zeilen: Farbe, Symbol und Text passen
 vollständig (§2.5, T222-10).
@@ -165,10 +204,13 @@ vollständig (§2.5, T222-10).
 | **O2** | DE `reset` „Zuruecksetzen“ (passt nicht) | **„Reset“**, wie in EN | „Zurueck-setzen“ (65/48 px) erhält das Wort, stellt aber „Zurueck-“ in dieselbe Tastenzeile wie die Taste „Zurueck“ (Programmübersicht, Programmeditor) und lädt zur Verwechslung ein |
 | **O3** | ES: gleiche Texte für verschiedene Aktionen und ein zu langer Text | `acknowledge` **„Enterado“** statt „Confirmar“ (UI-13 trennt Quittieren und Bestätigen); `factory-reset` **„Reset fabrica“** statt „Restablecer“ (sonst gleich wie das Zurücksetzen von Werten; auch Seitentitel); `manual-holding` **„Mantener manual“** statt „Mantenimiento manual“ (passt nicht; auch Seitentitel) | „Reconocer“ (Montserrat 12) bzw. „Borrar todo“; Beibehaltung der heutigen Texte lässt die Doppelbelegungen bestehen. „Ajustes“ (Einstellungen und WLAN-Setup) bleibt in diesem Plan unverändert; Alternative „Config. WiFi“ |
 
+| **O4** | Bestätigungs-Overlay beim Programmlöschen: der feste englische Rohtext `cancel  confirm` in jeder Sprache | **Unverändert lassen**: passt in der Breite, ist kein abgeschnittener Text und kein Wortlaut der Texttabellen (Beobachtung §7); Overlay-Warnung wird nur umbrochen (§4.8) | Lokalisieren mit den vorhandenen Schlüsseln `cancel` und `confirm` (keine neuen Texte; Breite DE ca. 140 von 224 px): ein zusätzlicher, im Modell sichtbarer Wortlautwechsel mit eigenen Tests; auf Ownerwunsch Teil von C4 |
+
 Mit der Planfreigabe gelten ausserdem diese Trennungen ohne Wortänderung: DE
 „Wieder-herstellung“ und „Stumm-schalten“, EN „Acknowl-edge“, ES „Recupe-racion“.
 
-Die Freigabe der Plan-SHA ohne weitere Angabe gilt für die Empfehlungen zu O1 bis O3. Wählt
+Die Freigabe der Plan-SHA ohne weitere Angabe gilt für die Empfehlungen zu O1 bis O4
+(O1 bis O3 sind mit Rev. 2 entschieden und umgesetzt). Wählt
 der Owner eine Alternative, wird der Plan vor der Umsetzung konsolidiert und mit neuer SHA
 vorgelegt.
 
@@ -322,9 +364,44 @@ Montserrat 14.
 - Die Weboberfläche hat eigene Texttabellen und liest diese Pakete nicht; sie bleibt
   unverändert.
 
+### 4.8 Feste Texte ausserhalb der Tasten (E7, C4)
+
+**Regel.** Ein fester Text, der in Montserrat 14 nicht vollständig in sein Rechteck passt,
+erhält die Anpassung wie die Tastenbeschriftung (§4.5), jedoch an seinem Rechteck: gewählt
+wird Montserrat 14, wenn jedes Wort in die Rechteckbreite passt und der Text in die
+Rechteckhöhe (Zeilenzahl = Höhe / 16, mindestens 1), sonst Montserrat 12. Oben ausgerichtet,
+kein senkrechter Einzug. Das ändert keinen Wortlaut. Texte, die heute passen, behalten
+Montserrat 14 und ihre Gestalt.
+
+**Mechanismus.** Neue Befehlsart `ScreenDrawKind::FittedText` (Text mit festem Rechteck und
+Umbruch); der LVGL-Renderer teilt die Anpassungsfunktion mit `SlotLabel` (Breite und
+Zeilenzahl als Parameter, `fitSlotLabel` wird zu einer gemeinsamen Funktion mit dem Einzug als
+Eigenschaft der Taste). `ScreenDrawCommand`, `WidgetShape` und der Render-Key wachsen nicht
+(nur ein weiterer Enum-Wert); gemessen wird nur bei geändertem Text. Jede Stelle in `main/`
+und `test/`, die nach `kind == ScreenDrawKind::Text` filtert, nimmt `FittedText` auf oder
+schliesst ihn bewusst aus (wie bei `SlotLabel`).
+
+**Anwendung (nur diese Stellen; alle übrigen Texte bleiben `Text`).**
+
+| Stelle | Änderung |
+|---|---|
+| Overlay-Warnung der Löschbestätigung (DE, ES; beide Stufen) | `FittedText` `{40, 138, 240, 34}` statt `{40, 154, 240, 18}` (zwei Zeilen Montserrat 14: „Wiederherstellung nur / durch Werksreset“, „Restaurar solo mediante / restablecimiento de fabrica“); der Rahmen wächst nach oben von `{32, 148, 256, 44}` auf `{32, 132, 256, 60}`, Unterkante 192 und Hinweiszeile `{40, 174, …}` bleiben |
+| WLAN ohne Zugangsdaten | `FittedText` `{8, 68, 184, 34}`: zwei Zeilen („Zugangsdaten / nicht verfuegbar“; ES „Datos de acceso / no disponibles“); darunter ist in diesem Zustand nichts |
+| Diagnose, Wert der Zeile „Zustand“ | `FittedText` mit unverändertem Rechteck `{148, 155, 160, 18}`: einzeilig Montserrat 12 (142 bis 147 px); die Zeilengeometrie der Diagnose bleibt unberührt |
+| Technik, Zeilenname | `FittedText` `{12, y, 112, 18}`: „Aire del armario“ in Montserrat 12 |
+| Titel (alle Seiten) | `FittedText` mit unverändertem Rechteck: „Acciones de recetas“, „Detalle del mensaje“, „Temp. objetivo“ (ES) in Montserrat 12 |
+| Titel und Wertfeld der Texteingabe | Wertfeld von `{96, 40, 216, 18}` auf `{112, 40, 200, 18}`, Titel auf `{8, 40, 100, 18}` (nur `TextEdit`; PIN-Seite unverändert 84 px): „Nombre equipo“ in Montserrat 12 (96 px) passt. Der Gerätename kann ohnehin länger sein als das Feld und wird wie bisher am Feldende abgeschnitten (Nutzerdaten, ausgenommen) |
+| Tastatur, Taste „Leeren“ / „Limpiar“ | `FittedText` mit unverändertem Rechteck `{12, y, 50, 18}`: Montserrat 12 (41 / 46 px) |
+
+Die genaue Liste ist das Ergebnis von T222-13 (Inventar), nicht diese Tabelle: findet der
+Nachweis weitere Texte, die nicht passen, bekommen sie dieselbe Regel; fände er einen Text,
+den die Regel nicht rettet (auch nicht in Montserrat 12), wird er als Planrevision vorgelegt,
+nicht abgeschnitten.
+
 ## 5. Umsetzungsschnitte
 
-Eine Planfreigabe deckt C1 bis C3.
+Die Freigabe von Rev. 2 deckte C1 bis C3 (umgesetzt); die Freigabe von Rev. 3 deckt C4 und die
+Wiederholung des Gerätenachweises.
 
 - **C1 – Home:** Projektion, Layout, Warnzeilen, Render-Key, neue Home-Texte; Tests
   T222-01 bis -07, -09.
@@ -338,7 +415,13 @@ Eine Planfreigabe deckt C1 bis C3.
   `docs/audits/issue222/`, `ROADMAP.md`. `LOCAL_UI.md` ist bereits mit dieser Planrevision
   nachgeführt und wird mit dem Merge wirksam.
 
-Danach Builder-Self-Check und Halt für den Independent Review.
+- **C4 – Feste Texte (E7):** `FittedText` in Modell und LVGL-Renderer, gemeinsame
+  Anpassungsfunktion, Anwendung nach §4.8, Overlay- und Textfeld-Geometrie; T222-13;
+  `LOCAL_UI.md` (Regel für feste Texte), `ACCEPTANCE_TESTS.md`, Evidence, `ROADMAP.md`.
+
+Danach Builder-Self-Check und Halt für den Independent Review. C4 ist ein Delta auf den
+bereits geprüften Stand (`66e98f6`); über Umfang und Form der erneuten Prüfung (Delta-Review
+oder Fix Verification nach `AGENT_WORKFLOW.md`) entscheidet der Owner.
 
 ## 6. Tests und Nachweise
 
@@ -360,6 +443,8 @@ Produktrolle.
 | T222-10 | **Darstellungsnachweis mit gebautem LVGL** (S8a-Rezept mit `LV_CONF_SKIP`, zusätzlich `-DLV_FONT_MONTSERRAT_12=1` in C- und CXX-Flags), mit dem produktiven `ActiveWidgets`-Code, für **jeden Schlüssel aus T222-12 in DE/EN/ES**: gewählte Schrift; `lv_text_get_size` höchstens zwei Zeilen und innerhalb 34 px; Umbruch nur an Umbruchzeichen; Tintenbreite jeder Zeile (letztes Glyph `ofs_x + box_w`) innerhalb 76 px; alle Glyphen vorhanden; gerendert in den Bildspeicher liegen Textpixel nur innerhalb der Taste und jede Zeile hat Pixel. Dieselben Breiten-, Tinten- und Glyphenprüfungen für Rollennamen, Werte, Qualitäts- und Kühlkörperzeilen. Symbolkonstante gleich `LV_SYMBOL_WARNING`. Home Valid → Stale → Failed → Valid und Tastenwechsel mit anderer Zeilenzahl ohne `widget_rebuilds`; unveränderte Frames ohne Setter; die sieben S8a-Prüfungen. Bildbögen je Sprache für die Sichtprüfung, darin STOP-, Lösch-, Werksreset-, Recovery-, PIN- und Fehlerreset-Tasten gekennzeichnet | neues `docs/audits/issue222/replay-host-lvgl.py`; S8a-Dateien unverändert |
 | T222-11 | `esp32_bringup`, `esp32_release`, Trial-Build; erzeugte Konfiguration enthält Montserrat 12; Flash-, statischer RAM- und Strukturgrössen-Vergleich zu `fc326d0`; LVGL-Pool-Differenz der Tastenzeile am Host als Anhaltspunkt | Build-Skripte, `build_report.py` |
 | T222-12 | Vollständigkeit: der Workspace durchläuft alle Seiten und Zustände aus §2.4; die Menge der Tastenschlüssel gleicht exakt der versionierten Liste, die auch T222-10 liest; jeder Schlüssel ist in allen Sprachen vorhanden | `test_renderer_boundary` mit `bottom_slot_labels.inc` |
+| T222-13 | **Alle festen Texte (E7).** (a) Natives Inventar: der Workspace durchläuft alle Seiten, Zustände und Sprachen; jeder Textbefehl steht in der versionierten Liste `fixed_text_inventory.inc` (Seite, Sprache, Art, Rechteck, Text); Mengengleichheit, jede neue oder geänderte Stelle bricht den Test. Der Durchlauf deckt die Aufzählungen vollständig ab (alle `ProcessState`, `RecoveryViewMode`, `FactoryResetOutcome`, `ResetCause`, `MessageCode`, `FactoryResetStage`, Seiten, Netzwerk- und Webzustände, bereit/nicht bereit) und prüft per Test, dass jede Aufzählung vollständig durchlaufen wird, damit kein später ergänzter Wert unbemerkt bleibt. Ausgenommen sind nur ausdrücklich benannte Nutzerdatenquellen (Programmname, Gerätename, SSID, Passwort; im Inventar mit der Quelle vermerkt und mit Eingaben höchster Länge gemessen, Abschneiden am Feldende ist dort dokumentiert zulässig); andere Rohtexte (`cancel  confirm`, `IP: …`, Platzhalter, Fehlercodes, Seitenzähler) sind feste Texte und werden geprüft. (b) Host-LVGL: für jeden Eintrag Schrift nach der produktiven Regel (§4.5/§4.8), Umbruch, Zeilenzahl in der Rechteckhöhe, Tintenbreite jeder Zeile (letztes Glyph `ofs_x + box_w`) im Rechteck, alle Glyphen vorhanden; Textart `Text` muss in Montserrat 14 innerhalb der Rechteckhöhe passen (Zeilen mit Umbruch wie SSID und Passwort mit dem echten LVGL-Umbruch); gerendert liegen Textpixel nur im Rechteck. (c) Die Overlay-Warnung liegt im Rahmen, der Rahmen im Bildschirm; keine Überlappung mit Hinweiszeile und Tasten; keine Änderung der Hitboxen | `test_renderer_boundary`; Erweiterung von `replay-host-lvgl.py` |
+| T222-14 | **Gerätenachweis Lauf 2 (HW-222-02):** neues Image, gleiches Verfahren wie `HW222_ABNAHME.md`, Prüfung genau der Stellen aus §4.8, soweit ohne Programmstart oder destruktive Aktion erreichbar (WLAN-Seite DE/ES, Titel und Technik ES, Texteingabe Gerätename DE/EN/ES mit Taste „Leeren“/„Limpiar“, Löschbestätigung nur öffnen und abbrechen), danach Durchgang durch alle erreichbaren Seiten; Telemetrie wie Lauf 1, zusätzlich ein Bedienprotokoll mit Uhrzeit je Seitenwechsel, um Auffälligkeiten (etwa den Heartbeat-Abstand von 3980 ms in Lauf 1) einer Seite zuordnen zu können. Nicht erreichbar bleibt `NOT_RUN` (z. B. Diagnose „nicht bereit“) | `docs/audits/issue222/` |
 
 Gezielte Native-Läufe: die genannten Suites sowie `test_raw_temperature_display` und
 `test_fermentation_ui_models`. Der vollständige Pre-Ready-Lauf erfolgt erst nach Review und
@@ -367,15 +452,25 @@ Owneranweisung.
 
 ## 7. Gates, Ressourcen, Risiken
 
-- **Gerätenachweis, getrennt von der digitalen Evidence und offen:** Lesbarkeit beider
-  Schriften und der zweizeiligen Tasten auf dem Panel; Home DE/EN/ES mit Abziehen von
-  Produkt- und Kühlkörperfühler; die ohne Programmstart erreichbaren Seiten. Zustände, die
+- **Gerätenachweis, getrennt von der digitalen Evidence:** Lauf 1 (Image `9ac9fc8`, Owner
+  bedient, Agent flasht, nur dieser Lauf) bestätigte Home und untere Tasten, fand aber
+  abgeschnittene feste Texte (§2.6); er bleibt als Befund dokumentiert und ist für C4 nicht
+  gültig. Lauf 2 (T222-14) folgt auf das neue Image: Lesbarkeit beider Schriften, der
+  zweizeiligen Tasten und der Stellen aus §4.8 auf dem Panel; Home DE/EN/ES; die ohne
+  Programmstart erreichbaren Seiten. Zustände, die
   einen Lauf oder eine Recovery-Lage brauchen (STOP-Dialog, Abschluss), bleiben am Gerät
   `NOT_RUN`, solange keine eigene Freigabe sie erreichbar macht. Jeder Flash braucht eine an
   den Image-Hash gebundene Ownerfreigabe; Gerätearbeiten und Sicherheitsbeurteilung bleiben
   bei einer qualifizierten erwachsenen Fachperson. Keine Aktoraktivierung,
   `ACTUATOR_RELEASE=NO`.
-- **Ressourcen:** Montserrat 12 kostet Flash (rund 11 KB, Schätzung aus den Fonttabellen;
+- **Ressourcen (C4):** jeder `FittedText` trägt lokale Schrift- und Einzugsstile im LVGL-Pool
+  (wie die vier Tastenlabels); Titel gibt es auf jeder Seite. Die Zusatzlast wird gemessen und
+  nicht nur behauptet: Pool-Differenz am Host (T222-10-Rezept, grösste Seite) und im
+  Gerätelauf 2 (LVGL-Peak, Heap-Tiefststand, grösster Block, Stack-Reserve) gegen Lauf 1
+  (Sitzung: Peak 16504 B, Heap 17116 B, Block 20480 B, Stack 5600 B; vergleichbar nur bei
+  gleicher Bedienfolge, daher mit Bedienprotokoll). Die RAM-Schwellen des Render-Gates
+  bleiben, da keine Struktur wächst.
+- **Ressourcen (C1 bis C3):** Montserrat 12 kostet Flash (rund 11 KB, Schätzung aus den Fonttabellen;
   Messung T222-11; App rund 1,8 MB in einer Partition von `0x2F0000` Bytes). Keine
   Strukturvergrösserung, keine neue Allokation im unveränderten Zustand; Schrift und Einzug
   als lokale Stile der vier Labels im LVGL-Pool.
@@ -387,4 +482,5 @@ Owneranweisung.
   Warnton (UI-14-Warnungszusammenfassung fehlt); auf Werksreset-, Sprach- und Web-Setup-Seite
   bleiben geerbte Tasten (`up`, `down`, `status`) sichtbar; das Bestätigungs-Overlay beim
   Programmlöschen zeichnet in jeder Sprache den festen englischen Rohtext `cancel  confirm`
-  (`fermentation_ui_renderer.cpp:1708`). Er ist keine untere Taste und damit nicht Teil von E6.
+  (`fermentation_ui_renderer.cpp:1708`). Er passt in seine Breite und ist kein Wortlaut der
+  Texttabellen; Aufnahme nur auf Ownerwunsch (O4).

@@ -113,9 +113,11 @@ erzeugt ist. Ein Clean-Room-Build ist nicht betroffen.
 
 ## Offen
 
-- Gerätenachweis (`HW-222-01`): `NOT_RUN`, Durchführung durch die Fachperson nach
-  [HW222_ABNAHME](HW222_ABNAHME.md), gebunden an das Image `db7a1735…`. Lauf- und
-  Recovery-abhängige Seiten wie der STOP-Dialog bleiben am Gerät `NOT_RUN`.
+- Gerätenachweis (`HW-222-01`): Lauf 1 am 2026-12-06 mit dem Image `db7a1735…` ist
+  protokolliert ([HW222_ABNAHME §9](HW222_ABNAHME.md)): Home und untere Tasten ohne Befund laut
+  Owner, aber abgeschnittene feste Texte ausserhalb der Tasten (Plan Rev. 3, E7). Das Ergebnis
+  bleibt offen bis Lauf 2 mit dem Image nach C4. Lauf- und Recovery-abhängige Seiten wie der
+  STOP-Dialog bleiben am Gerät `NOT_RUN`.
 - Pre-Ready nur auf Owneranweisung. Die schwere GitHub-CI ist
   wegen `sdkconfig.defaults` bei Ready Pflicht.
 - Beobachtungen ohne Änderung (Plan §7): fester Home-Text „Meldungen“ im Warnton; geerbte

@@ -1,6 +1,6 @@
 # HW-222-01 – Anzeigeabnahme #222: Ablauf, Checkliste und Protokoll
 
-**Stand 2026-12-05: vorbereitet, am Gerät `NOT_RUN`.** `ACTUATOR_RELEASE=NO`.
+**Stand 2026-12-06: Lauf 1 am Gerät durchgeführt (Image `9ac9fc8`), Ergebnis `FAIL`/offen wegen abgeschnittener fester Texte ausserhalb der unteren Tasten (siehe §9); nach der Planerweiterung wird die Abnahme als Lauf 2 wiederholt.** `ACTUATOR_RELEASE=NO`.
 
 ## 1. Bindung
 
@@ -150,19 +150,68 @@ vergleichbar; berichtet werden dort Tiefststände, LVGL-Peak, Heartbeat,
 gleichgesetzt. Auswertung mit `analyze.py` aus der Sicherung.
 
 **Einordnung.** Am Gerät abgeschnittene oder unlesbare Aktionsbeschriftung: `BLOCKER`.
-Sonstige Abweichung ohne Verletzung der Akzeptanzkriterien: `FOLLOW-UP`. Eine durch den
+Sonstige Abweichung ohne Verletzung der Akzeptanzkriterien: `FOLLOW-UP`. Ownerentscheid
+2026-12-06 (Lauf 1): abgeschnittene feste Texte ausserhalb der Tasten sind kein Follow-up,
+sondern gehören in #222 (E7, Plan Rev. 3). Eine durch den
 Sprachwechsel geänderte Prüfsumme ist erwartet. Ohne Nachweis kein `PASS`.
 
 ## 8. Ergebnisprotokoll
 
 | Nr. | Prüfpunkt | Nachweis | Ergebnis |
 |---|---|---|---|
-| P1 | Angaben nach §3 vor dem Flash | `authorization.txt` | `NOT_RUN` |
-| P2 | Partitionstabelle, App-only-Flash, `verify-flash` | `pt.bin`, `write.log`, `verify.log` | `NOT_RUN` |
-| P3 | Unberührte Boots, keine Abbruchkriterien, App-Version `9ac9fc8`, Prüfsummen unverändert | `boot1.log`, `boot2.log`, `persist-*.sha` | `NOT_RUN` |
-| P4 | Home DE/EN/ES: zwei Kacheln, Rollen, leere Warnzeilen, kein Kühlkörperwert | Fotos | `NOT_RUN` |
-| P5 | Zugängliche Seiten: Tasten vollständig und lesbar, beide Schriften, zweizeilige Tasten | Fotos, Urteil | `NOT_RUN` |
-| P6 | Normale Touchbedienung | Beobachtung, `touch.log` | `NOT_RUN` |
-| P7 | Ressourcen- und Render-Telemetrie | Logs, Auswertung | `NOT_RUN` |
+| P1 | Angaben nach §3 vor dem Flash | `authorization.txt` | `DONE_WITH_DEVIATION` (Agent flasht auf Ownerwunsch, nur dieser Lauf; Whitescreen-Prüfung nicht als bestanden gewertet) |
+| P2 | Partitionstabelle, App-only-Flash, `verify-flash` | `write.log`, `verify.log` | `PASS` (Digest stimmt, 1853904 B ab 0x10000) |
+| P3 | Unberührte Boots, keine Abbruchkriterien, App-Version `9ac9fc8`, Prüfsummen unverändert | `boot1.log`, `boot2.log`, `persist-*.sha` | `PARTIAL`: keine `E`/Panic, App-Version `9ac9fc8`; `state_store` unverändert, `nvs` geändert (siehe §9) |
+| P4 | Home DE/EN/ES: zwei Kacheln, Rollen, leere Warnzeilen, kein Kühlkörperwert | Fotos (lokal, nicht im Repository) | `PASS (Owner-Beobachtung, Fotos unvollständig)`: „alles passt, nichts Falsches gefunden“ |
+| P5 | Zugängliche Seiten: Tasten vollständig und lesbar, beide Schriften, zweizeilige Tasten | Fotos, Urteil | `PASS (Owner-Beobachtung)` für die unteren Tasten; `FAIL` für feste Texte ausserhalb der Tasten (WLAN-Seite DE, siehe §9) |
+| P6 | Normale Touchbedienung | Beobachtung, `touch.log` | `PASS (Owner-Beobachtung)`, 890 Heartbeat-Zeilen, kein Abbruchkriterium |
+| P7 | Ressourcen- und Render-Telemetrie | Logs, Auswertung | `DONE`, siehe §9 |
 | P8 | Veraltet/Fehler/Wiederkehr und Kühlkörperzeile am Gerät | nur bei gelieferter Beobachtung | `NOT_RUN` |
 | P9 | Lauf- und Recovery-abhängige Seiten am Gerät | – | `NOT_RUN` |
+
+## 9. Ergebnis Lauf 1 (2026-12-06, Image `9ac9fc8`)
+
+Sicherung ausserhalb des Repositorys: `hw-evidence-pr223/hw-222-01/` (Flash `20261206-103049-flash`,
+Sitzung `20261206-111141-session`, je mit `SHA256SUMS`).
+
+**Durchführung.** Owner bedient und beobachtet, Agent flasht und schreibt mit
+(Abweichung von §3, ausdrücklich nur für diesen Lauf). Beobachtungsreihenfolge laut Owner:
+zuerst Produkt erhitzt, dann Kühlkörper abkühlen lassen, dann Schrank erhitzt. Nicht von allem
+wurden Fotos gemacht.
+
+**Urteil des Owners (wörtlich).** „Ich habe nicht von allem Fotos gemacht aber alles passt. Ich
+habe nichts falsches gefunden. Nur bei WLAN auf deutsch bräuchte es wohl noch einen
+Zeilenumbruch.“
+
+**Befund (`BLOCKER` für die Abnahme, Ownerentscheidung 2026-12-06: gehört in #222).** Feste
+Texte ausserhalb der unteren Tasten werden in einzelnen Sprachen abgeschnitten, z. B.
+`network-access-unavailable` auf der WLAN-Seite (DE). Die Planung (Rev. 2) deckte nur die
+unteren Tasten ab. Die Erweiterung steht in Plan Rev. 3; erst danach wird am Gerät erneut
+geprüft (Lauf 2).
+
+**Telemetrie (`analyze.py`).**
+
+| Messpunkt | Wert |
+|---|---|
+| Boot 1 (unberührt, 299 s) | Heap-Tiefststand 22720 B, grösster Block 29696 B, Stack-Reserve 7376 B, LVGL-Peak 14028 B (S10: 13844 B), Heartbeat Median/p95/Max 1000/1010/1050 ms |
+| Sitzung (899 s, 444 Projektionen, 89 Widget-Rebuilds, 0 Wurzel-Invalidierungen) | Heap-Tiefststand 17116 B, grösster Block 20480 B, Stack-Reserve 5600 B, LVGL-Peak 16504 B (29 %, Fragmentierung 15 %), Heartbeat Median/p95 1000/1010 ms |
+| Abbruch/Fehler | 0 `E`-Zeilen, 0 Panic, `ui_skipped_low_memory` 0, `fault=0x0000`, `run_active=0` |
+| Auffälligkeit | ein Heartbeat-Abstand von 3980 ms bei 216–220 s (Uptime 215997 → 219975 ms, also drei fehlende Zeilen beim 1000-ms-Takt), weitere neun von 1110–1240 ms. Das Log unterscheidet nicht zwischen einer Verzögerung der Heartbeat-Aufgabe und einer Lücke im Mitschnitt; der nächste Tastendruck liegt erst bei 221,2 s, ein Zusammenhang mit einer Seite ist nicht belegt. Zuordnung in Lauf 2 über ein Bedienprotokoll (Plan T222-14); dem Owner als offene Beobachtung gemeldet |
+
+Die Sitzungswerte sind wegen der Bedienung (Sprachwechsel, viele Rebuilds) nicht mit S10
+vergleichbar und werden nicht mit Hostwerten gleichgesetzt. Die Stack-Reserve 5600 B liegt über
+den in #192 vom Owner akzeptierten 5432 B.
+
+**Persistenz.** `state_store` nach dem Flash unverändert (`f6d3bc9a…`), nach der Sitzung
+geändert (`1c788223…`, erwartet durch Sprachwechsel; Inhalt nicht dekodiert). `nvs` änderte sich
+beim ersten Boot (`9dc78001…` → `3c3707c8…`, danach stabil): die PHY-Kalibrierdaten des
+WLAN-Treibers werden beim ersten Boot der neuen App geschrieben. Das Abbruchkriterium
+`PERSIST_CHANGED` des Skripts wurde dadurch ausgelöst; der Owner entschied nach der Prüfung
+weiterzumachen. Das Kriterium „Prüfsummen unverändert“ ist damit nicht erfüllt.
+
+**Nicht geprüft am Gerät (`NOT_RUN`).** Veraltet/Fehler/Wiederkehr, sichtbare Kühlkörper-Warnzeile,
+Lauf- und Recovery-abhängige Seiten, STOP-Dialog, Rohwert-Seiten, Programmstart.
+
+**Beobachtung ohne Bezug zu #222.** Das Trial-Harness meldet unverändert
+`real_outputs_possible=1` (feste Zeichenkette, auch in den S10-Läufen); der Peltier-Leistungspfad
+war laut Owner nicht angeschlossen, `ACTUATOR_RELEASE=NO`.
