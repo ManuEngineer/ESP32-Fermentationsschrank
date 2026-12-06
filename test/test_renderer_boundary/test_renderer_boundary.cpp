@@ -4019,7 +4019,7 @@ void sweepAllTexts(TextInventory& inventory) {
     const auto selectedId = catalog.programs.back().program.id;
     device_platform::NetworkAccessPointInfo accessPoint;
     accessPoint.ssid = "Fermentationsschrank";
-    accessPoint.password = "ACDEFHJKMNPQRTU3";
+    accessPoint.password = std::string(16U, 'A');
     accessPoint.ipv4Address = 0x0104A8C0U;
     device_platform::ClockViewInput trustedClock;
     trustedClock.trustedUtc = 86340;

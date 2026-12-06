@@ -740,7 +740,7 @@ static void checkPoolComparison() {
             workspace.setPage(scenario.page);
             device_platform::NetworkAccessPointInfo accessPoint;
             accessPoint.ssid = "Fermentationsschrank";
-            accessPoint.password = "ACDEFHJKMNPQRTU3";
+            accessPoint.password = std::string(16U, 'A');
             accessPoint.ipv4Address = 0x0104A8C0U;
             auto screen = makeRepresentativeScreen(
                 snapshot, workspace, packs, device_platform::LocaleId{locale}, std::nullopt, nullptr,

@@ -1,4 +1,4 @@
-# Ausgabe von docs/audits/issue222/replay-host-lvgl.py, Renderer-Code und Listen wie Commit 3d845693261f01771670864ba14bafe7f17442d0 (C4)
+# Ausgabe von docs/audits/issue222/replay-host-lvgl.py, Renderer-Code und Listen wie Commit 3d845693261f01771670864ba14bafe7f17442d0 (C4); Skript und Fixture-Passwort danach nur für den Geheimnisscan geändert (Ausgabe neu erzeugt)
 # LVGL 9.6.0 aus managed_components; Flags: LV_CONF_SKIP, LV_USE_QRCODE=1, LV_FONT_MONTSERRAT_12=1;
 # LVGL-Pool im Host-Standard 65536 B auf 64 Bit (Geraet: 49152 B auf 32 Bit); nur Pruefausgaben, CMake-Meldungen entfernt
 == S8a-Pruefungen am aktuellen Renderer-Abschnitt
