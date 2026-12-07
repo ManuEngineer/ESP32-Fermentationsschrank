@@ -32,6 +32,20 @@ Parameterwerte fest.
 | Verifikation | dokumentierter **Builder-Nachweis**, nicht unabhängig verifiziert; Hashes aus dem lokalen Build (`SHA256SUMS.txt`) |
 | `G-T` für genau diesen App-Hash | `NOT_GRANTED` |
 
+**Prüfung der Firmware und Bindung (Builder-Nachweis, 2026-12-07, ohne Gerätezugriff):**
+
+| Prüfung | Ergebnis |
+|---|---|
+| `SHA256SUMS.txt` gegen die Dateien | alle sechs `OK` |
+| `esptool image_info` der App | Prüfsumme und Validierungshash `valid`; Projekt `esp32_fermentationsschrank`; App-Version `6f4da64`; ESP-IDF v6.1; Flash DIO, 40 m, 4 MB |
+| ELF-SHA-256 im App-Deskriptor | gleich der ELF-Datei (`d98c8d55…`) |
+| Codeänderungen seit `6f4da64` an `main/`, `lib/`, `src/`, `include/`, `partitions/`, `sdkconfig.defaults*`, `CMakeLists.txt` | keine (0 Dateien); seither nur Dokumentation |
+| Trial-/Diagnosetexte im Image | `R1_TRIAL TRIAL_NOT_COMMISSIONED … initial_outputs=OFF`, Warnung zum Peltier-Leistungspfad, Formate `R1_TRIAL_CHAIN` und `R1_TRIAL_CHAIN_DETAIL` mit `drv=unconfirmed` sowie die `state=overflow`-Marker vorhanden |
+| Flashlayout laut `flash_args` | App-only-Adresse `0x10000`; Partitionstabelle gleich der des S10-Images; Bootloader unverändert gebaut |
+
+Das ist kein Nachweis über das Gerät: der installierte Stand, die Partitionstabelle im Gerät und der
+geflashte Hash werden nur von der Fachperson am Gerät gelesen (§7).
+
 Trial-Werte im Image (Profil `main/r1_control_trial_profile.hpp`) bleiben `PROPOSAL_NOT_APPROVED`;
 ein Boot mit ihnen aktiviert nichts, Regelung braucht expliziten Programmstart, gültige
 PI-/Planner-/Schutzparameter und Admission G4. Eine Änderung der Software oder der compile-time
@@ -63,7 +77,7 @@ physischen Zustand.
 
 | Nr. | Kriterium | (a) berechnet (Diagnose) | (b) digital belegt | (c) extern bestätigt | Status |
 |---|---|---|---|---|---|
-| K1 | Programmstart mit C1-Parametern inkl. Thermalschutzkonfiguration; Admission G4 | **Admission-Nachweis:** `gate`, `lc`, `th`, `adm` und Startannahme im Log zeigen die berechnete Zulassung | SIM-R1-S2 (Admission), SIM-R1-S3-S5 | **tatsächlicher Parameterstand:** `planner show`/`thermal show` des Laufs und Parameterprotokoll §5 mit Ownerfreigabe; die Admission belegt nicht, *welche* Werte gelten | `NOT_RUN` |
+| K1 | Programmstart mit C1-Parametern inkl. Thermalschutzkonfiguration; Admission G4 | **Admission-Nachweis:** `gate`, `lc`, `th`, `adm` und Startannahme im Log zeigen die berechnete Zulassung | SIM-R1-S2 (Admission), SIM-R1-S3-S5 | **tatsächlicher Parameterstand:** `planner show`/`thermal show` des Laufs und Parameterprotokoll §5.4 mit Ownerfreigabe; die Admission belegt nicht, *welche* Werte gelten | `NOT_RUN` |
 | K2 | Echte `ControlRequest` des Reglers erreicht Planner und Driver | **Regleranforderung/Planner-Annahme:** `ctl`, `rq`, `ac`, `m=1` im selben Tick (nur Annahme der Sequenz im Plan) | **Treiberanbindung:** SIM-218-01 (Planner→Driver→Sink-Aufrufe im Host) | **physischer Zustand:** nur über K3–K5; `m=1` und `drv=unconfirmed` sind keine Treiberrückmeldung | `NOT_RUN` |
 | K3 | Innenlüfter-Zustände im Regelablauf | `i`, `pl`, `pdir` (berechnet) | SIM-218-01, `HW-32-04` (Einzelkanal) | Beobachtung der Fachperson mit Zeitbezug | `NOT_RUN` |
 | K4 | Aussenlüfter-Zustände im Regelablauf | `o`, `pl`, `pdir` (berechnet) | SIM-218-01, `HW-32-05` (Einzelkanal) | Beobachtung der Fachperson mit Zeitbezug | `NOT_RUN` |
@@ -82,15 +96,64 @@ angeschlossen, Beobachtungs- und Trennmöglichkeit, Aussenlüfter zuvor funktion
 (`HW-32-05`): **Angaben der Fachperson, bisher nicht bestätigt**. Angaben aus früheren Sitzungen gelten
 nicht für dieses Image. Die Sicherheitsbeurteilung liegt ausschliesslich dort.
 
-## 5. Parameterprotokoll G-P1 (vom Owner auszufüllen, keine Vorschläge)
+## 5. G-P1: Voraussetzungen und offene Entscheidungen (Übersicht)
 
-| Gruppe | Quelle der Werte | Freigegeben durch / am | Wert-/Kommandostand |
+Zusammenstellung des Ist-Stands aus Code und Plänen. Es werden **keine Werte vorgeschlagen oder
+bewertet**; Zahlen in 5.1 sind der heutige Inhalt des Images (`PROPOSAL_NOT_APPROVED`), keine Empfehlung.
+Alle Entscheidungen liegen beim Owner, die Eignung beim Aufbau bei der Fachperson.
+
+### 5.1 Im Image fest eingebaut (compile-time, `trialControlChainParameters()` / `trialSensorQualityConfigs()`)
+
+Der Header verlangt Ownerfreigabe dieser Werte **vor dem ersten Flash** eines Trial-Images; ein anderer
+Wert erfordert Neubau, neuen Hash und neues `G-T`.
+
+| Gruppe | Inhalt im Image (heutiger Stand) |
+|---|---|
+| PI Luft Heizen/Kühlen (je Satz: Kp / Ki / Neutralband / max. Quote) | 0,10 / 0,002 / 0,5 / 0,30 (beide Richtungen gleich) |
+| PI Produkt Heizen/Kühlen | 0,05 / 0,001 / 0,5 / 0,30 (beide Richtungen gleich) |
+| max. Integrationsschritt | 10 000 ms |
+| Luftlimits (untere Sperre / untere Reduktion / obere Reduktion / obere Sperre) | 5,0 / 8,0 / 38,0 / 42,0 °C |
+| Integrator-Übergangspolitik | Richtungs-, Rollen-, Zielwechsel: `Reset`; maximale Übernahmequote 0,2 |
+| Sensorqualität Luft und Produkt | Median 3, Tiefpass-τ 5,0 s, plausibel −20…60 °C, max. Änderungsrate 20 °C/s, max. Alter 10 000 ms, max. 3 ungültige in Folge, 2 gültige zur Erholung, Erholungsstabilität 2 000 ms |
+| Sensorqualität Kühlkörper | wie oben, plausibel −20…100 °C |
+
+**Entscheidung E1 (Owner):** diese Werte für genau diesen Hash freigeben **oder** Austausch (dann Neubau,
+neuer Hash, `G-T` neu, Artefaktbindung §1 neu).
+
+### 5.2 Zur Laufzeit über die bestehenden Konsolen (Ownerwerte, nicht im Image)
+
+Ein Boot ohne diese Werte bleibt fail-closed: `thermal` `Unconfigured`, `planner` `absent`, Startadmission
+verweigert. Die Konsolen prüfen mit den bestehenden Validierungen; die Tabellen nennen nur Feldreihenfolge
+und die im Code vorhandenen Gültigkeitsbedingungen.
+
+| Konsole | Felder in Reihenfolge | Gültigkeitsbedingungen im Code |
+|---|---|---|
+| `planner set` (10) | Schaltfenster [ms], Mindest-Ein [ms], Mindest-Aus [ms], Polaritäts-Totzeit [ms], Pulsakkumulator-Kappe [ms], Gegenrichtungs-Quotenschwelle, Gegenrichtungs-Dauer [ms], Request-Watchdog [ms], Aussenlüfter-Nachlauf [ms], Innenlüfter-Nachlauf [ms] | alle Zeiten `> 0` ausser Innenlüfter-Nachlauf (`0` = kein Nachlauf); Mindest-Ein ≤ Schaltfenster; Kappe ≥ Mindest-Ein; Quotenschwelle `> 0` und ≤ 1; Aussenlüfter-Nachlauf `> 0` |
+| `thermal set` (12) | Luft Not-unten, Luft Eingriff-unten, Luft Eingriff-oben, Luft Not-oben, Kühlkörper Not-unten, Eingriff-unten, Eingriff-oben, Not-oben [°C], Kühlkörper max. Anstieg [°C/min], Trendfenster [ms], max. Probenalter [ms], Invalid-Latch [ms] | je Band streng geordnet Not-unten < Eingriff-unten < Eingriff-oben < Not-oben, alle innerhalb des Sensormessbereichs (laut `orderedBand`); Anstieg `> 0` und ≤ 100 °C/min; Trendfenster 10 000…600 000 ms; Probenalter 1 000…60 000 ms; Invalid-Latch ≥ Probenalter und ≤ 600 000 ms |
+
+**Entscheidungen E2/E3 (Owner):** Werte für `planner set` (E2) und `thermal set` (E3); Thermalgrenzen
+ausschliesslich vom Owner (R1-Trial-Plan Anhang A), C1-Stufe mit stromlosem Peltier-Leistungspfad.
+
+### 5.3 Weitere offene Entscheidungen und Voraussetzungen für den Lauf
+
+| Nr. | Punkt | Entscheider / Bestätiger | Status |
 |---|---|---|---|
-| Sensorqualität, PI (compile-time im Image) | `PROPOSAL_NOT_APPROVED`, Entscheid offen | – | – |
-| Planner (`planner set`, 10 Felder) | – | – | – |
-| Thermalschutz C1 (`thermal set`, 12 Felder) | – | – | – |
+| E4 | Programm für den C1-Lauf: kurzes Benutzerprogramm aus dem vorhandenen Editor (R1-Trial-Plan §6.3), Sollwert/Dauer als Ownerangabe | Owner | offen |
+| E5 | Ablauf der Beobachtungsfälle K3–K7 und wie Sensorverlust (K6) und Trip (K7) herbeigeführt werden | Fachperson / Owner | offen |
+| E6 | `G-T`: Freigabe des App-only-Flashs für genau den Hash aus §1 | Owner | `NOT_GRANTED` |
+| E7 | `G-C1`: physische Freigabe | Owner / Fachperson | `NOT_GRANTED` |
+| E8 | Wer die einzelnen Schritte am Gerät ausführt und aufzeichnet (extern) | Owner / Fachperson | offen |
+| V1 | Bestätigung Aufbaustand und Leistungspfad stromlos (§4) | Fachperson | unbestätigt |
+| V2 | Ablage der Evidence (Aufzeichnung, Fotos, Protokolle) und Hashbindung (§8) | Fachperson | offen |
 
-Werte, die ein neues Image erfordern, machen §1 ungültig (neuer Hash, neues `G-T`).
+### 5.4 Parameterprotokoll (vom Owner auszufüllen; leer)
+
+| Gruppe | Entscheidung | Freigegeben durch / am | Wert-/Kommandostand |
+|---|---|---|---|
+| E1 compile-time im Image (§5.1) | offen | – | – |
+| E2 `planner set` | offen | – | – |
+| E3 `thermal set` | offen | – | – |
+| E4 Programm / Sollwert | offen | – | – |
 
 ## 6. Abbruch und Befund (nur Verweis)
 
@@ -142,7 +205,7 @@ Messkampagnen eingeführt; Felder ohne vorliegenden externen Nachweis bleiben of
 
 | Feld | Wert |
 |---|---|
-| Parameterstand tatsächlich (`planner show`/`thermal show`) und Bezug zu §5 | – |
+| Parameterstand tatsächlich (`planner show`/`thermal show`) und Bezug zu §5.4 | – |
 | Integritätsvergleich `nvs`/`state_store` vor/nach der Sitzung (bestehendes C0-Verfahren) | – |
 | Abweichungen/offene Persistenzbefunde (z. B. die offene NVS-Abweichung aus dem C0-Paket) | – |
 
@@ -160,3 +223,12 @@ Messkampagnen eingeführt; Felder ohne vorliegenden externen Nachweis bleiben of
 |---|---|
 | Abweichungen und Befunde | – |
 | Empfehlung für PR #224 / #32 | offen (erst nach Auswertung; Entscheid beim Owner) |
+
+## 8. Auswertungsjournal (fortlaufend)
+
+Eintrag je Eingang externer Evidence oder Entscheidung; keine Vorabeinträge. Ebenen: (a) berechnet,
+(b) digital, (c) extern. Evidence ohne Bindung an den Hash aus §1 wird `NOT_BOUND` geführt.
+
+| Nr. | Datum/Zeit | Eingang oder Entscheidung | Quelle / Ablage, SHA-256 | Kriterium, Ebene | Bewertung / Anmerkung |
+|---|---|---|---|---|---|
+| J0 | 2026-12-07 | Prüfung der Firmware, Bindung und G-P1-Übersicht (§1, §5); keine externe Evidence | lokaler Build, `SHA256SUMS.txt` | – | Voraussetzungen offen; Flash und Test erst auf Meldung des Owners „bereit“ |
