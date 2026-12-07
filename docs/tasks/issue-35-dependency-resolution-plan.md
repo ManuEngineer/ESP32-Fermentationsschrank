@@ -142,7 +142,7 @@ entschieden.
 | ID | Inhalt | Eigentümer | Art | Voraussetzung |
 |---|---|---|---|---|
 | B1 | **V1 (verbindliche SSOT-Anforderung, offener technischer Nachweis):** (1) Bestandsaufnahme aller Schreib-/Ladepfade gegen den einzigen Gültigkeitsstellvertreter; (2) fachliche Festlegung der Grenzwerte (Zahlen und Sicherheitsbegründung ausschliesslich vom Owner, nicht vom Agenten) getrennt vom Nachweis; (3) nach dieser Festlegung: Erzwingung samt Kompatibilität für bereits persistierte Parametersätze (fail-closed bei Unterschreitung), Tests, `ACCEPTANCE_TESTS`-Zeilen. Keine stillschweigende Lockerung | #35 (Vertrag), Safety-Anteil mit #36 abgestimmt | D → T | (2) Owner; (3) erst nach Festlegung und eigener Plan-Freigabe |
-| B2 | **V2 (Ableitungsnachweis zuerst):** (1) digitale Bestätigung beider Zeitbasen und des Publikationsrhythmus als Befundbericht, unter Wiederverwendung der vorhandenen Watchdog-Tests und -Verträge (u. a. `test_actuator_planner`, `test_r1_control_chain_integration`); (2a) **Ableitungsregel** aus der SSOT dokumentieren (nominaler Zyklus laut SENSOR_TUNING_COMMISSIONING, Latenz als Grösse; digital, ohne Zahl); (2b) der **Wert** folgt erst nach der Messung von Periode und Latenz (Klasse C3) und wird nur vom Owner gesetzt; (3) **nur bei einem konkreten Befund** (z. B. Basis im Normalbetrieb nicht ableitbar oder fehlerhaft auslösend): Softwaredelta mit eigenem Plan | #35 | T → D | (1), (2a) Freigabe Schnitt 2; (2b) Klasse C; (3) konkreter Befund |
+| B2 | **V2 (Ableitungsnachweis zuerst):** (1) digitale Bestätigung beider Zeitbasen und des Publikationsrhythmus als Befundbericht, unter Wiederverwendung der vorhandenen Watchdog-Tests und -Verträge (u. a. `test_actuator_planner`, `test_r1_control_chain_integration`); (2a) **Ableitungsregel** aus der SSOT dokumentieren (nominaler Zyklus laut SENSOR_TUNING_COMMISSIONING, Latenz als Grösse; digital, ohne Zahl); (2b) die **endgültige, messgestützte Parameterrevision** des Werts folgt erst nach der Messung von Periode und Latenz (Klasse C3, Endstand Ü8) und wird nur vom Owner gesetzt; frühere Stände (G-P1-/G-P2-Stand, Ü3/Ü6) setzen keine Messung voraus, ihre fachlich begründeten Voraussetzungen (2a) bleiben getrennt davon offen ausgewiesen; (3) **nur bei einem konkreten Befund** (z. B. Basis im Normalbetrieb nicht ableitbar oder fehlerhaft auslösend): Softwaredelta mit eigenem Plan | #35 | T → D | (1), (2a) Freigabe Schnitt 2; (2b) endgültige Revision: Klasse C; (3) konkreter Befund |
 | B3 | Akzeptanzlücke: Prüfzeilen für B1/B2 in `ACCEPTANCE_TESTS.md` (neue IDs erst nach Festlegung beziehungsweise Befund) | #35 | D | B1/B2 |
 | B4 | Produktiver Fault-Reset/Rearm (Watchdog-Latch, Thermal-Trip): bleibt offen in #35/#36 (R1-Plan §7); hier nur als Abhängigkeit geführt, nicht gelöst | #35 / #36 | – | – |
 
@@ -154,7 +154,7 @@ Alle Messdaten entstehen in den Eigentümer-Issues (#34, #33/C2) und werden von 
 |---|---|---|---|
 | C1 | vier PI-Sätze (Luft/Produkt × Heizen/Kühlen), Neutralband, max. Quote, Luftlimits (Reduktion/Sperre) | #34 Messreihen, Sprungantworten | M |
 | C2 | Schaltfenster, Mindest-Ein/-Aus, Totzeit, Impulskappe, Gegenrichtung (Schwelle, Dauer, Versuche), Nachlaufzeiten | #34/#33 thermische Reaktion, Wärmeabfuhr | M |
-| C3 | Request-Watchdog (Evidenzperiode, Latenz als Messgrössen) und Probenalter | reale Perioden/Latenzen aus Lauf-Logs | M |
+| C3 | Request-Watchdog (Evidenzperiode, Latenz als Messgrössen) und Probenalter: **endgültige** messgestützte Revision (Endstand Ü8); frühere Stände Ü3/Ü6 setzen keine Messung voraus | reale Perioden/Latenzen aus Lauf-Logs | M |
 | C4 | Thermalschutz Eingriffs-/Notgrenzen, Trend (`G-P2`) | #34 kritische Stellen, Datenblätter, Aufbau | M/Q |
 | C5 | Sensorqualität/Filter, Zielband, Gnadenzeit, Rückkehrstabilität; Offsets (je ROM, #34) | #34 | M |
 | C6 | einmalige Temperatursicherung: Auswahl, Auslösetemperatur, Rating, Montageort | #34 (Ort), #35 (Auswahl), Fachperson | M/Q |
@@ -185,7 +185,7 @@ bleiben **offen**.
 |---|---|---|---|---|---|---|
 | Ü1 | dokumentarische Vorarbeit: A2, A3-Abgrenzung, Evidence-Eigentum | Plan-SHA | #35 | D | je Schnitt eigene Freigabe | keine |
 | Ü2 | digitaler Befund: B1(1), B2(1), B2(2a) | Ü1 | #35 | T (vorhandene Tests und Verträge) | Freigabe Schnitt 2 | keine |
-| Ü3 | **G-P1-Stand** (C1-Teilumfang, Leistungspfad stromlos): Ownerrückmeldung zur [G-P1-Entscheidungsgrundlage](../audits/R1_C1_GP1_DECISION_BASIS.md) (Rückmeldeformular §6, Eintrag ins Parameterprotokoll des [Gatepakets C1 §5.4](../audits/R1_C1_GATE_PACKAGE.md)); die endgültige produktive Parametrierung bleibt #35 | Ü1 (A2) | #32 (C1-Teilumfang), #35 (final) | Ownerentscheid; **keine Messung nötig** | `G-P1`, je Image `G-T` | stromloser Leistungspfad (K8) nur durch externe Bestätigung; offen |
+| Ü3 | **G-P1-Stand** (C1-Teilumfang, Leistungspfad stromlos): Ownerrückmeldung zur [G-P1-Entscheidungsgrundlage](../audits/R1_C1_GP1_DECISION_BASIS.md) (Rückmeldeformular §6, Eintrag ins Parameterprotokoll des [Gatepakets C1 §5.4](../audits/R1_C1_GATE_PACKAGE.md)); die endgültige produktive Parametrierung bleibt #35 | Ü1 (A2) | #32 (C1-Teilumfang), #35 (final) | Ownerentscheid; **keine Messung nötig**; fachliche Voraussetzungen (B2(2a), V1/V2) offen ausgewiesen, keine Freigabe aus der Planfreigabe | `G-P1`, je Image `G-T` | stromloser Leistungspfad (K8) nur durch externe Bestätigung; offen |
 | Ü4 | **externe C1-Evidenz** `HW-R1-C1` und ihre Dokumentation | Ü3 | #32 (offener Restumfang, `C1=NOT_RUN`); #35 konsumiert zur Bestätigung des G-P1-Stands | externe Evidenz durch qualifizierte Fachperson | `G-C1` | Gerät, Flash-Gate, Beobachtung; offen |
 | Ü5 | Vertragsnachweis **V1** (Erzwingung nach fachlicher Festlegung der Grenzwerte, OE1); **V2** nur bei konkretem Befund | Ü2 | #35 (Safety-Anteil #36) | T, `ACCEPTANCE_TESTS` | eigener Plan, Freigabe Schnitt 3 | keine |
 | Ü6 | **G-P2-Stand:** begründeter konservativer Rahmen aus Datenblättern und Aufbau (kein Endwert) | Ü4 (Stufenfolge C1 vor C2, R1-Plan §8), Ü5 für V1 | #35 (Grenzen), #33 (Vorbedingungen) | D/T; Aufbaubeurteilung durch die Fachperson | `G-P2`, `G-C2` | C2-Vorbedingungen (a)–(d) des R1-Plans §8 (unabhängige Schutzebene, Firmware-Cutoff, manuelle Überwachung, geprüfter Aussenlüfter); alle offen, bei Lücke `C2=BLOCKED` |
@@ -198,6 +198,12 @@ und die bestehenden Schutz- und Freigabeverträge, **keine** finalen Werte. Die 
 Die V1-Anforderung der SSOT gilt für den bestromten Betrieb und ist bis zum Abschluss von Ü5 nicht erfüllt; Ü6 setzt Ü5 für V1 voraus. Ein abweichender
 bestromter Pfad ohne die bestehenden Schutz- und Freigabeverträge ist **nicht** Teil dieses Plans; er wäre ein eigener, begründeter Scopeentscheid und
 kein Ersatz für erforderliche Schutzgrenzen.
+
+**Offen ausgewiesene fachliche Voraussetzungen früherer Stände (getrennt von der messgestützten Endrevision).** Der G-P1-Stand (Ü3) und der
+G-P2-Stand (Ü6) setzen keine Messung voraus. Ihre fachlich begründeten Voraussetzungen bleiben dennoch **offen** und werden bei der jeweiligen
+Gate-Entscheidung als solche ausgewiesen: die Ableitungsregel des Watchdogs (B2(2a)), die Erfüllung der V1-Anforderung (Ü5), die Relationen aus A2
+sowie die Aufbau- und Datenblattgrundlagen der Fachperson. Fehlende fachliche Grundlagen bleiben offen; aus der Freigabe dieses Plans folgt weder
+eine Parameter- noch eine Gate- oder Aktorfreigabe. Der Plan ergänzt keine Werte und keine Mess- oder Geräteanleitung.
 
 **Keine doppelte Testkampagne – Evidence-Eigentum je Kriterium** (eine Kampagne, mehrere Konsumenten; keine separate dauerhafte Trial-Parameterquelle):
 
@@ -218,9 +224,13 @@ nächste beginnt.
 | 1 | A2/A3-Abgrenzung, Übergangsübersicht (§4) und Evidence-Eigentum in **bestehende** Dokumente einarbeiten, kein neues Dokument: Relationen ohne Zahlen bei den dort geführten `TBD_COMMISSIONING`-Werten (ACTUATOR_TIMING, TEMPERATURE_CONTROL, SENSOR_TUNING_COMMISSIONING), Übersicht im Abhängigkeitsabschnitt von IMPLEMENTATION_ISSUES | Dokumentation | Ü1 | #35 | Plan-SHA-Freigabe, Review |
 | 2 | B1(1), B2(1), B2(2a): Bestandsaufnahme der Schreib-/Ladepfade, digitale Bestätigung der Zeitbasen, dokumentierte Ableitungsregel; Befundbericht mit vorhandenen Tests; Charakterisierungstests nur mit ausdrücklicher Freigabe | Befund | Ü2 | #35 | Schnitt 1 |
 | 3 | B1(3)/B3 (V1-Erzwingung samt Tests, Kompatibilität persistierter Sätze und Run-Snapshot) und nur bei konkretem Befund B2(3) | Implementierung | Ü5 | #35 (Safety #36) | Befund aus Schnitt 2, fachliche Festlegung der Grenzwerte durch den Owner (OE1), eigener Plan und Freigabe |
-| 4 | Entgegennahme der Ownerrückmeldung zur G-P1-Entscheidungsgrundlage (Formular §6) und Eintrag ins bestehende Parameterprotokoll (Gatepaket C1 §5.4); nur Dokumentation, keine Geräteaktion, keine zweite Parameterquelle | Dokumentation | Ü3 | #32 (C1-Teilumfang) | Ownerwerte, `G-P1`, `G-T` je Image; nur Ü1 (A2) vorausgesetzt |
-| 5 | **G-P2-Stand** und Übernahme der C2-/Messevidenz in #35 | Parameter/Dokumentation | Ü6, Ü7 | #35, #33, #34 | Schnitt 3 für V1 (V2 nur bei Befund), C2-Vorbedingungen aus R1-Plan §8 durch den Owner bestätigt, `G-P2`, `G-C2` |
-| 6 | **Endstand** (Klasse C und D) | Parameter/Qualifikation | Ü8 | #35 | #34-Messdaten, #35 Definition of Done, Ownerfreigabe |
+| 4 | Entgegennahme der Ownerrückmeldung zur G-P1-Entscheidungsgrundlage (Formular §6) und Eintrag ins bestehende Parameterprotokoll (Gatepaket C1 §5.4); nur Dokumentation, keine Geräteaktion, keine zweite Parameterquelle | Dokumentation | Ü3 | #32 (C1-Teilumfang) | Ü1 (Schnitt 1) laut §4, **keine** Abhängigkeit von Schnitt 2 oder 3; Ownerwerte, `G-P1`, `G-T` je Image |
+| 5 | **G-P2-Stand** und Übernahme der C2-/Messevidenz in #35 | Parameter/Dokumentation | Ü6, Ü7 | #35, #33, #34 | laut §4: Ü6 setzt **Ü4** (externe C1-Evidenz, #32, offener Restumfang) und Ü5 (Schnitt 3, für V1; V2 nur bei Befund) voraus; Übernahme der Evidenz (Ü7) setzt Ü6 und die externe C2-/Messevidenz voraus; C2-Vorbedingungen aus R1-Plan §8 durch den Owner bestätigt, `G-P2`, `G-C2` |
+| 6 | **Endstand** (Klasse C und D) | Parameter/Qualifikation | Ü8 | #35 | laut §4: Ü8 setzt Ü7 (Schnitt 5) voraus; #34-Messdaten, #35 Definition of Done, Ownerfreigabe |
+
+Die Voraussetzungen der Schnitte folgen der Spalte „Voraus.“ in §4. Wo §4 nur Ü1 verlangt (Schnitt 4), besteht keine Abhängigkeit von Schnitt 2 oder 3.
+Ü4 (externe C1-Evidenz) und Ü7 (externe C2-/Messevidenz) sind keine Schnitte dieses Plans, sondern externe Evidenz in den Eigentümer-Issues; es wird
+keine zusätzliche Stufe eingeführt.
 
 Pre-Ready, Ready und Merge liegen ausschliesslich beim Owner.
 
