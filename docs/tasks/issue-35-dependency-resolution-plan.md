@@ -1,12 +1,14 @@
-# Issue #35 – Planungsschnitt: Auflösung der zirkulären Abhängigkeiten #32/#33, #34, #35 (Plan, Revision 2)
+# Issue #35 – Planungsschnitt: Auflösung der zirkulären Abhängigkeiten #32/#33, #34, #35 (Plan, Revision 3)
 
 Status: **Plan zur Review und Ownerfreigabe der exakten Plan-SHA. Reiner Dokumentationsschnitt, keine Implementierung.**
-Auftrag: „PR #224 – Scopeabschluss und Weiterplanung #35“ (Owner-Vorlage 2026-12-07, Abschnitt Weiterplanung) und „PR #225 – Korrekturdelta Plan Rev. 1“ (Review-HEAD `e75c4d2c7baa4cfdd7a6fb90a43cc33c0ddf84ac`, Korrekturen B1–B3 in-place eingearbeitet).
-Der Plan legt **keine** Betriebs- oder Schutzwerte fest, leitet **keine** Gerätearbeit an und baut nichts „auf Verdacht“.
+Auftrag: „PR #224 – Scopeabschluss und Weiterplanung #35“ (Owner-Vorlage 2026-12-07, Abschnitt Weiterplanung) und „PR #225 – Korrekturdelta Plan Rev. 1“ (Review-HEAD `e75c4d2c7baa4cfdd7a6fb90a43cc33c0ddf84ac`, Korrekturen B1–B3 in-place eingearbeitet) und „PR #225 – Konsolidierung der Rezept- und Parametergrundlagen“ (Owner-Auftrag 2026-12-07, Ausgangs-HEAD `0f80e2ad1425b3471e39e67f9d776dc6b3d5056e`, Planbasis Rev. 2 `0cb19e76616738c7cff33395a375a81dc1ecfef6`; inhaltliche Scope-Ergänzung von Schnitt 1, §5.1).
+Der Plan legt **keine** Betriebs- oder Schutzwerte (Maschinenparameter) fest, leitet **keine** Gerätearbeit an und baut nichts „auf Verdacht“. Die Rezeptreferenzwerte in §5.1 sind vom
+Owner gelieferte Vorschläge für Programmdokumente, nicht vom Agenten vorgeschlagen und keine Geräte-, Schutz- oder Lebensmittelsicherheitsparameter.
 
 ```text
 PLAN_ONLY=YES                      IMPLEMENTATION_GO=NOT_REQUESTED
-PARAMETER_VALUES_PROPOSED=NONE     ACTUATOR_RELEASE=NO
+MACHINE_PARAMETER_VALUES_PROPOSED=NONE   ACTUATOR_RELEASE=NO
+RECIPE_REFERENCE_VALUES=OWNER_PROVIDED_PROPOSALS (§5.1, nicht freigegeben)
 C1=NOT_RUN   C2=BLOCKED            G-P1/G-P2/G-T/G-C1/G-C2=NOT_GRANTED
 ```
 
@@ -45,7 +47,7 @@ Vier Klassen werden getrennt: **A** bereits begründbare Anforderungen, **B** fe
 **Nicht-Ziele.** Keine Zahl für PI, Planner, Thermalschutz, Totzeit, Nachlauf oder Watchdog; keine Gerätearbeit,
 Messanleitung oder Sicherheitsbeurteilung (externe Aufgaben einer qualifizierten erwachsenen Fachperson); kein Code,
 keine Tests, keine Schema-/Codec-Änderung, keine Build-/Toolchain-Entscheidung; keine Freigabe von G-P1/G-P2/G-T/G-C1/G-C2;
-keine separate dauerhafte Trial-Parameterquelle; keine doppelte Testkampagne. #34-Messnachweise, die #35-Parameterrevision
+keine separate dauerhafte Trial-Parameterquelle; keine doppelte Testkampagne; kein neuer Factory-Eintrag, keine Programm- oder Trialwert-Aktivierung, keine Änderung von Modellgrenzen (`program_limits.hpp`) oder Schutzgrenzen. #34-Messnachweise, die #35-Parameterrevision
 sowie #106/#36/#37 bleiben in ihren Eigentümer-Issues. #35 bleibt SSOT-Eigentümer der Werte und Grenzen.
 
 ## 2. Verifizierte Ausgangslage
@@ -221,12 +223,65 @@ nächste beginnt.
 
 | Schnitt | Inhalt | Art | Übergang | Eigentümer-Issue | Voraussetzung / Gate |
 |---|---|---|---|---|---|
-| 1 | A2/A3-Abgrenzung, Übergangsübersicht (§4) und Evidence-Eigentum in **bestehende** Dokumente einarbeiten, kein neues Dokument: Relationen ohne Zahlen bei den dort geführten `TBD_COMMISSIONING`-Werten (ACTUATOR_TIMING, TEMPERATURE_CONTROL, SENSOR_TUNING_COMMISSIONING), Übersicht im Abhängigkeitsabschnitt von IMPLEMENTATION_ISSUES | Dokumentation | Ü1 | #35 | Plan-SHA-Freigabe, Review |
+| 1 | A2/A3-Abgrenzung, Übergangsübersicht (§4) und Evidence-Eigentum in **bestehende** Dokumente einarbeiten, kein neues Dokument: Relationen ohne Zahlen bei den dort geführten `TBD_COMMISSIONING`-Werten (ACTUATOR_TIMING, TEMPERATURE_CONTROL, SENSOR_TUNING_COMMISSIONING), Übersicht im Abhängigkeitsabschnitt von IMPLEMENTATION_ISSUES (**Teil 1a**, umgesetzt und technisch reviewt auf `0f80e2a`); Rezept- und Maschinenanforderungsgrundlage (**Teil 1b**, §5.1) | Dokumentation | Ü1 | #35 | Plan-SHA-Freigabe, Review |
 | 2 | B1(1), B2(1), B2(2a): Bestandsaufnahme der Schreib-/Ladepfade, digitale Bestätigung der Zeitbasen, dokumentierte Ableitungsregel; Befundbericht mit vorhandenen Tests; Charakterisierungstests nur mit ausdrücklicher Freigabe | Befund | Ü2 | #35 | Schnitt 1 |
 | 3 | B1(3)/B3 (V1-Erzwingung samt Tests, Kompatibilität persistierter Sätze und Run-Snapshot) und nur bei konkretem Befund B2(3) | Implementierung | Ü5 | #35 (Safety #36) | Befund aus Schnitt 2, fachliche Festlegung der Grenzwerte durch den Owner (OE1), eigener Plan und Freigabe |
 | 4 | Entgegennahme der Ownerrückmeldung zur G-P1-Entscheidungsgrundlage (Formular §6) und Eintrag ins bestehende Parameterprotokoll (Gatepaket C1 §5.4); nur Dokumentation, keine Geräteaktion, keine zweite Parameterquelle | Dokumentation | Ü3 | #32 (C1-Teilumfang) | Ü1 (Schnitt 1) laut §4, **keine** Abhängigkeit von Schnitt 2 oder 3; Ownerwerte, `G-P1`, `G-T` je Image |
 | 5 | **G-P2-Stand** und Übernahme der C2-/Messevidenz in #35 | Parameter/Dokumentation | Ü6, Ü7 | #35, #33, #34 | laut §4: Ü6 setzt **Ü4** (externe C1-Evidenz, #32, offener Restumfang) und Ü5 (Schnitt 3, für V1; V2 nur bei Befund) voraus; Übernahme der Evidenz (Ü7) setzt Ü6 und die externe C2-/Messevidenz voraus; C2-Vorbedingungen aus R1-Plan §8 durch den Owner bestätigt, `G-P2`, `G-C2` |
 | 6 | **Endstand** (Klasse C und D) | Parameter/Qualifikation | Ü8 | #35 | laut §4: Ü8 setzt Ü7 (Schnitt 5) voraus; #34-Messdaten, #35 Definition of Done, Ownerfreigabe |
+
+### 5.1 Schnitt 1b – Rezept- und Maschinenanforderungsgrundlage (Scope-Ergänzung)
+
+Reine Dokumentation in **bestehenden** Dokumenten, keine eigenständige Auditkampagne, kein neues Issue, kein paralleles Parameterdokument, keine
+Codeänderung. Rezeptwerte sind **fachliche Vorschläge für Programmdokumente**, keine freigegebenen Geräte- oder Sicherheitsparameter; Rezepte sind
+Programmdaten, Maschinenparameter werden nicht pro Rezept dupliziert. Die Rezeptmatrix ist keine Grundlage für PI-Verstärkungen, Aktorzeiten, Watchdog- oder
+Thermalschutzgrenzen.
+
+1. **`docs/PROGRAMS.md` – Rezeptmatrix** (Ausgangsbasis gemäss Owner-Auftrag; kanonisch wird `PROGRAMS.md`, Quellen Q1–Q12 dort mit Fundstelle). R1 behält
+   die vier bestehenden Factory-Programme; weitere Anwendungen sind ausschliesslich Anforderungsreferenzen:
+
+   | Anwendung | Referenzvorschlag / Konsequenz | Zuordnung |
+   |---|---|---|
+   | Joghurt mild | 43 °C, 300 min (kulturabhängig) | R1 |
+   | Joghurt stichfest | 43 °C, 300 min; 6 h nicht als notwendig belegt | R1 |
+   | Milchkefir | 22 °C, 1440 min | R1 |
+   | Wasserkefir | keine pauschale Zeit-/Temperaturvorgabe (kulturabhängig, Alkoholbildung möglich); fachlich validierte Lebensmittelgrundlage erforderlich, keine Zusicherung eines alkoholfreien Ergebnisses | bestehender R1-Katalogeintrag, Werte offen |
+   | Sauerteig | Arbeitsbereich abgedeckt, Dauer starter-/rezeptabhängig | Referenzanwendung |
+   | Sauerkraut/Gemüse | typisch 3–4 Wochen; die 14-Tage-Modellgrenze reicht nicht | Referenzanwendung |
+   | Reis-Koji | Temperaturbereich allein genügt nicht zur Eignungsbehauptung (Temperaturführung, Feuchte, Belüftung, Eigenerwärmung); keine neue Automatik | Referenzanwendung |
+   | Tempeh | Eigenerwärmung sowie Einfluss von Substrat, Belüftung und Feuchte: thermische Produktlast bei der Anforderungsbewertung berücksichtigen; keine neue Automatik | Referenzanwendung |
+   | Reis-Koji-Amazake | Hochtemperatur-Saccharifizierung ausserhalb 45 °C | ausserhalb R1 (Future) |
+   | Schwarzer Knoblauch | thermische Reifung statt klassischer mikrobieller Fermentation: Hochtemperatur-/Langzeitanforderung, Feuchte, Material- und Dauerbetriebseignung, Lebensmittelsicherheit und Unterbrechungsbewertung separat qualifizieren; **kein Prozessprofil und kein Betriebsversuch für den aktuellen Aufbau** | ausserhalb R1 |
+
+   Dazu ein **Feldinventar der vier Programme** anhand von `ProgramDefinition` (Solltemperatur, Dauer, Regelmodus, Vorheizen, Qualifikation, Zielerreichungszeit,
+   Produktwartezeit, Warnungen, Abschluss/Kühlung, Fallback) mit Herkunft, Status und offener Begründung; nicht modellierte Felder werden als solche
+   ausgewiesen und nicht ergänzt, **keine Defaults** für nicht belegte Pflichtfelder (heute tragen die Factory-Programme Temperatur und Dauer als leer). Die Liste „Offene Entscheidungen für Phase 2B“ in `PROGRAMS.md` bleibt offen; die Matrix schliesst sie nicht. Festgehalten
+   werden Kultur-/Herstellerabhängigkeit, der Unterschied zwischen biologischem Prozessbeginn und softwareseitiger Zielqualifikation sowie: ein Timer ist kein
+   Nachweis der Lebensmittelsicherheit, Kühlung und Lagerfähigkeit hängen vom Produkt und der nachgewiesenen Leistungsfähigkeit ab.
+2. **`docs/SENSOR_TUNING_COMMISSIONING.md` – Maschinenanforderungen** als **Vorschlag**, nicht als bestandene Akzeptanzgrenzen: Produkttemperaturabweichung
+   absolut höchstens ±1 °C; zeitliche Abweichung im eingeschwungenen Zustand höchstens ±0,5 °C (**Messdefinition festzulegen**, nicht Spitze-Spitze);
+   Sensorvergleich nach Kalibrierung bei gleicher Referenztemperatur höchstens 0,3 °C als Ziel; räumliche Differenz im Schrank möglichst höchstens 2 °C. Die
+   DS18B20-Herstellerangabe (±0,5 °C im Bereich −10 bis +85 °C) wird von Auflösung, Systemmessunsicherheit, Einbaufehler und Kalibrierung unterschieden; die Ziele
+   sind eigene Engineering-Ziele, keine garantierten Werte und keine lebensmitteltechnischen Schutzgrenzen. #34 liefert Messnachweise, #35 konsumiert sie;
+   keine separate Messkampagne. Bestehende Verträge gelten zuerst: `OPEN_POINTS.md` und `ACCEPTANCE_TESTS.md` führen bisher nur die Messung von Sensorpositionen und
+   Temperaturverteilung ohne numerisches Ziel; die vorgeschlagenen Ziele ergänzen das als Vorschlag, eine Abweichung zu einem bestehenden Vertrag wird dem Owner vorgelegt
+   und nicht still aufgelöst.
+3. **Abgleich mit den Verträgen:** Modellgrenzen aus `program_limits.hpp` (Temperatur 4–45 °C, Dauer 1–20 160 min, genau eine Fermentationsphase,
+   Qualifikationsband 0,1–2 °C, Kühlziel 4–25 °C) werden dokumentiert; Modellvalidität ist keine Hardware- oder Lebensmittelqualifikation. 45 °C und eine
+   Phase bleiben für R1 unverändert; die erwogene Erweiterung der Maximaldauer auf 90 Tage wird als **offener Produktentscheid** dokumentiert, nicht implementiert
+   (Recovery und Dauerbetrieb wären dabei zu beurteilen). Der **Konflikt** der Trial-Luftbegrenzungen (`main/r1_control_trial_profile.hpp`, obere Reduktion ab 38 °C und
+   Sperre bei 42 °C, damit unterhalb der 43-°C-Referenz; die Luftbegrenzung wirkt nach `temperature_control.cpp` nur mit Produkt als Regelsensor, daher kann das insbesondere im produktgeführten Betrieb kollidieren) mit der Joghurtanforderung wird in `TEMPERATURE_CONTROL.md` oder per Verweis
+   auf die Rezeptmatrix erfasst; **keine** Schutz- oder Luftgrenze wird daraus abgeleitet oder geändert. Die Trialwerte bleiben `PROPOSAL_NOT_APPROVED`, ihre
+   Herkunft, fehlende Messbegründung und Ablösebedingung bleiben in den vorhandenen Unterlagen erhalten. V1/V2 und die Zuständigkeiten #34/#35/#106 bleiben
+   unverändert.
+4. **Quellen** (Q1–Q12 laut Owner-Auftrag) werden bei der Integration auf konkrete Aussagen geprüft; Abrufdatum und genaue Fundstelle werden dokumentiert. Unterschieden
+   werden Herstellerrezept, wissenschaftliche Beobachtung, vorgeschlagener Default und technische Qualifikation; eine nicht prüfbare Aussage wird als nicht verifiziert
+   gekennzeichnet und nicht als Grundlage verwendet. Quellen sind keine pauschale Freigabe.
+
+Die Roadmap wird nur um den tatsächlichen Stand ergänzt. Physische Qualifikation und sicherheitsrelevante Festlegungen bleiben Aufgabe einer qualifizierten
+erwachsenen Fachperson. Danach bleibt die digitale Befundbearbeitung (Schnitt 2) bestehen.
+
+Teil 1b ist **keine** Voraussetzung von Ü2 und Ü3 (Schnitt 2 und 4); Ü3 bleibt an A2 gebunden, kein Übergang in §4 verbraucht Rezeptdaten.
 
 Die Voraussetzungen der Schnitte folgen der Spalte „Voraus.“ in §4. Wo §4 nur Ü1 verlangt (Schnitt 4), besteht keine Abhängigkeit von Schnitt 2 oder 3.
 Ü4 (externe C1-Evidenz) und Ü7 (externe C2-/Messevidenz) sind keine Schnitte dieses Plans, sondern externe Evidenz in den Eigentümer-Issues; es wird
@@ -237,7 +292,7 @@ Pre-Ready, Ready und Merge liegen ausschliesslich beim Owner.
 ## 6. Tests, Nachweise und Dokumentationswirkung
 
 Dieser Plan enthält keinen Code und führt keine Tests aus. Nachweise des Plan-Schnitts: Links und Zeilenverweise geprüft,
-Geheimnisscan, `git diff --check`. Dokumentationswirkung dieses Schnitts: dieser Plan und der Roadmap-Eintrag im #34/#35-Zeilenblock (Beginn des PR,
+Geheimnisscan, `git diff --check`; für Schnitt 1b zusätzlich Quellenprüfung mit Abrufdatum und Fundstelle. Dokumentationswirkung dieses Schnitts: dieser Plan und der Roadmap-Eintrag im #34/#35-Zeilenblock (Beginn des PR,
 AGENTS.md; nach dem Merge von PR #224 auf aktueller `main`-Basis konsolidiert). Die Ableitung neuer `SIM-`/`HW-`-Zeilen erfolgt erst in Schnitt 3 nach
 fachlicher Festlegung beziehungsweise konkretem Befund.
 
@@ -260,6 +315,7 @@ Entscheidungen, die erst durch einen Nachweis ausgelöst werden.
 | P4 | #35 verantwortet Werte und Grenzen; Producer-/Persistenz-/Snapshotvertrag aus #106 bleibt unverändert, eine zweite Parameterquelle gibt es nicht | #106, A3 |
 | P5 | #34 führt Messprotokolle, #35 konsumiert; eine Kampagne je Kriterium | §4 |
 | P6 | Folgearbeit auf `main` nach Merge von #224 (erfüllt); gestapelte PRs nur mit ausdrücklicher Freigabe | AGENTS.md |
+| P7 | Rezepte sind Programmdaten; Maschinenparameter werden nicht pro Rezept dupliziert; Rezeptwerte sind Vorschläge und keine Geräte- oder Sicherheitsparameter | §5.1 |
 
 **Später auszulösende Ownerentscheidungen (nicht Teil dieser Freigabe, keine Optionen vorab):**
 
@@ -267,6 +323,9 @@ Entscheidungen, die erst durch einen Nachweis ausgelöst werden.
 |---|---|---|
 | OE1 | Schnitt 2 abgeschlossen | fachliche Festlegung der Grenzwerte zu V1: Zahlen und Sicherheitsbegründung ausschliesslich vom Owner; eine Lockerung der Anforderung wäre eine ausdrücklich begründete, separate Entscheidung |
 | OE2 | konkreter Befund aus Schnitt 2 | ob und welches Softwaredelta zu V2 geplant wird |
+
+Offene **Produktentscheide** (dokumentiert, nicht entschieden, nicht implementiert): Maximaldauer des Programmmodells (erwogen 90 Tage), Werte des Wasserkefir-Eintrags,
+Umgang mit Referenzanwendungen, die das R1-Modell übersteigen (z. B. Sauerkraut über 14 Tage, Temperaturen über 45 °C).
 
 Die offene Integrationsfrage zu A3 (kein produktiver Producer für PI-/Sensorqualitäts-/Thermalwerte) ist keine Ownerentscheidung dieses Plans, sondern
 als Frage von #106/#35 markiert.
@@ -278,5 +337,7 @@ als Frage von #106/#35 markiert.
 - **R2** Eine zu enge Zeitgrenze kann bestehende Trial-Sätze ungültig machen; Wirkung auf die #32-Vorbereitung (G-P1-Entscheidungsgrundlage) wird in Schnitt 3 geprüft.
 - **R3** G-P2-Stand wird als Freigabe missverstanden: er ist ein Parameterstand, keine Aktor- oder Sicherheitsfreigabe, und ersetzt weder die C2-Vorbedingungen (a)–(d) noch `G-C2`.
 - **R4** Messgrössen (Evidenzperiode, Latenz) werden aus Plausibilität statt Messung angesetzt: ausgeschlossen, Klasse C.
+- **R5** Ein Rezeptvorschlag wird als Geräte-, Schutz- oder Lebensmittelsicherheitsfreigabe missverstanden: ausgeschlossen, Vorschläge sind als solche gekennzeichnet.
+- **R6** Eine Quelle trägt die Aussage nicht oder ist nicht prüfbar: wird als nicht verifiziert gekennzeichnet, nicht als Grundlage verwendet.
 - **Grenzen:** `ACTUATOR_RELEASE=NO`; keine Gerätearbeit, keine Parametrierung, kein Flash, keine Betriebs-/Schutzwerte in diesem Plan; Summer
   `NOT_REQUIRED_R1`; OTA nicht Release 1.
