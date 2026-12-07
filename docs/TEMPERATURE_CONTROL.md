@@ -339,7 +339,8 @@ Verbindliche Regeln:
   Context-Schichten binden dadurch keinen breiten PI-Vertrag ein.
 - Effektive Gnaden- und Sample-Gap-Werte sowie die konkreten
   Qualifikationswerte bleiben `TBD_COMMISSIONING` beziehungsweise Eigentum
-  des freigegebenen Sampling-/Commissioning-Vertrags.
+  des freigegebenen Sampling-/Commissioning-Vertrags. Eigentum und
+  Parameterstaende der #35-Werte stehen in `SENSOR_TUNING_COMMISSIONING.md`.
 - Der Start der Fermentationszeit erfolgt erst nach vollstaendig erfolgreicher
   Zielqualifikation.
 

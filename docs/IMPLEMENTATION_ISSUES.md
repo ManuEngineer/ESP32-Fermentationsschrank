@@ -177,6 +177,27 @@ bestehende Persistenzformate still ersetzen.
 Thermische Werte und reale Freigaben bleiben offen, bis die zugehoerigen
 Messungen und Release-Gates bestanden sind.
 
+### Faktische Rueckkanten und ihre Aufloesung
+
+Der formale Graph oben ist azyklisch. Faktisch brauchen C1 (#32) und C2 (#33)
+Parameter aus #35, und #35 braucht fuer den Endstand Messungen aus #34. Aufgeloest
+wird das ueber **bestehende Gates** und aufeinander folgende Parameterstaende ohne
+zusaetzliche Kampagne oder Freigabestufe; Werte legt nur der Owner fest. Herleitung:
+`tasks/issue-35-dependency-resolution-plan.md`; Status steht in `ROADMAP.md`.
+
+| Reihenfolge | Inhalt | Eigentuemer | Gate |
+|---|---|---|---|
+| 1 | dokumentarische Vorarbeit und digitaler Befund (Beziehungen, Eigentum, Nachweis der firmwarefesten Grenzen und der Watchdog-Ableitung) | #35 | je Schnitt eigene Freigabe |
+| 2 | G-P1-Stand (C1, Leistungspfad stromlos) | #32 (C1-Teilumfang), #35 (final) | `G-P1`, `G-T` |
+| 3 | externe C1-Evidenz | #32 | `G-C1` |
+| 4 | G-P2-Stand (begruendeter konservativer Rahmen fuer C2) | #35, #33 | `G-P2`, `G-C2` |
+| 5 | externe C2- und Messevidenz (Messprotokolle #34) | #33, #34 | `G-C2`, #34-Akzeptanz |
+| 6 | messgestuetzte Endrevision | #35 (#36/#37/#106 fuer Fehlerinjektion und Recovery) | Definition of Done von #35 |
+
+Jede Stufe nutzt nur Ergebnisse frueherer Stufen. Physische Voraussetzungen
+(unabhaengige Schutzebene, Messaufbau, Geraet) liegen ausserhalb dieser Karte und
+bleiben offen.
+
 ## Meilensteinzuordnung
 
 | Meilenstein | Issues |

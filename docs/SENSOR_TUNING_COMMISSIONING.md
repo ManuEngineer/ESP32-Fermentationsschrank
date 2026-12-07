@@ -292,6 +292,51 @@ Für Luft/Produkt und Heizen/Kühlen:
 
 Die Messprotokolle werden den Issues #34 und #35 zugeordnet.
 
+## Eigentum, Parameterstände und Beziehungen der #35-Werte
+
+Dieser Abschnitt enthält keine Zahlen und keine Freigabe. Er fasst Zuständigkeiten
+und Beziehungen zusammen; Werte, Grenzen und Status stehen in den jeweiligen
+Fachdokumenten, im Live-Issue beziehungsweise in `ROADMAP.md`.
+
+### Eigentum
+
+- **#35** ist Eigentümer der fachlichen Werte und Grenzen (PI-Sätze, Luft- und
+  Sicherheitsgrenzen, Aktorplaner-Zeiten, Watchdog, Sensorqualität).
+- **#34** führt die Messprotokolle (Offsets, thermische Reihen, Sprungantworten);
+  #35 konsumiert sie und erhebt sie nicht erneut.
+- **#106** besitzt den Producer-/Schema-/Snapshotmechanismus für Aktorplaner-
+  Parameter und legt selbst keine Werte fest. `ServiceConfiguration` ist der
+  kanonische Ort der Planner-Parameter; es gibt keine zweite dauerhafte
+  Parameterquelle. Das compile-time-Trial-Profil sowie `planner set` und
+  `thermal set` sind Übergangswege ohne eigene Wahrheit; sie werden durch einen
+  produktiven Producer mit den durch #35 freigegebenen Werten abgelöst.
+- Die Hardware-Kampagnen liegen in #32 (C1) und #33 (C2), Fehlerinjektion und
+  Abnahme in #36/#37. Je Kriterium gibt es genau eine Kampagne mit mehreren
+  Konsumenten.
+
+### Parameterstände
+
+„G-P1-Stand“, „G-P2-Stand“ und „Endstand“ sind Etiketten der bestehenden Gates
+`G-P1` (technisch gültiger Satz für C1 bei stromlosem Leistungspfad), `G-P2`
+(am realen Aufbau begründeter Rahmen für C2) und der Definition of Done von #35
+(messgestützt qualifiziert). Es gibt keine zusätzliche Kampagne und keine
+zusätzliche Freigabestufe; ein Parameterstand ist keine Aktor- oder
+Sicherheitsfreigabe. Frühere Stände setzen keine Messung voraus, ihre fachlich
+begründeten Voraussetzungen bleiben offen ausgewiesen. Erst die endgültige
+Parameterrevision ist messgestützt.
+
+### Beziehungen für Sensorqualität und Thermalschutz (ohne Zahlen)
+
+| Beziehung | Quelle |
+|---|---|
+| Je Luft und Kühlkörper gilt streng: untere Notgrenze < untere Eingriffsgrenze < obere Eingriffsgrenze < obere Notgrenze, alle im Messbereich des Sensors | `validateThermalSafetyLimits` |
+| Trendfenster, Probenalter, Latch-Dauer und maximale Anstiegsrate liegen innerhalb firmwarefester Aussengrenzen; die Latch-Dauer ist nicht kürzer als das maximale Probenalter | `validateThermalSafetyLimits`, `thermal_safety_supervisor.hpp` |
+| Eingriffs- und Notgrenze werden getrennt begründet und getrennt nachgewiesen | Abschnitt „7. Grenzwerte“, Akzeptanzkriterien #35 |
+| Das Probenalter des Thermalschutzes ist gegen die reale Evidenzperiode (nominal siehe „Messzyklus“) zu begründen | Begründungsrelation, nicht im Code erzwungen |
+| Frühe Luftbegrenzung, Sicherheits-Eingriffsgrenze und Plausibilitätsgrenzen der Sensorrollen werden gemeinsam begründet; die frühe Luftbegrenzung greift vor der Sicherheits-Eingriffsgrenze | `SAFETY_COMPONENT_FAULTS.md` (Sensorrollen), Begründungsrelation |
+
+Die Beziehungen der Aktorplaner-Zeiten stehen in `ACTUATOR_TIMING.md`.
+
 ## Kaskadenregelung und PID
 
 Release 1 implementiert keine aktive Kaskadenregelung und kein PID-Autotuning.
