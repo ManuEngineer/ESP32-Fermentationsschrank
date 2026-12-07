@@ -355,6 +355,41 @@ Eine Kampagne je Kriterium, mehrere Konsumenten:
 
 Die Beziehungen der Aktorplaner-Zeiten stehen in `ACTUATOR_TIMING.md`.
 
+## Maschinenanforderungen an die Genauigkeit (Vorschlag)
+
+Die folgenden Entwicklungsziele sind ein **Vorschlag** und keine bestandenen
+Akzeptanzgrenzen. Sie gelten fuer die Maschine und werden aus der Rezeptmatrix in
+`PROGRAMS.md` nur referenziert, nicht pro Rezept dupliziert; offen bleibt unter
+anderem die thermische Produktlast (Eigenerwärmung, z. B. Tempeh) bei der Bewertung
+der Anforderungen. `OPEN_POINTS.md` und `ACCEPTANCE_TESTS.md` fuehren bisher nur die
+Messung von Sensorpositionen und Temperaturverteilung ohne numerisches Ziel; eine
+Abweichung zu einem bestehenden Vertrag wird dem Owner vorgelegt.
+
+| Ziel | Vorschlag | Offen |
+|---|---|---|
+| absolute Produkttemperaturabweichung | höchstens ±1 °C | Messdefinition und Referenz |
+| zeitliche Abweichung im eingeschwungenen Zustand | höchstens ±0,5 °C | Messdefinition festzulegen (Bezugsgrösse, Auswertefenster, Referenz); nicht mit dem Spitze-Spitze-Wert zu verwechseln |
+| Sensorvergleich bei gleicher Referenztemperatur nach Kalibrierung | maximale Differenz 0,3 °C als Ziel | Nachweis nach Kalibrierung je ROM durch #34 |
+| räumliche Temperaturdifferenz im Schrank | möglichst höchstens 2 °C | Sensorpositionen und Messverfahren (#34) |
+
+Die Ziele sind eigene Engineering-Ziele, keine aus der DS18B20-Herstellerangabe
+garantierten Werte und keine lebensmitteltechnischen Schutzgrenzen. #34 liefert die
+Messnachweise, #35 konsumiert sie; es gibt keine separate Messkampagne.
+
+Die Herstellerangabe ist von weiteren Anteilen zu unterscheiden. Geprüft gegen das
+archivierte Datenblatt `references/datasheets/ds18b20.pdf` (Maxim Integrated,
+19-7487, Rev 6, 7/19; die Produktseite war am 2026-12-07 nicht erreichbar, die
+Gleichheit des Stands ist nicht geprüft). Fundstellen: „Electrical Characteristics“,
+Zeile „Thermometer Error t_ERR“: ±0,5 °C im Bereich −10 bis +85 °C, ±1 °C im
+Bereich −30 bis +100 °C und ±2 °C im Bereich −55 bis +125 °C, laut Fussnote als
+3-Sigma-Werte; „General Description“ und Abschnitt zur Temperaturmessung: Auflösung
+9 bis 12 Bit einstellbar (Schritte 0,5 / 0,25 / 0,125 / 0,0625 °C), 12 Bit
+voreingestellt; „Absolute Maximum Ratings“: Betriebsbereich −55 bis +125 °C; der
+Power-on-Wert des Temperaturregisters ist +85 °C. Auflösung ist keine Genauigkeit.
+Systemmessunsicherheit (Einbau, thermischer Kontakt, Leitung), Einbaufehler und die
+Unsicherheit der Referenz stehen nicht im Datenblatt und sind durch Kalibrierung und
+Messung (#34) zu bestimmen.
+
 ## Kaskadenregelung und PID
 
 Release 1 implementiert keine aktive Kaskadenregelung und kein PID-Autotuning.

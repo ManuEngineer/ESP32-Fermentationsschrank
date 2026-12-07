@@ -185,6 +185,20 @@ Der feste Schrankluftfuehler besitzt zwei getrennte Aufgaben:
 Damit regelt der Produktfuehler den Prozess, waehrend der Luftfuehler verhindert,
 dass die traegere Produkttemperatur zu extremen Lufttemperaturen fuehrt.
 
+### Bekannter Konflikt mit den Rezeptreferenzen (nur erfasst)
+
+Die compile-time Trial-Luftbegrenzung (`main/r1_control_trial_profile.hpp`,
+`PROPOSAL_NOT_APPROVED`) reduziert die Leistung oben ab `airLimitUpperReduceStartCelsius` und sperrt sie bei
+`airLimitUpperBlockCelsius` (Stand `main` `964d3d3`: 38 °C beziehungsweise 42 °C
+Lufttemperatur; die Datei ist massgebend). Die Joghurt-Referenz der Rezeptmatrix (`PROGRAMS.md`,
+43 °C) liegt darueber. Die fruehe Luftbegrenzung wirkt nach `temperature_control.cpp`
+nur mit dem Produkt als Regelsensor; der Konflikt betrifft daher insbesondere den
+produktgefuehrten Betrieb. Aus dieser Erfassung wird keine Schutz- oder Luftgrenze
+numerisch abgeleitet oder geaendert. Die Trialwerte bleiben `PROPOSAL_NOT_APPROVED`;
+ihre Herkunft ist das Trial-Profil und die G-P1-Entscheidungsgrundlage, eine
+Messbegruendung fehlt. Eigentum (#35), Messnachweise (#34) und die Abloesung der
+Trialpfade stehen in `SENSOR_TUNING_COMMISSIONING.md`.
+
 ## Vorgemerkte spaetere Kaskadenregelung
 
 Eine vollstaendige Kaskadenregelung ist als spaetere Erweiterung vorgemerkt:
