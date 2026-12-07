@@ -1,6 +1,6 @@
 # R1 – Gatepaket C1 (integrierte Lüfter- und Regelkette), Issue #32, PR #224
 
-**Stand 2026-12-07: Ownerentscheid „Scopeabschluss und Weiterplanung“ – der C1-Funktionsnachweis ist aus dem Abschlussumfang von PR #224 ausgegliedert und bleibt als offener Restumfang von #32 bestehen (kein PASS, keine akzeptierte technische Abnahme). Dieses Paket bleibt als wiederverwendbare Vorbereitung erhalten.** Scope Rev. 3 war freigegeben (`SCOPE_PLAN_SHA=ae8d9628dcc67bd33c17317bd988d7638eaf3229`); Software-Review und Fix Verification `PASS` (`fe05df7`). Es liegt keine externe C1-Evidence vor, nichts ausgewertet.** `C1=NOT_RUN` (`HW-R1-C1`), `G-P1`, `G-T`, `G-C1`
+**Stand 2026-12-07: Ownerentscheid „Scopeabschluss und Weiterplanung“ – der C1-Funktionsnachweis ist aus dem Abschlussumfang von PR #224 ausgegliedert und bleibt als offener Restumfang von #32 bestehen (kein PASS, keine akzeptierte technische Abnahme). Dieses Paket bleibt als wiederverwendbare Vorbereitung erhalten.** Scope Rev. 3 war freigegeben (`SCOPE_PLAN_SHA=ae8d9628dcc67bd33c17317bd988d7638eaf3229`); Software-Review und Fix Verification `PASS` (`fe05df7`). Es liegt keine externe C1-Evidence vor, nichts ausgewertet. `C1=NOT_RUN` (`HW-R1-C1`), `G-P1`, `G-T`, `G-C1`
 `NOT_GRANTED`, `FLASH=NOT_PERFORMED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`.
 Dieses Paket definiert **keine** Kriterien, Werte oder Freigaben neu: es bindet das Image, sammelt
 die externe Evidence und hält die Auswertung gegen die vorhandenen Akzeptanzkriterien fest.
@@ -21,8 +21,8 @@ Parameterwerte fest.
 späteren C1-Funktionsnachweis erhalten; es gibt keine erneute Implementierung und keinen parallelen
 Parametervertrag. Werte und Grenzen gehören #35. Der physische Nachweis ist offener Restumfang von #32.
 Weder diese Verschiebung noch der PR-Abschluss ist ein `PASS` oder eine technische Abnahme von `HW-R1-C1`;
-offene Freigaben (`G-P1`, `G-T`, `G-C1`) bleiben offen. Ein späterer Flash braucht eine eigene
-Hash-Bindung (`G-T`), falls sich das Image ändert oder der Owner das gebundene Image neu beurteilt.
+offene Freigaben (`G-P1`, `G-T`, `G-C1`) bleiben offen. Jeder weitere Flash benötigt eine eigene
+Hash-Bindung (`G-T`).
 
 ## 1. Artefaktbindung (Builder-Nachweis, nicht geflasht)
 

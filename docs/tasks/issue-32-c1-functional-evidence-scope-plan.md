@@ -132,10 +132,9 @@ Quelle: Owner-Auftrag „PR #224 – Scopeabschluss und Weiterplanung #35“ vom
 Planrevision; die freigegebene Plan-SHA dieser Revision (`ae8d9628dcc67bd33c17317bd988d7638eaf3229`) und Rev. 2
 (`064c66fbe5cc2d6258efb79b0a3af0a48d7c28ea`) bleiben unverändert. Er ändert allein den Abschlussumfang von PR #224
 und geht den Abschnitten §1, §3 Regel 7 und §4 (Schnitte E/F) vor, soweit sie die Auswertung externer Evidence als
-Teil dieses PR führen. Wortlaut (sinngemäss): Der C1-Funktionsnachweis wird aus dem aktuellen PR-Abschluss ausgegliedert;
-der unabhängig geprüfte Softwareumfang A–C wird abgeschlossen; Diagnose, digitale Nachweise, Gatepaket und
-G-P1-Entscheidungsgrundlage bleiben als wiederverwendbare Vorbereitung erhalten; keine erneute Implementierung, kein
-paralleler Parametervertrag.
+Teil dieses PR führen. Wortlaut (erster Absatz der Owner-Vorlage):
+
+> Der Owner ändert die Reihenfolge: C1-Funktionsnachweis wird aus dem aktuellen PR-Abschluss ausgegliedert. Der bereits unabhängig geprüfte Softwareumfang A–C soll abgeschlossen werden. Die erarbeitete C1-Diagnose, digitalen Nachweise, Gatepaket und G-P1-Entscheidungsgrundlage bleiben als wiederverwendbare Vorbereitung erhalten; keine erneute Implementierung, kein paralleler Parametervertrag.
 
 **Stand beim Abschluss.** Software-Review und Fix Verification `PASS` (`fe05df7`), Scope-Review `PASS` für Rev. 3.
 Es liegt keine externe C1-Evidence vor. `C1=NOT_RUN` (`HW-R1-C1`), `C1_FUNCTIONAL_EVIDENCE=DEFERRED_OPEN_REMAINDER_OF_#32`,
