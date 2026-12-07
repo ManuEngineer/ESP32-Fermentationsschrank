@@ -306,10 +306,13 @@ Fachdokumenten, im Live-Issue beziehungsweise in `ROADMAP.md`.
   #35 konsumiert sie und erhebt sie nicht erneut.
 - **#106** besitzt den Producer-/Schema-/Snapshotmechanismus für Aktorplaner-
   Parameter und legt selbst keine Werte fest. `ServiceConfiguration` ist der
-  kanonische Ort der Planner-Parameter; es gibt keine zweite dauerhafte
-  Parameterquelle. Das compile-time-Trial-Profil sowie `planner set` und
-  `thermal set` sind Übergangswege ohne eigene Wahrheit; sie werden durch einen
-  produktiven Producer mit den durch #35 freigegebenen Werten abgelöst.
+  kanonische Ort der Planner-Parameter (Issue #106); es gibt keine zweite
+  dauerhafte Parameterquelle. Das compile-time-Trial-Profil sowie `planner set`
+  und `thermal set` sind Übergangswege ohne eigene Wahrheit. Für die
+  Planner-Parameter endet der Übergang mit dem produktiven Producer aus #106
+  und den durch #35 freigegebenen Werten. Ob und wie PI-, Sensorqualitäts- und
+  Thermalschutzwerte einen produktiven Producer erhalten, ist eine offene
+  Integrationsfrage von #106/#35 und hier nicht entschieden.
 - Die Hardware-Kampagnen liegen in #32 (C1) und #33 (C2), Fehlerinjektion und
   Abnahme in #36/#37. Je Kriterium gibt es genau eine Kampagne mit mehreren
   Konsumenten.
@@ -330,10 +333,25 @@ Parameterrevision ist messgestützt.
 | Beziehung | Quelle |
 |---|---|
 | Je Luft und Kühlkörper gilt streng: untere Notgrenze < untere Eingriffsgrenze < obere Eingriffsgrenze < obere Notgrenze, alle im Messbereich des Sensors | `validateThermalSafetyLimits` |
-| Trendfenster, Probenalter, Latch-Dauer und maximale Anstiegsrate liegen innerhalb firmwarefester Aussengrenzen; die Latch-Dauer ist nicht kürzer als das maximale Probenalter | `validateThermalSafetyLimits`, `thermal_safety_supervisor.hpp` |
+| Trendfenster, Probenalter und Latch-Dauer liegen innerhalb firmwarefester Aussengrenzen; die Latch-Dauer ist nicht kürzer als das maximale Probenalter; die Anstiegsrate des Kühlkörpers ist positiv und innerhalb einer firmwarefesten Aussengrenze | `validateThermalSafetyLimits`, `thermal_safety_supervisor.hpp` |
 | Eingriffs- und Notgrenze werden getrennt begründet und getrennt nachgewiesen | Abschnitt „7. Grenzwerte“, Akzeptanzkriterien #35 |
-| Das Probenalter des Thermalschutzes ist gegen die reale Evidenzperiode (nominal siehe „Messzyklus“) zu begründen | Begründungsrelation, nicht im Code erzwungen |
-| Frühe Luftbegrenzung, Sicherheits-Eingriffsgrenze und Plausibilitätsgrenzen der Sensorrollen werden gemeinsam begründet; die frühe Luftbegrenzung greift vor der Sicherheits-Eingriffsgrenze | `SAFETY_COMPONENT_FAULTS.md` (Sensorrollen), Begründungsrelation |
+
+Prüfpunkte der Parameterbegründung für die Ownerentscheidung (keine Anforderung
+und keine Festlegung): das Probenalter des Thermalschutzes gegenüber der realen
+Evidenzperiode (nominal siehe „Messzyklus“); frühe Luftbegrenzung,
+Sicherheits-Eingriffsgrenze und Plausibilitätsgrenzen der Sensorrollen
+zusammen.
+
+### Evidence-Eigentum je Kriterium
+
+Eine Kampagne je Kriterium, mehrere Konsumenten:
+
+| Kriterium | Eigentümer der Kampagne | Konsumenten |
+|---|---|---|
+| `HW-R1-C1` (Lüfter, Nachlauf, Fail-closed, Leistungspfad stromlos) | #32 | #35 (Bestätigung des G-P1-Stands), #36 |
+| `HW-R1-C2` (begrenzter Peltier-/Leistungspfad, Schutzebene) | #33 | #34, #35 (G-P2-Stand) |
+| thermische Messreihen, Offsets, Sensorpositionen, Referenzmessung | #34 (Messprotokolle) | #35, #36 |
+| Sprungantwort, Sollwerthalten, Überschwingen, Notgrenze | #34 führt die Messprotokolle, #35 konsumiert und verantwortet die Akzeptanz | #36, #37 |
 
 Die Beziehungen der Aktorplaner-Zeiten stehen in `ACTUATOR_TIMING.md`.
 

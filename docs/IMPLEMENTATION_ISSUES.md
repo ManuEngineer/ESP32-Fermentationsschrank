@@ -185,18 +185,21 @@ wird das ueber **bestehende Gates** und aufeinander folgende Parameterstaende oh
 zusaetzliche Kampagne oder Freigabestufe; Werte legt nur der Owner fest. Herleitung:
 `tasks/issue-35-dependency-resolution-plan.md`; Status steht in `ROADMAP.md`.
 
-| Reihenfolge | Inhalt | Eigentuemer | Gate |
-|---|---|---|---|
-| 1 | dokumentarische Vorarbeit und digitaler Befund (Beziehungen, Eigentum, Nachweis der firmwarefesten Grenzen und der Watchdog-Ableitung) | #35 | je Schnitt eigene Freigabe |
-| 2 | G-P1-Stand (C1, Leistungspfad stromlos) | #32 (C1-Teilumfang), #35 (final) | `G-P1`, `G-T` |
-| 3 | externe C1-Evidenz | #32 | `G-C1` |
-| 4 | G-P2-Stand (begruendeter konservativer Rahmen fuer C2) | #35, #33 | `G-P2`, `G-C2` |
-| 5 | externe C2- und Messevidenz (Messprotokolle #34) | #33, #34 | `G-C2`, #34-Akzeptanz |
-| 6 | messgestuetzte Endrevision | #35 (#36/#37/#106 fuer Fehlerinjektion und Recovery) | Definition of Done von #35 |
+| Stufe | Inhalt | Voraussetzung | Eigentuemer | Gate |
+|---|---|---|---|---|
+| 1 | dokumentarische Vorarbeit (Beziehungen, Eigentum) | – | #35 | je Schnitt eigene Freigabe |
+| 2 | digitaler Befund zu firmwarefesten Grenzen und Watchdog-Ableitung | 1 | #35 | je Schnitt eigene Freigabe |
+| 3 | G-P1-Stand (C1, Leistungspfad stromlos) | 1 | #32 (C1-Teilumfang), #35 (final) | `G-P1`, `G-T` |
+| 4 | externe C1-Evidenz | 3 | #32 | `G-C1` |
+| 5 | Vertragsnachweis firmwarefeste Grenzen (nach fachlicher Festlegung der Grenzwerte durch den Owner); Watchdog nur bei konkretem Befund | 2 | #35 (Safety #36) | eigener Plan und Freigabe |
+| 6 | G-P2-Stand (begruendeter konservativer Rahmen fuer C2) | 4, 5 | #35, #33 | `G-P2`, `G-C2` |
+| 7 | externe C2- und Messevidenz (Messprotokolle #34) | 6 | #33, #34 | `G-C2`, #34-Akzeptanz |
+| 8 | messgestuetzte Endrevision | 7 | #35 (#36/#37/#106 fuer Fehlerinjektion und Recovery) | Definition of Done von #35 |
 
-Jede Stufe nutzt nur Ergebnisse frueherer Stufen. Physische Voraussetzungen
-(unabhaengige Schutzebene, Messaufbau, Geraet) liegen ausserhalb dieser Karte und
-bleiben offen.
+Jede Stufe nutzt nur Ergebnisse der unter „Voraussetzung“ genannten frueheren
+Stufen; die aktuelle Reihenfolge der Arbeit bestimmt `ROADMAP.md`. Physische
+Voraussetzungen (unabhaengige Schutzebene, Messaufbau, Geraet) liegen ausserhalb
+dieser Karte und bleiben offen.
 
 ## Meilensteinzuordnung
 

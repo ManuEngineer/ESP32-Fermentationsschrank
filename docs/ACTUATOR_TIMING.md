@@ -378,15 +378,15 @@ Leistungsfreigabe gesetzt.
 
 Eigentum, Parameterstaende und die Beziehungen fuer Sensorqualitaet und
 Thermalschutz stehen in `SENSOR_TUNING_COMMISSIONING.md`
-(„Eigentum, Parameterstaende und Beziehungen der #35-Werte“). Fuer die
+(„Eigentum, Parameterstände und Beziehungen der #35-Werte“). Fuer die
 Aktorplaner-Werte gelten:
 
 | Beziehung | Quelle |
 |---|---|
 | Der Aktualisierungs-Watchdog wird aus Reglerzyklus, Sensorzyklus und maximaler Softwarelatenz abgeleitet; verlangt ist ein begruendeter Ableitungsnachweis des Werts, nicht automatisch eine zusaetzliche dynamische Relation im Planer | Abschnitt „Aktualisierungs-Watchdog fuer Regelanforderungen“, `SENSOR_TUNING_COMMISSIONING.md` („Messzyklus“) |
 | Mindest-Auszeit und Polaritaetswechsel-Totzeit muessen vor einer neuen Richtung beide erfuellt sein; firmwarefeste Untergrenzen duerfen durch Konfiguration nur verschaerft werden | Akzeptierte Entscheidungen aus Phase 7B, `SPECIFICATION_REVIEW.md` |
-| Mindest-Einschaltzeit ≤ Schaltfenster; Impulsgrenze ≥ Mindest-Einschaltzeit; Quote der Gegenanforderung in (0, 1]; alle Zeiten > 0 | `classifyActuatorPlannerParameters` (strukturelle Gueltigkeit) |
+| Mindest-Einschaltzeit ≤ Schaltfenster; Impulsgrenze ≥ Mindest-Einschaltzeit; Quote der Gegenanforderung in (0, 1]; alle Zeiten > 0, ausser dem Innenluefter-Nachlauf (0 = kein Nachlauf ist zulaessig); das Schaltfenster liegt hoechstens im exakt darstellbaren Ganzzahlbereich von `double` | `classifyActuatorPlannerParameters` (strukturelle Gueltigkeit) |
 | Die Nachlaufzeit des Aussenluefters liegt innerhalb firmwarefester Mindest- und Maximalgrenzen und dient der Abfuhr vorhandener Waerme; der Innenluefter-Nachlauf ist konfigurierbar | „Betrieb und Nachlauf“, „Innenluefter und Nachlauf“ |
 
-Konkrete Werte und die firmwarefesten Grenzen bleiben `TBD_COMMISSIONING`
-beziehungsweise Eigentum von #35.
+Konkrete Werte bleiben `TBD_COMMISSIONING`. Die firmwarefesten Grenzen sind
+verbindliche Anforderung; ihre Zahlen legt der Owner fest (Eigentum #35).
