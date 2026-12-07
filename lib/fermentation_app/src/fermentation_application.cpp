@@ -322,6 +322,9 @@ bool FermentationApplication::buildControlChain() {
     controlChain_ =
         std::unique_ptr<ControlChain>{new (std::nothrow) ControlChain(
             *runPersistenceCoordinator_, controlPorts_, controlParameters_)};
+    if (controlChain_ != nullptr) {
+        ++controlChainEpoch_;
+    }
     return controlChain_ != nullptr;
 }
 
@@ -2803,6 +2806,11 @@ void FermentationApplication::update() {
 void FermentationApplication::tickControlChain() {
     if (controlChain_ == nullptr || runtimeRunState_ == nullptr ||
         timeSource_ == nullptr) {
+        // No tick was computed: an earlier diagnosis must not stay behind as
+        // if it were current.
+        if (controlChain_ != nullptr) {
+            controlChain_->diagnosis.observation.reset();
+        }
         return;
     }
     ControlChain& chain = *controlChain_;
@@ -2831,8 +2839,22 @@ void FermentationApplication::tickControlChain() {
             sensors.evaluationMonotonicMillis;
         evaluation.air = sensors.air;
         evaluation.product = sensors.product;
-        static_cast<void>(
-            chain.orchestrator.evaluateTemperatureControl(run, evaluation));
+        const TemperatureControlResult evaluated =
+            chain.orchestrator.evaluateTemperatureControl(run, evaluation);
+        ActuationObservationEvaluation observed;
+        observed.evaluatedAtMonotonicMillis = now;
+        observed.status = evaluated.status;
+        observed.reason = evaluated.reason;
+        observed.airLimitState = evaluated.airLimitState;
+        observed.direction = evaluated.direction;
+        if (evaluated.controlRequest.has_value()) {
+            observed.hasRequest = true;
+            observed.requestDirection = evaluated.controlRequest->direction;
+            observed.requestSequence =
+                evaluated.controlRequest->identity.sequence;
+            observed.requestTimeQuote = evaluated.controlRequest->timeQuote;
+        }
+        chain.diagnosis.lastEvaluation = observed;
     }
 
     // Complete evidence, rebuilt every tick from current state only.
@@ -2884,7 +2906,71 @@ void FermentationApplication::tickControlChain() {
 
     ActuatorSafetyGateInput gate;
     gate.status = ActuationInterlock::evaluate(evidence).permission;
-    static_cast<void>(chain.orchestrator.tickActuatorPlan(run, now, gate));
+    const ActuatorPlanTickResult plan =
+        chain.orchestrator.tickActuatorPlan(run, now, gate);
+    recordActuationObservation(chain, now, gate.status, thermal.status, plan);
+}
+
+void FermentationApplication::recordActuationObservation(
+    ControlChain& chain, std::uint64_t nowMonotonicMillis,
+    ActuatorSafetyGateStatus interlockPermission,
+    ThermalSafetyStatus thermalStatus, const ActuatorPlanTickResult& plan) {
+    ActuationObservation value;
+    value.chainEpoch = controlChainEpoch_;
+    value.tickSequence = ++chain.diagnosis.tickSequence;
+    value.observedAtMonotonicMillis = nowMonotonicMillis;
+    value.lifecycleAtTick = lifecycleState_;
+    value.interlockPermission = interlockPermission;
+    value.thermalStatus = thermalStatus;
+    value.planStatus = plan.status;
+    value.planReason = plan.reason;
+    value.appliedDirection = plan.appliedDirection;
+    value.admissionOutcome = plan.admissionOutcome;
+    value.outerFanEnabled = plan.outerFanEnabled;
+    value.innerFanEnabled = plan.innerFanEnabled;
+    value.counterDirectionConfirming = plan.counterDirectionConfirming;
+    value.watchdogFaultActive = plan.watchdogFaultActive;
+    if (plan.acceptedCommandSequence.has_value()) {
+        value.hasAcceptedSequence = true;
+        value.acceptedCommandSequence = *plan.acceptedCommandSequence;
+    }
+    // Open fan run-on: the planner holds a deactivation request and a retained
+    // absolute deadline while the fan is still enabled.
+    const ActuatorPlannerRuntimeState& state = chain.planner.state();
+    const auto remaining = [nowMonotonicMillis](
+                               bool enabled,
+                               const std::optional<std::uint64_t>& requestedAt,
+                               const std::optional<std::uint64_t>& deadline,
+                               bool& present, std::uint64_t& millis) {
+        present = enabled && requestedAt.has_value() && deadline.has_value();
+        millis = present && *deadline > nowMonotonicMillis
+                     ? *deadline - nowMonotonicMillis
+                     : 0U;
+    };
+    remaining(plan.outerFanEnabled,
+              state.outerFanDeactivationRequestedAtMonotonicMillis,
+              state.outerFanTeardownDeadlineMonotonicMillis,
+              value.hasOuterRunOn, value.outerRunOnRemainingMillis);
+    remaining(plan.innerFanEnabled,
+              state.innerFanDeactivationRequestedAtMonotonicMillis,
+              state.innerFanTeardownDeadlineMonotonicMillis,
+              value.hasInnerRunOn, value.innerRunOnRemainingMillis);
+    value.evaluation = chain.diagnosis.lastEvaluation;
+    if (chain.diagnosis.observation.has_value() &&
+        !sameSemanticState(*chain.diagnosis.observation, value)) {
+        ++chain.diagnosis.transitionCount;
+    }
+    value.transitionCount = chain.diagnosis.transitionCount;
+    chain.diagnosis.observation = value;
+}
+
+std::optional<ActuationObservation>
+FermentationApplication::actuationObservation() const {
+    const auto guard = applicationCallSerializer_.enter();
+    if (controlChain_ == nullptr) {
+        return std::nullopt;
+    }
+    return controlChain_->diagnosis.observation;
 }
 
 void FermentationApplication::publishOwningRecoveryEvidence(

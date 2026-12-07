@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "control_sensor_evidence.hpp"
+#include "r1_control_trial_profile.hpp"
 #include "fermentation_application.hpp"
 #include "time_source.hpp"
 
@@ -29,14 +30,17 @@ class Harness {
 
    private:
     void processLine() noexcept;
-    void logStatus() noexcept;
+    void logStatus(StatusTrigger trigger) noexcept;
     void showPlanner() noexcept;
     void showThermal() noexcept;
 
     FermentationApplication& application_;
     const ControlSensorEvidenceProducer& producer_;
     const device_platform::ITimeSource& time_;
-    uint64_t nextStatusMs_{0U};
+    StatusRaster statusRaster_;
+    // What the previous chain print saw (counts since then); 16 bytes, the
+    // only state the diagnosis adds to the console.
+    ChainDiagnosisOutput chainOutput_;
     std::array<char, 192U> line_{};
     std::size_t lineLength_{0U};
     bool lineOverflow_{false};
