@@ -30,7 +30,7 @@ class Harness {
 
    private:
     void processLine() noexcept;
-    void logStatus() noexcept;
+    void logStatus(StatusTrigger trigger) noexcept;
     void showPlanner() noexcept;
     void showThermal() noexcept;
 
@@ -40,7 +40,7 @@ class Harness {
     StatusRaster statusRaster_;
     // What the previous chain print saw (counts since then); 16 bytes, the
     // only state the diagnosis adds to the console.
-    ChainLogMemory chainMemory_;
+    ChainDiagnosisOutput chainOutput_;
     std::array<char, 192U> line_{};
     std::size_t lineLength_{0U};
     bool lineOverflow_{false};

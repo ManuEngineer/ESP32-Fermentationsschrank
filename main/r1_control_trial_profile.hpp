@@ -93,8 +93,9 @@ class StatusRaster {
 };
 
 inline constexpr std::size_t kChainLineCapacity = 256U;
-// Durations print with at most 12 digits; larger values print the cap and `+`.
-inline constexpr std::uint64_t kChainMillisCap = 999'999'999'999ULL;
+// Durations print with at most 10 digits (about 115 days); larger values print
+// the cap and `+`. The cap keeps both lines within kChainLineCapacity.
+inline constexpr std::uint64_t kChainMillisCap = 9'999'999'999ULL;
 
 // What the previous print saw; the next print reports how much happened since.
 struct ChainLogMemory {
@@ -325,6 +326,15 @@ class ChainLineWriter {
             put(" %s=%llu", key, static_cast<unsigned long long>(value));
         }
     }
+    // Time quote with a fixed, bounded width; anything that is not a plain
+    // finite number of reasonable size prints `?` instead of a long text.
+    void quote(double value) noexcept {
+        if (value >= -1.0e3 && value <= 1.0e3) {
+            put("%.3f", value);
+        } else {
+            put("?");
+        }
+    }
     [[nodiscard]] std::size_t length() const noexcept { return length_; }
 
    private:
@@ -339,6 +349,9 @@ class ChainLineWriter {
 }
 
 // Line 1: identity, change counters, age, the computed verdicts and plan.
+// `pl`, `why` and `pdir` are the COMPUTED plan output of the tick (plan
+// status, reason and direction); the controller evaluation and the request it
+// made are on line 2 (`ctl`, `cdir`, `rq`).
 // `d`-fields count what happened since the previous print (a new epoch counts
 // from its start); intermediate states between two prints are only counted.
 [[nodiscard]] inline std::size_t formatChainStateLine(
@@ -347,7 +360,8 @@ class ChainLineWriter {
     const ChainLogMemory& previous) noexcept {
     ChainLineWriter writer(buffer, capacity);
     if (!observation.has_value()) {
-        writer.put("R1_TRIAL_CHAIN state=none");
+        // No chain or no tick yet: the identity is unknown, not an epoch.
+        writer.put("R1_TRIAL_CHAIN state=none e=? t=? drv=unconfirmed");
         return writer.length();
     }
     const auto& o = *observation;
@@ -367,28 +381,34 @@ class ChainLineWriter {
     }
     writer.name("pl", o.planStatus);
     writer.name("why", o.planReason);
-    writer.name("dir", o.appliedDirection);
+    writer.name("pdir", o.appliedDirection);
     writer.name("adm", o.admissionOutcome);
     writer.put(" o=%d i=%d drv=unconfirmed", o.outerFanEnabled ? 1 : 0,
                o.innerFanEnabled ? 1 : 0);
     return writer.length();
 }
 
-// Line 2: open fan run-on, the last control evaluation with its own age, and
-// the request/acceptance comparison. `m=1` only if the same tick's plan
-// accepted exactly the evaluated request sequence; it does not say that a
-// driver applied it. There is no field that means "ok" or "success".
+// Line 2: same identity (`e`, `t`) as line 1 from the same copy, open fan
+// run-on, the last CONTROLLER evaluation (`ctl` status/reason/air limit, `cdir`
+// its direction, `cage` its own age) and the request it made (`rq` =
+// sequence/requested direction/time quote), then the accepted sequence of the
+// plan. `m=1` only if the same tick's plan accepted exactly the evaluated
+// request sequence; it does not say that a driver applied it. There is no
+// field that means "ok" or "success"; `drv=unconfirmed` marks every known
+// state as a computation.
 [[nodiscard]] inline std::size_t formatChainDetailLine(
     char* buffer, std::size_t capacity,
     const std::optional<ActuationObservation>& observation,
     std::uint64_t nowMs) noexcept {
     ChainLineWriter writer(buffer, capacity);
     if (!observation.has_value()) {
-        writer.put("R1_TRIAL_CHAIN_DETAIL state=none");
+        writer.put("R1_TRIAL_CHAIN_DETAIL state=none e=? t=? drv=unconfirmed");
         return writer.length();
     }
     const auto& o = *observation;
-    writer.put("R1_TRIAL_CHAIN_DETAIL t=%" PRIu32, o.tickSequence);
+    writer.put("R1_TRIAL_CHAIN_DETAIL e=%" PRIu32 " t=%" PRIu32
+               " drv=unconfirmed",
+               o.chainEpoch, o.tickSequence);
     if (o.hasOuterRunOn) {
         writer.millis("orun", o.outerRunOnRemainingMillis);
     } else {
@@ -400,19 +420,23 @@ class ChainLineWriter {
         writer.put(" irun=-");
     }
     if (!o.evaluation.has_value()) {
-        writer.put(" ev=none");
+        writer.put(" ctl=none");
     } else {
         const auto& e = *o.evaluation;
         const char* status = chain_names::of(e.status);
         const char* reason = chain_names::of(e.reason);
         const char* air = chain_names::of(e.airLimitState);
-        writer.put(" ev=%s/%s/%s", status != nullptr ? status : "?",
+        writer.put(" ctl=%s/%s/%s", status != nullptr ? status : "?",
                    reason != nullptr ? reason : "?",
                    air != nullptr ? air : "?");
-        writer.millis("eage", chainAge(nowMs, e.evaluatedAtMonotonicMillis));
+        writer.name("cdir", e.direction);
+        writer.millis("cage", chainAge(nowMs, e.evaluatedAtMonotonicMillis));
         if (e.hasRequest) {
-            writer.put(" rq=%llu",
-                       static_cast<unsigned long long>(e.requestSequence));
+            const char* direction = chain_names::of(e.requestDirection);
+            writer.put(" rq=%llu/%s/",
+                       static_cast<unsigned long long>(e.requestSequence),
+                       direction != nullptr ? direction : "?");
+            writer.quote(e.requestTimeQuote);
         } else {
             writer.put(" rq=-");
         }
@@ -426,5 +450,59 @@ class ChainLineWriter {
     writer.put(" m=%d", requestAcceptedByPlanner(o) ? 1 : 0);
     return writer.length();
 }
+
+// A line is complete only if the full text fit into the buffer. A cut-off
+// line is never printed as if it were complete: it is replaced by the fixed
+// overflow marker (which itself always fits the contract capacity).
+inline const char* sealChainLine(char* buffer, std::size_t capacity,
+                                 std::size_t length,
+                                 const char* overflowText) noexcept {
+    if (capacity == 0U) return "";
+    if (length < capacity) return buffer;
+    ChainLineWriter writer(buffer, capacity);
+    writer.put("%s", overflowText);
+    return buffer;
+}
+
+// Why a status block was requested. Only the periodic block carries the chain
+// diagnosis; a manual status request answers as before, without it.
+enum class StatusTrigger : std::uint8_t { Periodic, Manual };
+
+struct ChainLineBuffers {
+    char state[kChainLineCapacity];
+    char detail[kChainLineCapacity];
+};
+
+// The only place that renders the chain lines and advances the delta memory.
+// The Manual trigger neither renders nor touches the memory, so repeated
+// manual requests between two periodic blocks print nothing and never reset
+// the delta counters.
+class ChainDiagnosisOutput {
+   public:
+    // True only for the periodic status block; `lines` then hold both
+    // complete lines (or the fixed overflow marker for a line that did not
+    // fit).
+    [[nodiscard]] bool render(
+        StatusTrigger trigger,
+        const std::optional<ActuationObservation>& observation,
+        std::uint64_t nowMs, ChainLineBuffers& lines) noexcept {
+        if (trigger != StatusTrigger::Periodic) return false;
+        const auto stateLength = formatChainStateLine(
+            lines.state, sizeof(lines.state), observation, nowMs, memory_);
+        const auto detailLength = formatChainDetailLine(
+            lines.detail, sizeof(lines.detail), observation, nowMs);
+        static_cast<void>(sealChainLine(lines.state, sizeof(lines.state),
+                                        stateLength,
+                                        "R1_TRIAL_CHAIN state=overflow"));
+        static_cast<void>(
+            sealChainLine(lines.detail, sizeof(lines.detail), detailLength,
+                          "R1_TRIAL_CHAIN_DETAIL state=overflow"));
+        memory_ = nextChainLogMemory(observation);
+        return true;
+    }
+
+   private:
+    ChainLogMemory memory_;
+};
 
 }  // namespace fermentation::r1_trial
