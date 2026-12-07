@@ -19,15 +19,15 @@ Dieses Paket enthält keine Verdrahtungs-, Last- oder Sicherheitsanleitung.
 | Feld | Wert |
 |---|---|
 | Build | `python3 scripts/build_r1_control_trial.py` (`esp32_bringup` mit `APP_R1_CONTROL_TRIAL`, sauberer Quellbaum, ESP-IDF v6.1) |
-| Source-HEAD des Builds | `SOURCE_HEAD_PLACEHOLDER` (`SOURCE_TREE_CLEAN=YES`; nur Dokumentation nach dem Software-Reviewstand `fe05df7`) |
+| Source-HEAD des Builds | `6f4da6443c73e230df070c95b52ef056e2b071e7` (`SOURCE_TREE_CLEAN=YES`; gegenüber dem Software-Reviewstand `fe05df7` nur Dokumentation geändert) |
 | Software-Reviewstand | Diagnose A–C + Korrekturdelta B1–B3, Fix Verification `PASS` auf `fe05df7` (Owner) |
 | Freigegebener Plan der Software | Rev. 2, `064c66fbe5cc2d6258efb79b0a3af0a48d7c28ea` |
-| Artefaktordner (nicht im Repo) | `../hw-evidence-pr224/c1/` (neben dem Repository) |
-| App-Datei, Grösse | `IMAGE_FILE_PLACEHOLDER` |
-| SHA-256 App | `APP_SHA_PLACEHOLDER` |
-| SHA-256 ELF | `ELF_SHA_PLACEHOLDER` |
-| SHA-256 Partitionstabelle (Build) | `PT_SHA_PLACEHOLDER` |
-| SHA-256 Bootloader (Build) | `BL_SHA_PLACEHOLDER` |
+| Artefaktordner (nicht im Repo) | `../hw-evidence-pr224/c1/` (neben dem Repository, mit `SHA256SUMS.txt`; enthält App, ELF, Bootloader, Partitionstabelle, `flash_args`, `project_description.json`) |
+| App-Datei, Grösse | `esp32_fermentationsschrank.c1-6f4da64.bin`, 1 859 632 B (Build vom 2026-12-07; ein Neubau derselben Quelle liefert wegen eingebetteter Bauzeit einen anderen Hash) |
+| SHA-256 App | `ba804988e57717964f2a580c3fd0648da179c7b3c2826e9d836cec93edda6e38` |
+| SHA-256 ELF | `d98c8d5505fd04758c4291eb39ec53154cb4d4aef0d21b7a48ea6d8d8675044e` |
+| SHA-256 Partitionstabelle (Build) | `d7f180e4ea98d457222bf134454694937dc7d3ca31a80623765ad5d18d7ccd9d` (gleich der Partitionstabelle des S10-Images im C0-Paket) |
+| SHA-256 Bootloader (Build) | `fcce935fe5d31d1ab4e86f05d11bf1ff120b9331d489d8b1958c3693efb2d8f4` |
 | Flash-Parameter (aus dem Build) | `esptool --chip esp32 … write-flash --flash-mode dio --flash-size 4MB --flash-freq 40m 0x10000 <App>` (App-only, siehe §2) |
 | `G-T` für genau diesen App-Hash | `NOT_GRANTED` |
 
