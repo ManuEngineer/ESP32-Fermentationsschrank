@@ -1,10 +1,10 @@
 # R1 – Gatepaket C1 (integrierte Lüfter- und Regelkette), Issue #32, PR #224
 
-**Stand 2026-12-07: Scope Rev. 3 freigegeben (`SCOPE_PLAN_SHA=ae8d9628dcc67bd33c17317bd988d7638eaf3229`, `SCOPE_FIX_VERIFICATION=PASS`, `SCOPE_REVIEW_GO=YES`); Software-Review `PASS` (`fe05df7`). Es liegt keine externe C1-Evidence vor, nichts ausgewertet.** `C1=NOT_RUN` (`HW-R1-C1`), `G-P1`, `G-T`, `G-C1`
+**Stand 2026-12-07: Ownerentscheid „Scopeabschluss und Weiterplanung“ – der C1-Funktionsnachweis ist aus dem Abschlussumfang von PR #224 ausgegliedert und bleibt als offener Restumfang von #32 bestehen (kein PASS, keine akzeptierte technische Abnahme). Dieses Paket bleibt als wiederverwendbare Vorbereitung erhalten.** Scope Rev. 3 war freigegeben (`SCOPE_PLAN_SHA=ae8d9628dcc67bd33c17317bd988d7638eaf3229`); Software-Review und Fix Verification `PASS` (`fe05df7`). Es liegt keine externe C1-Evidence vor, nichts ausgewertet.** `C1=NOT_RUN` (`HW-R1-C1`), `G-P1`, `G-T`, `G-C1`
 `NOT_GRANTED`, `FLASH=NOT_PERFORMED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`.
 Dieses Paket definiert **keine** Kriterien, Werte oder Freigaben neu: es bindet das Image, sammelt
 die externe Evidence und hält die Auswertung gegen die vorhandenen Akzeptanzkriterien fest.
-Rahmen: [Plan Rev. 3 (Scopeergänzung)](../tasks/issue-32-c1-functional-evidence-scope-plan.md) (noch nicht freigegeben),
+Rahmen: [Plan Rev. 3 (Scopeergänzung)](../tasks/issue-32-c1-functional-evidence-scope-plan.md) (freigegeben `ae8d962`; Abschlussumfang durch den Ownerentscheid 2026-12-07 geändert, siehe Nachtrag im Plan),
 [Plan Rev. 2](../tasks/issue-32-c1-integrated-fan-chain-plan.md) (`064c66f`, Diagnose),
 [R1-Trial-Plan §7–§9](../tasks/r1-sensor-display-and-control-trial-plan.md), `HW-R1-C1` in
 [ACCEPTANCE_TESTS](../ACCEPTANCE_TESTS.md), [Gatepaket C0](R1_C0_GATE_PACKAGE.md) als Formvorbild.
@@ -14,6 +14,15 @@ extern erhobener Evidence. Flash, Zugriffe am Gerät, physische Prüfungen, die 
 die Sicherheitsbeurteilung sind ausschliesslich externe Aufgaben einer qualifizierten erwachsenen
 Fachperson und werden hier weder angeleitet noch ausgeführt oder freigegeben. Der Auftrag legt keine
 Parameterwerte fest.
+
+**Verschiebung (Ownerentscheid 2026-12-07).** PR #224 schliesst mit dem unabhängig geprüften Softwareumfang A–C
+(lesende Diagnose, digitale Nachweise). Dieses Paket, die Artefaktbindung und die
+[Entscheidungsgrundlage G-P1](R1_C1_GP1_DECISION_BASIS.md) bleiben unverändert als Vorbereitung für den
+späteren C1-Funktionsnachweis erhalten; es gibt keine erneute Implementierung und keinen parallelen
+Parametervertrag. Werte und Grenzen gehören #35. Der physische Nachweis ist offener Restumfang von #32.
+Weder diese Verschiebung noch der PR-Abschluss ist ein `PASS` oder eine technische Abnahme von `HW-R1-C1`;
+offene Freigaben (`G-P1`, `G-T`, `G-C1`) bleiben offen. Ein späterer Flash braucht eine eigene
+Hash-Bindung (`G-T`), falls sich das Image ändert oder der Owner das gebundene Image neu beurteilt.
 
 ## 1. Artefaktbindung (Builder-Nachweis, nicht geflasht)
 
@@ -177,10 +186,12 @@ auszuwerten; alle Zeilen, `C1_TECHNICAL_EVIDENCE` und `C1_OWNER_ACCEPTANCE` blei
 Es wurden keine Nachweise aus dem digitalen Stand, aus Plausibilität oder aus früheren Sitzungen ergänzt.
 Dieser Eintrag ist die Aussage „keine externe Evidence vorhanden“, kein Ergebnis eines Gerätelaufs.
 
-**Abschlussbewertung (Schnitt F):** `PR224_CLOSURE_ASSESSMENT=NOT_POSSIBLE_NO_EXTERNAL_EVIDENCE`. PR #224 bleibt
-Draft und offen; #32 bleibt offen (fachlicher Abschluss erst nach nachgewiesener produktiver Lüfterfunktion
-und Aussenlüfter-Nachlauf im integrierten Regelversuch, Plan Rev. 3 §3 Regel 7). Bei Vorliegen externer Evidence
-wird sie hier je Kriterium eingetragen (Ebenen (a)/(b)/(c), Bindung an §1) und die Bewertung nachgeholt.
+**Abschlussbewertung (Schnitt F, Stand Ownerentscheid 2026-12-07):** `C1_FUNCTIONAL_EVIDENCE=DEFERRED_OPEN_REMAINDER_OF_#32`
+(kein `PASS`, keine akzeptierte technische Abnahme). Der Abschlussumfang von PR #224 umfasst den Softwareumfang A–C
+und die dokumentierte Vorbereitung; der physische Nachweis ist ausgegliedert. #32 bleibt offen (fachlicher Abschluss
+erst nach nachgewiesener produktiver Lüfterfunktion und Aussenlüfter-Nachlauf im integrierten Regelversuch, Plan Rev. 3
+§3 Regel 7). Bei Vorliegen externer Evidence wird sie in diesem Paket je Kriterium eingetragen (Ebenen (a)/(b)/(c),
+Bindung an §1); Ort und Zeitpunkt bestimmt der owning Pfad von #32 nach Ownerentscheid.
 
 Bestehender Abschlussvertrag: [R1-Trial-Plan §8 (Beobachtungskriterien), §9 und Nachtrag 2026-12-05](../tasks/r1-sensor-display-and-control-trial-plan.md#nachtrag-2026-12-05--ownerentscheid-zum-scopeabschluss-von-pr-221)
 (Zuordnung des offenen Umfangs). Es werden keine zusätzlichen Grenzwerte, Prüfverfahren oder
@@ -237,3 +248,4 @@ Eintrag je Eingang externer Evidence oder Entscheidung; keine Vorabeinträge. Eb
 |---|---|---|---|---|---|
 | J0 | 2026-12-07 | Prüfung der Firmware, Bindung und G-P1-Übersicht (§1, §5); keine externe Evidence | lokaler Build, `SHA256SUMS.txt` | – | Voraussetzungen offen; Flash und Test erst auf Meldung des Owners „bereit“ |
 | J1 | 2026-12-07 | Owner meldet „bereit“, bedient selbst und gibt alles frei und bestätigt; Auftrag: nur Entscheidungsgrundlage für die fehlenden C1-Parameter (G-P1 als C1-Teilumfang in PR #224, #35 bleibt für die Produktparametrierung); Prüfstand lesend: FT232 A05B06CL an `/dev/ttyUSB0`, Artefakt-Hashes OK | [R1_C1_GP1_DECISION_BASIS.md](R1_C1_GP1_DECISION_BASIS.md) | – | Werte E1–E4 weiter offen, `G-T`/`G-C1` weiter `NOT_GRANTED`, kein Flash, keine Parametrierung, `C1=NOT_RUN` |
+| J2 | 2026-12-07 | Ownerentscheid „PR #224 – Scopeabschluss und Weiterplanung #35“: C1-Funktionsnachweis aus dem PR-Abschluss ausgegliedert, offener Restumfang von #32; Paket, Diagnose, digitale Nachweise und G-P1-Entscheidungsgrundlage bleiben als Vorbereitung erhalten | Owner-Auftragsdatei | – | `C1=NOT_RUN`, `ACTUATOR_RELEASE=NO`, `G-P1`/`G-T`/`G-C1` weiter `NOT_GRANTED`; kein Flash, keine Parametrierung, kein neuer Build |

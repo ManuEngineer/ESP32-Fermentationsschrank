@@ -125,3 +125,28 @@ wird erst in Schnitt E angepasst.
   Freigabe der C1-Werte (`G-P1`, #35); `G-T`/`G-C1`.
 - **Gates danach:** Fix Verification dieser Revision, Freigabe der Plan-SHA, Schnitte E/F, Independent
   Review, Pre-Ready nur auf Owneranweisung. `ACTUATOR_RELEASE=NO`.
+
+## Nachtrag 2026-12-07 – Ownerentscheid zum Scopeabschluss von PR #224
+
+Quelle: Owner-Auftrag „PR #224 – Scopeabschluss und Weiterplanung #35“ vom 2026-12-07. Der Nachtrag ist keine neue
+Planrevision; die freigegebene Plan-SHA dieser Revision (`ae8d9628dcc67bd33c17317bd988d7638eaf3229`) und Rev. 2
+(`064c66fbe5cc2d6258efb79b0a3af0a48d7c28ea`) bleiben unverändert. Er ändert allein den Abschlussumfang von PR #224
+und geht den Abschnitten §1, §3 Regel 7 und §4 (Schnitte E/F) vor, soweit sie die Auswertung externer Evidence als
+Teil dieses PR führen. Wortlaut (sinngemäss): Der C1-Funktionsnachweis wird aus dem aktuellen PR-Abschluss ausgegliedert;
+der unabhängig geprüfte Softwareumfang A–C wird abgeschlossen; Diagnose, digitale Nachweise, Gatepaket und
+G-P1-Entscheidungsgrundlage bleiben als wiederverwendbare Vorbereitung erhalten; keine erneute Implementierung, kein
+paralleler Parametervertrag.
+
+**Stand beim Abschluss.** Software-Review und Fix Verification `PASS` (`fe05df7`), Scope-Review `PASS` für Rev. 3.
+Es liegt keine externe C1-Evidence vor. `C1=NOT_RUN` (`HW-R1-C1`), `C1_FUNCTIONAL_EVIDENCE=DEFERRED_OPEN_REMAINDER_OF_#32`,
+`ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`; `G-P1`, `G-T`, `G-C1` bleiben `NOT_GRANTED`. Die Verschiebung ist
+**kein `PASS` und keine akzeptierte technische Abnahme**. #32 wird nicht geschlossen.
+
+| Weitergeführt in | Offener Umfang |
+|---|---|
+| #32 | physischer C1-Funktionsnachweis (K1–K8 des [Gatepakets C1](../audits/R1_C1_GATE_PACKAGE.md)); fachlicher Abschluss erst nach nachgewiesener produktiver Lüfterfunktion und Aussenlüfter-Nachlauf im integrierten Regelversuch |
+| #35 | Werte und Grenzen (SSOT-Eigentümer); Weiterplanung in einem separaten #35-Schnitt, die [Entscheidungsgrundlage G-P1](../audits/R1_C1_GP1_DECISION_BASIS.md) wird wiederverwendet |
+| #33 / #34 / #36 / #37 / #106 | unverändert in den owning Issues (C2, thermische Messnachweise, Fehlerinjektion, Dauerlauf, Recovery-Bindung) |
+
+Keine Gerätearbeit, kein Flash, keine Parametrierung und kein neuer Trial-Build ohne konkreten Bedarf. Physische Nachweise
+und Sicherheitsbeurteilung bleiben externe Aufgaben einer qualifizierten erwachsenen Fachperson.
