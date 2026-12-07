@@ -1,6 +1,6 @@
 # R1 – Gatepaket C1 (integrierte Lüfter- und Regelkette), Issue #32, PR #224
 
-**Stand 2026-12-07: dokumentiert, nichts ausgeführt. Software-Review `PASS` (`fe05df7`), Scope-Review ausstehend.** `C1=NOT_RUN` (`HW-R1-C1`), `G-P1`, `G-T`, `G-C1`
+**Stand 2026-12-07: Scope Rev. 3 freigegeben (`SCOPE_PLAN_SHA=ae8d9628dcc67bd33c17317bd988d7638eaf3229`, `SCOPE_FIX_VERIFICATION=PASS`, `SCOPE_REVIEW_GO=YES`); Software-Review `PASS` (`fe05df7`). Es liegt keine externe C1-Evidence vor, nichts ausgewertet.** `C1=NOT_RUN` (`HW-R1-C1`), `G-P1`, `G-T`, `G-C1`
 `NOT_GRANTED`, `FLASH=NOT_PERFORMED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`.
 Dieses Paket definiert **keine** Kriterien, Werte oder Freigaben neu: es bindet das Image, sammelt
 die externe Evidence und hält die Auswertung gegen die vorhandenen Akzeptanzkriterien fest.
@@ -101,6 +101,19 @@ definiert. Befunde werden in §7 festgehalten; ein Befund führt zu Befundberich
 Korrekturplan, nicht zu einer stillen Wiederholung (Plan Rev. 3 §3).
 
 ## 7. Ergebnis und Verknüpfung (wird nach externer Evidence ausgefüllt)
+
+**Sichtung der vorliegenden Evidence (Schnitt E), Stand 2026-12-07:** Im Artefaktordner liegen ausschliesslich
+die gebauten Artefakte aus §1 (Integrität geprüft: alle sechs Dateien gleich `SHA256SUMS.txt`); es liegen
+**keine** Aufzeichnung, kein Foto, kein Protokoll, kein Parameterprotokoll und keine Bestätigung der
+Fachperson vor, auch keine Mitteilung dazu am PR oder Issue. Es gibt daher nichts gegen K1–K8
+auszuwerten; alle Zeilen, `C1_TECHNICAL_EVIDENCE` und `C1_OWNER_ACCEPTANCE` bleiben unverändert offen.
+Es wurden keine Nachweise aus dem digitalen Stand, aus Plausibilität oder aus früheren Sitzungen ergänzt.
+Dieser Eintrag ist die Aussage „keine externe Evidence vorhanden“, kein Ergebnis eines Gerätelaufs.
+
+**Abschlussbewertung (Schnitt F):** `PR224_CLOSURE_ASSESSMENT=NOT_POSSIBLE_NO_EXTERNAL_EVIDENCE`. PR #224 bleibt
+Draft und offen; #32 bleibt offen (fachlicher Abschluss erst nach nachgewiesener produktiver Lüfterfunktion
+und Aussenlüfter-Nachlauf im integrierten Regelversuch, Plan Rev. 3 §3 Regel 7). Bei Vorliegen externer Evidence
+wird sie hier je Kriterium eingetragen (Ebenen (a)/(b)/(c), Bindung an §1) und die Bewertung nachgeholt.
 
 Bestehender Abschlussvertrag: [R1-Trial-Plan §8 (Beobachtungskriterien), §9 und Nachtrag 2026-12-05](../tasks/r1-sensor-display-and-control-trial-plan.md#nachtrag-2026-12-05--ownerentscheid-zum-scopeabschluss-von-pr-221)
 (Zuordnung des offenen Umfangs). Es werden keine zusätzlichen Grenzwerte, Prüfverfahren oder
