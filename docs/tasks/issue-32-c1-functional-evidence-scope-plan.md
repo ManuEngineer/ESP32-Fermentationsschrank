@@ -4,8 +4,10 @@ Status: **Planrevision zur Review und Ownerfreigabe der exakten Plan-SHA.** Sie 
 freigegebenen [Plan Revision 2](issue-32-c1-integrated-fan-chain-plan.md)
 (`APPROVED_PLAN_SHA=064c66fbe5cc2d6258efb79b0a3af0a48d7c28ea`, unverändert und nicht Teil dieses
 Diffs) um die Auswertung und Dokumentation des C1-Funktionsnachweises in PR #224. Auftrag:
-„PR #224 – Scopeergänzung C1-Funktionsnachweis“ (Owner-Auftragsdatei) und Chatanweisung vom
-2026-12-07, alles bis auf den Flash vorzubereiten.
+„PR #224 – Scopeergänzung C1-Funktionsnachweis“ (Owner-Auftragsdatei) und Korrekturauftrag
+„PR #224 – Korrekturdelta Scopeergänzung C1 (Rev. 3)“. Der Scope dieser Revision ist **reine
+Dokumentation, Artefaktbindung und Auswertung extern erhobener Evidence**. Software-Review:
+`PASS` (Fix Verification `fe05df7`); Scope-Review dieser Revision: ausstehend.
 
 ```text
 C1=NOT_RUN
@@ -36,16 +38,19 @@ Quellen, nur referenziert und nicht neu definiert: [R1-Trial-Plan §7, §8 (Stuf
 Der geplante unmittelbare Abschluss von PR #224 wird zugunsten eines zusammenhängenden
 C1-Nachweises zurückgestellt. PR #224 bleibt Draft und trägt zusätzlich:
 
-1. die **Vorbereitung** des C1-Funktionsnachweises (dieser Plan, [Gatepaket C1](../audits/R1_C1_GATE_PACKAGE.md),
-   gebundenes Trial-Image ohne Flash);
+1. die **Dokumentation** des C1-Funktionsnachweises (dieser Plan, [Gatepaket C1](../audits/R1_C1_GATE_PACKAGE.md))
+   und die **Artefaktbindung** eines gebauten Trial-Images (dokumentierter, nicht unabhängig verifizierter
+   Builder-Nachweis; der Auftrag führt keinen Flash aus);
 2. nach Vorliegen **externer** Evidence deren **Auswertung gegen die vorhandenen Akzeptanzkriterien**
    (`HW-R1-C1`, R1-Trial-Plan §8 C1, Issue-#32-Abschlusskriterium) und die nachvollziehbare
    Verknüpfung mit dem geprüften Softwarestand;
 3. erst danach die **Abschlussbewertung** für PR #224 und gegebenenfalls #32.
 
-Nicht Teil: Gerätearbeit, Flash, Aktoraktivierung, Parameterfestlegung durch den Agenten, Verdrahtungs-
-oder Sicherheitsanleitungen, Wiederholung bestandener Einzelkanalnachweise (`HW-32-04/-05`) ohne
-konkreten Befund, Pre-Ready-Lauf vor Abschluss des erweiterten Scopes.
+Nicht Teil: Gerätearbeit, Flash, Aktoraktivierung, Freigaben, Parameterwerte und deren Festlegung,
+operative Geräte-, Verdrahtungs-, Last- oder Sicherheitsanleitungen, Wiederholung bestandener
+Einzelkanalnachweise (`HW-32-04/-05`) ohne konkreten Befund, Pre-Ready-Lauf vor Abschluss des
+erweiterten Scopes. Die physische Qualifikation und die Sicherheitsbeurteilung sind **ausschliesslich
+externe Aufgaben einer qualifizierten erwachsenen Fachperson**.
 
 | Grenze | Zuordnung |
 |---|---|
@@ -65,10 +70,10 @@ konkreten Befund, Pre-Ready-Lauf vor Abschluss des erweiterten Scopes.
 | Peltier-Leistungspfad physisch nachweislich stromlos, BTS7960-Logik angeschlossen | extern, unbestätigt | Fachperson |
 | physische Beobachtung von Innen-/Aussenlüfter, Aussenlüfter-Nachlauf, Sensorverlust/Trip | extern, `NOT_RUN` | Fachperson |
 
-Jede Änderung am Image (Software oder Werte, die ein neues Image erfordern) erzeugt einen neuen
-Hash und braucht ein neues `G-T`. Der Agent flasht nicht und führt keine physische Handlung aus,
-solange der Owner für die jeweilige Sitzung nichts anderes im Chat festlegt (Vorbild: Abweichung im
-[Gatepaket C0](../audits/R1_C0_GATE_PACKAGE.md), gilt nur für den benannten Lauf).
+Dieser Auftrag erteilt keine dieser Freigaben und führt nichts davon aus. Eine Änderung am Image
+(Software oder compile-time-Werte) erzeugt einen neuen Hash und macht die Artefaktbindung im Gatepaket
+ungültig; `G-T` ist dann neu zu beurteilen. Durchführung und Verantwortung für alles Physische
+liegen ausserhalb dieses Dokuments.
 
 ## 3. Auswertungsregeln für die externe Evidence
 
@@ -89,7 +94,11 @@ solange der Owner für die jeweilige Sitzung nichts anderes im Chat festlegt (Vo
 5. **Befund statt Wiederholung.** Bereits bestandene Einzelkanalnachweise (`HW-32-04/-05`) werden
    nur bei einem konkreten Befund wiederholt. Ein Befund führt zu Befundbericht und lokalem
    Korrekturplan; eine Softwareänderung läuft über Fix Verification und neues Image (neues `G-T`).
-6. **Abbruch** nach den bestehenden Abbruchkriterien; keine Wiederherstellungspflicht (DEV).
+6. **Aussagebreite je Kriterium.** Regleranforderung und Planner-Annahme, digital belegte
+   Treiberanbindung und extern bestätigter physischer Zustand sind getrennte Aussageebenen und
+   werden getrennt bewertet; `m=1` und `drv=unconfirmed` sind keine Treiberrückmeldung. Der
+   Leistungszustand (Peltierpfad stromlos) ist ausschliesslich eine externe Bestätigung, nie eine
+   Folgerung aus berechneter Richtung.
 7. **Abschlussbewertung.** PR #224 ist erst nach Auswertung bewertbar. #32 gilt weiter erst nach
    nachgewiesener produktiver Lüfterfunktion und Aussenlüfter-Nachlauf im integrierten Regelversuch
    als fachlich abschliessbar (§6 von Rev. 2); bleibt ein Kriterium offen, bleibt #32 offen und der
@@ -99,7 +108,7 @@ solange der Owner für die jeweilige Sitzung nichts anderes im Chat festlegt (Vo
 
 | Schnitt | Inhalt | Zeitpunkt |
 |---|---|---|
-| D | Plan Rev. 3 (dieses Dokument), [Gatepaket C1](../audits/R1_C1_GATE_PACKAGE.md) mit Image-Bindung, Kriterien-/Evidencetabelle und leeren Ergebnisfeldern, Roadmap | jetzt (Vorbereitung, docs-only, kein Flash) |
+| D | Plan Rev. 3 (dieses Dokument), [Gatepaket C1](../audits/R1_C1_GATE_PACKAGE.md) mit Artefaktbindung, Kriterien-/Evidencetabelle und leeren Ergebnisfeldern, Roadmap; nur Dokumentation | jetzt |
 | E | Auswertung der externen Evidence im Gatepaket, Verknüpfung mit Softwarestand, Roadmap/Akzeptanzstatus | nach Vorliegen der Evidence, Plan-Freigabe vorausgesetzt |
 | F | Abschlussbewertung PR #224/#32, Independent Review der Auswertung, Pre-Ready nur auf Owneranweisung | nach E |
 
@@ -113,7 +122,6 @@ wird erst in Schnitt E angepasst.
 - **R2** G-P1-Werte ändern das Image: neues Image, neue Hash-Bindung, `G-T` neu (§2).
 - **R3** Der Nachweis bleibt `PARTIAL`: wird offen ausgewiesen, kein stilles Schliessen.
 - **Ownerentscheidungen, die dieser Plan nicht vorwegnimmt:** Freigabe der exakten Plan-SHA; Quelle und
-  Freigabe der C1-Werte (`G-P1`, #35); `G-T`/`G-C1` je Sitzung; ob und für welchen Lauf der Agent
-  Aufgaben am Gerät übernimmt.
+  Freigabe der C1-Werte (`G-P1`, #35); `G-T`/`G-C1`.
 - **Gates danach:** Fix Verification dieser Revision, Freigabe der Plan-SHA, Schnitte E/F, Independent
   Review, Pre-Ready nur auf Owneranweisung. `ACTUATOR_RELEASE=NO`.

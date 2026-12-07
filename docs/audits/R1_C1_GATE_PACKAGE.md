@@ -1,6 +1,6 @@
 # R1 – Gatepaket C1 (integrierte Lüfter- und Regelkette), Issue #32, PR #224
 
-**Stand 2026-12-07: vorbereitet, nichts ausgeführt.** `C1=NOT_RUN` (`HW-R1-C1`), `G-P1`, `G-T`, `G-C1`
+**Stand 2026-12-07: dokumentiert, nichts ausgeführt. Software-Review `PASS` (`fe05df7`), Scope-Review ausstehend.** `C1=NOT_RUN` (`HW-R1-C1`), `G-P1`, `G-T`, `G-C1`
 `NOT_GRANTED`, `FLASH=NOT_PERFORMED`, `ACTUATOR_RELEASE=NO`, `REAL_PELTIER_TEST=NOT_RUN`.
 Dieses Paket definiert **keine** Kriterien, Werte oder Freigaben neu: es bindet das Image, sammelt
 die externe Evidence und hält die Auswertung gegen die vorhandenen Akzeptanzkriterien fest.
@@ -9,12 +9,13 @@ Rahmen: [Plan Rev. 3 (Scopeergänzung)](../tasks/issue-32-c1-functional-evidence
 [R1-Trial-Plan §7–§9](../tasks/r1-sensor-display-and-control-trial-plan.md), `HW-R1-C1` in
 [ACCEPTANCE_TESTS](../ACCEPTANCE_TESTS.md), [Gatepaket C0](R1_C0_GATE_PACKAGE.md) als Formvorbild.
 
-**Zuständigkeit.** Flash, Zugriff am seriellen Port am integrierten Aufbau, physische Prüfungen und
-Sicherheitsfreigaben liegen bei einer qualifizierten erwachsenen Fachperson. Eine Abweichung (der
-Agent führt Teile aus) gilt nur, wenn der Owner sie für den **benannten Lauf** im Chat festlegt.
-Dieses Paket enthält keine Verdrahtungs-, Last- oder Sicherheitsanleitung.
+**Zuständigkeit und Grenze.** Dieses Paket ist reine Dokumentation, Artefaktbindung und Auswertung
+extern erhobener Evidence. Flash, Zugriffe am Gerät, physische Prüfungen, die physische Qualifikation und
+die Sicherheitsbeurteilung sind ausschliesslich externe Aufgaben einer qualifizierten erwachsenen
+Fachperson und werden hier weder angeleitet noch ausgeführt oder freigegeben. Der Auftrag legt keine
+Parameterwerte fest.
 
-## 1. Image und Bindung (vorbereitet, nicht geflasht)
+## 1. Artefaktbindung (Builder-Nachweis, nicht geflasht)
 
 | Feld | Wert |
 |---|---|
@@ -28,7 +29,7 @@ Dieses Paket enthält keine Verdrahtungs-, Last- oder Sicherheitsanleitung.
 | SHA-256 ELF | `d98c8d5505fd04758c4291eb39ec53154cb4d4aef0d21b7a48ea6d8d8675044e` |
 | SHA-256 Partitionstabelle (Build) | `d7f180e4ea98d457222bf134454694937dc7d3ca31a80623765ad5d18d7ccd9d` (gleich der Partitionstabelle des S10-Images im C0-Paket) |
 | SHA-256 Bootloader (Build) | `fcce935fe5d31d1ab4e86f05d11bf1ff120b9331d489d8b1958c3693efb2d8f4` |
-| Flash-Parameter (aus dem Build) | `esptool --chip esp32 … write-flash --flash-mode dio --flash-size 4MB --flash-freq 40m 0x10000 <App>` (App-only, siehe §2) |
+| Verifikation | dokumentierter **Builder-Nachweis**, nicht unabhängig verifiziert; Hashes aus dem lokalen Build (`SHA256SUMS.txt`) |
 | `G-T` für genau diesen App-Hash | `NOT_GRANTED` |
 
 Trial-Werte im Image (Profil `main/r1_control_trial_profile.hpp`) bleiben `PROPOSAL_NOT_APPROVED`;
@@ -36,57 +37,50 @@ ein Boot mit ihnen aktiviert nichts, Regelung braucht expliziten Programmstart, 
 PI-/Planner-/Schutzparameter und Admission G4. Eine Änderung der Software oder der compile-time
 Werte erzeugt einen neuen Hash und macht diese Bindung ungültig.
 
-## 2. Reihenfolge nach Freigabe (Rahmen, nur Verweise)
+## 2. Durchführung und Evidence-Quellen (nur Verweise)
 
-Nur nach `G-T` (dieser Hash), `G-P1` und `G-C1` und nur durch die Fachperson bzw. im vom Owner benannten
-Lauf. Der Ablauf folgt dem vorhandenen App-only-Verfahren und den bestehenden Konsolen; er wird hier
-nicht neu erfunden:
+Die Durchführung des C1-Nachweises ist eine externe Aufgabe und folgt den **bestehenden Fachverträgen**,
+die hier nicht neu definiert werden: [R1-Trial-Plan §7–§9](../tasks/r1-sensor-display-and-control-trial-plan.md)
+(Stufe C1, Beobachtungskriterien, Parameter-/Thermalstufen, Abschlusszuordnung),
+[Gatepaket C0](R1_C0_GATE_PACKAGE.md) (App-only-Verfahren, Integritätsvergleich, Bootlog-Erwartungen),
+[Plan reale Lüfterprüfung](../tasks/issue-32-real-fan-verification-plan.md). Dieses Paket enthält keine
+Gerätebefehle, keine Verdrahtungs- oder Lastanweisung und keine Freigabe.
 
-1. Port-/Partitions-/Hashprüfung und **einmaliger App-only-Flash** mit `verify-flash` nach dem
-   [Verfahren des C0-Gatepakets §2](R1_C0_GATE_PACKAGE.md#2-ablauf-c0-nach-freigabe-app-only-kein-erase)
-   (Schritte 1–4, kein Erase, kein Bootloader-/Partitionstabellen-/NVS-/`state_store`-Schreiben),
-   anschliessend `nvs`/`state_store`-Hash unverändert.
-2. Dauerhafte UART-Aufzeichnung der ganzen Sitzung (Zeitstempel je Zeile).
-3. Lesend: `trial status`, `planner show`, `thermal show`. Erwartung vor der Parametrierung:
-   `R1_TRIAL_THERMAL status=unconfigured`, `R1_TRIAL_PLANNER state=absent`, `run_active=0`.
-4. Parametrierung **ausschliesslich mit den Ownerwerten aus G-P1** (Protokoll §5) über die bestehenden
-   Konsolen (`planner set`, `thermal set`); der Agent legt keinen Wert fest.
-5. Programmstart über den Produktpfad (kein UART-Aktorbefehl), Beobachtung nach §3, Stop und
-   Nachlauf, Sensorverlust/Trip nach den bestehenden Plänen (S6, §8 C1), jeweils mit
-   Fachpersonenbeobachtung und Diagnosezeilen.
-6. Sitzungsende nach DEV-Verfahren (Leistungspfad bleibt stromlos); Hashe und Aufzeichnung ablegen.
-
-Diagnosezeilen: alle 5 s `R1_TRIAL_CHAIN` und `R1_TRIAL_CHAIN_DETAIL` (nur im periodischen Block;
-`trial status` liefert sie nicht). Sie zeigen berechnete Ergebnisse, immer `drv=unconfirmed`;
-Feldübersicht in der [Evidence](ISSUE32_C1_OBSERVATION_EVIDENCE.md#korrekturdelta-nach-implementierungsreview-b1-bis-b3).
-Wechsel zwischen zwei Blöcken werden nur gezählt (`dx`), nicht einzeln gezeigt.
+Als Evidence-Quelle der Firmware dienen die bestehenden Diagnosezeilen: alle 5 s `R1_TRIAL_CHAIN` und
+`R1_TRIAL_CHAIN_DETAIL` (nur im periodischen Block), zusammen mit den bestehenden `R1_TRIAL_*`-Statuszeilen.
+Sie zeigen berechnete Ergebnisse, immer `drv=unconfirmed`; Feldübersicht in der
+[Evidence](ISSUE32_C1_OBSERVATION_EVIDENCE.md#korrekturdelta-nach-implementierungsreview-b1-bis-b3).
+Wechsel zwischen zwei Blöcken werden nur gezählt (`dx`), nicht einzeln gezeigt. Keine neue Instrumentierung.
 
 ## 3. Kriterien und Evidence (alle offen)
 
-Kriterien stammen unverändert aus R1-Trial-Plan §8 (Stufe C1) und `HW-R1-C1`; Spalte „Quelle der
-Aussage“ gilt nach Regel 2 des Plans: die Diagnose ersetzt die physische Beobachtung nicht.
+Kriterien stammen unverändert aus R1-Trial-Plan §8 (Stufe C1) und `HW-R1-C1`; es werden keine
+Kriterien geändert oder ergänzt. Jede Zeile trennt die **Aussageebenen**: (a) Regleranforderung bzw.
+Planner-Annahme (berechnet), (b) digital belegte Treiberanbindung (SIM-/Hostnachweise), (c) extern
+bestätigter physischer Zustand. `m=1` bedeutet nur Sequenzgleichheit im selben Tick, `drv=unconfirmed` ist
+fest und beides **keine Treiberrückmeldung**. Eine Diagnosespalte allein erhält nie `PASS` für einen
+physischen Zustand.
 
-| Nr. | Kriterium | physische Evidence (extern) | Diagnose als Zuordnung (berechnet) | Status |
-|---|---|---|---|---|
-| K1 | Programmstart mit C1-Parametern inkl. Thermalschutzkonfiguration; Admission G4 | Parameterprotokoll §5, Konsolen-/UART-Log | `gate`, `lc`, `th`, `adm` | `NOT_RUN` |
-| K2 | Echte `ControlRequest` des Reglers erreicht Planner und Driver | – (digital) | `ctl`, `rq`, `ac`, `m=1` im selben Tick | `NOT_RUN` |
-| K3 | Innenlüfter-Zustände im Regelablauf | Beobachtung Fachperson (Zeit, Zustand) | `i`, `pl`, `pdir` | `NOT_RUN` |
-| K4 | Aussenlüfter-Zustände im Regelablauf | Beobachtung Fachperson | `o`, `pl`, `pdir` | `NOT_RUN` |
-| K5 | Aussenlüfter-Nachlauf bei Stop | Beobachtung Fachperson (Beginn/Ende) | `orun`, `o` | `NOT_RUN` |
-| K6 | Fail-closed bei Sensorverlust | Beobachtung Fachperson, Aufzeichnung | `gate`, `why`, `ctl`, `cage` | `NOT_RUN` |
-| K7 | Fail-closed bei Trip (Firmware-Temperaturschutz S6) | Beobachtung Fachperson, Fault `0x0601` | `lc=ServiceRequired`, `th`, `why` | `NOT_RUN` |
-| K8 | Leistungspfad stromlos, keine Peltierausgabe | Bestätigung Fachperson (extern, §4) | `pdir` nicht aus Kühl-/Heizanforderung abgeleitet | `NOT_RUN` |
+| Nr. | Kriterium | (a) berechnet (Diagnose) | (b) digital belegt | (c) extern bestätigt | Status |
+|---|---|---|---|---|---|
+| K1 | Programmstart mit C1-Parametern inkl. Thermalschutzkonfiguration; Admission G4 | **Admission-Nachweis:** `gate`, `lc`, `th`, `adm` und Startannahme im Log zeigen die berechnete Zulassung | SIM-R1-S2 (Admission), SIM-R1-S3-S5 | **tatsächlicher Parameterstand:** `planner show`/`thermal show` des Laufs und Parameterprotokoll §5 mit Ownerfreigabe; die Admission belegt nicht, *welche* Werte gelten | `NOT_RUN` |
+| K2 | Echte `ControlRequest` des Reglers erreicht Planner und Driver | **Regleranforderung/Planner-Annahme:** `ctl`, `rq`, `ac`, `m=1` im selben Tick (nur Annahme der Sequenz im Plan) | **Treiberanbindung:** SIM-218-01 (Planner→Driver→Sink-Aufrufe im Host) | **physischer Zustand:** nur über K3–K5; `m=1` und `drv=unconfirmed` sind keine Treiberrückmeldung | `NOT_RUN` |
+| K3 | Innenlüfter-Zustände im Regelablauf | `i`, `pl`, `pdir` (berechnet) | SIM-218-01, `HW-32-04` (Einzelkanal) | Beobachtung der Fachperson mit Zeitbezug | `NOT_RUN` |
+| K4 | Aussenlüfter-Zustände im Regelablauf | `o`, `pl`, `pdir` (berechnet) | SIM-218-01, `HW-32-05` (Einzelkanal) | Beobachtung der Fachperson mit Zeitbezug | `NOT_RUN` |
+| K5 | Aussenlüfter-Nachlauf bei Stop | `orun`, `o` (berechnet, Frist) | SIM-218-01 (Nachlauf im Host) | Beobachtung der Fachperson (Beginn/Ende) | `NOT_RUN` |
+| K6 | Fail-closed bei Sensorverlust | `gate`, `why`, `ctl`, `cage` (berechnet) | SIM-218-02, SIM-R1-S3-S5 | Beobachtung der Fachperson, Aufzeichnung | `NOT_RUN` |
+| K7 | Fail-closed bei Trip (Firmware-Temperaturschutz S6) | `lc`, `th`, `why` (berechnet) | SIM-R1-S6 | Beobachtung der Fachperson, Fault `0x0601` | `NOT_RUN` |
+| K8 | Peltier-Leistungspfad stromlos | – (keine Aussage der Diagnose über den Leistungszustand; eine berechnete Richtung ist **kein** Beleg) | – | **ausschliesslich externe Bestätigung der Fachperson** (Leistungszustand), nicht aus `pdir`/`cdir` abgeleitet | `NOT_RUN` |
 
 Bewertungsstufen je Zeile: `PASS`, `PARTIAL`, `FAIL`, `NOT_RUN`, `NOT_BOUND` (Evidence ohne Bindung an
-den Hash aus §1). Eine Diagnosespalte allein erhält nie `PASS` für einen Ausgangszustand.
-Abgeleitete Gesamtwerte: `C1_TECHNICAL_EVIDENCE` (`NOT_RUN`), `C1_OWNER_ACCEPTANCE` (offen).
+den Hash aus §1). Abgeleitete Gesamtwerte: `C1_TECHNICAL_EVIDENCE` (`NOT_RUN`), `C1_OWNER_ACCEPTANCE` (offen).
 
 ## 4. Von der Fachperson am Gerät zu bestätigen (offen, nicht vermutet)
 
 Aufbaustand und Peltier-Leistungspfad physisch stromlos, BTS7960-Logik angeschlossen, Lüfter OUT1/OUT2
 angeschlossen, Beobachtungs- und Trennmöglichkeit, Aussenlüfter zuvor funktionsgeprüft
 (`HW-32-05`): **Angaben der Fachperson, bisher nicht bestätigt**. Angaben aus früheren Sitzungen gelten
-nicht für dieses Image.
+nicht für dieses Image. Die Sicherheitsbeurteilung liegt ausschliesslich dort.
 
 ## 5. Parameterprotokoll G-P1 (vom Owner auszufüllen, keine Vorschläge)
 
@@ -98,22 +92,58 @@ nicht für dieses Image.
 
 Werte, die ein neues Image erfordern, machen §1 ungültig (neuer Hash, neues `G-T`).
 
-## 6. Abbruchkriterien
+## 6. Abbruch und Befund (nur Verweis)
 
-Panic/WDT/Abort/Backtrace, unerwartete `E`-Zeilen oder Ausgangsaktivität ausserhalb der freigegebenen
-Stufe, Abweichung bei Partitionstabelle oder Hash, Heartbeat-Lücke über 3000 ms, Abweichung zwischen
-Diagnose und physischer Beobachtung ohne Erklärung, jede Unklarheit der Fachperson zur
-Sicherheit. Abbruch: Test beenden, Leistungspfad stromlos, dokumentieren; kein Restore nach DEV-Verfahren.
+Es gelten die **bestehenden** Abbruchkriterien und das DEV-Verfahren aus
+[R1-Trial-Plan §8](../tasks/r1-sensor-display-and-control-trial-plan.md) und dem
+[Gatepaket C0 §3](R1_C0_GATE_PACKAGE.md); hier werden keine neuen Kriterien oder Grenzwerte
+definiert. Befunde werden in §7 festgehalten; ein Befund führt zu Befundbericht und lokalem
+Korrekturplan, nicht zu einer stillen Wiederholung (Plan Rev. 3 §3).
 
 ## 7. Ergebnis und Verknüpfung (wird nach externer Evidence ausgefüllt)
 
+Bestehender Abschlussvertrag: [R1-Trial-Plan §8 (Beobachtungskriterien), §9 und Nachtrag 2026-12-05](../tasks/r1-sensor-display-and-control-trial-plan.md#nachtrag-2026-12-05--ownerentscheid-zum-scopeabschluss-von-pr-221)
+(Zuordnung des offenen Umfangs). Es werden keine zusätzlichen Grenzwerte, Prüfverfahren oder
+Messkampagnen eingeführt; Felder ohne vorliegenden externen Nachweis bleiben offen (`NOT_RUN`/leer).
+
+**Bindung und Sitzung**
+
 | Feld | Wert |
 |---|---|
-| Sitzung(en), Datum, ausführende Person | – |
-| geflashter App-Hash (nach Flash gelesen) | – |
+| Sitzung(en), Datum, ausführende Person (extern) | – |
+| geflashter App-Hash (extern gelesen) | – |
 | Übereinstimmung mit §1 | – |
 | Aufzeichnung/Fotos/Protokolle (Ablage, SHA-256) | – |
-| Kriterien K1–K8 | alle `NOT_RUN` |
-| `C1_TECHNICAL_EVIDENCE` | `NOT_RUN` |
+
+**Kriterien:** K1–K8 gemäss §3, Ebenen (a)/(b)/(c) getrennt; alle `NOT_RUN`. `C1_TECHNICAL_EVIDENCE` `NOT_RUN`.
+
+**Ressourcen und Stabilität** (vorhandene Nachweise des Laufs; keine neue Messkampagne)
+
+| Feld | Wert |
+|---|---|
+| Stack-Reserve im Betrieb (offen; Vergleichswert #192, in dieser Software nicht verändert, Diagnose-Evidence „nicht belegt“) | – (`NOT_RUN`) |
+| Heap-/Ressourcenzeilen der Sitzung (`resources` o. ä. aus der vorhandenen Ausgabe) | – |
+| Boot-/Stabilitätsbefund (Panic/WDT/Neustarts, Heartbeat) | – |
+
+**Konfigurations- und Persistenzbefunde**
+
+| Feld | Wert |
+|---|---|
+| Parameterstand tatsächlich (`planner show`/`thermal show`) und Bezug zu §5 | – |
+| Integritätsvergleich `nvs`/`state_store` vor/nach der Sitzung (bestehendes C0-Verfahren) | – |
+| Abweichungen/offene Persistenzbefunde (z. B. die offene NVS-Abweichung aus dem C0-Paket) | – |
+
+**Bestätigter Abschlusszustand** (extern, durch die Fachperson)
+
+| Feld | Wert |
+|---|---|
+| Leistungspfad und Ausgänge am Sitzungsende | – |
+| Zustand des Aufbaus/Images nach der Sitzung | – |
+| Rückbau/DEV-Zustand nach bestehendem Verfahren | – |
+
+**Abweichungen, Befunde, Empfehlung**
+
+| Feld | Wert |
+|---|---|
 | Abweichungen und Befunde | – |
-| Empfehlung für PR #224 / #32 | offen (erst nach Auswertung) |
+| Empfehlung für PR #224 / #32 | offen (erst nach Auswertung; Entscheid beim Owner) |
