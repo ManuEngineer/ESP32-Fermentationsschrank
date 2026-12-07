@@ -1,7 +1,7 @@
-# Issue #35 – Planungsschnitt: Auflösung der zirkulären Abhängigkeiten #32/#33, #34, #35 (Plan, Revision 1)
+# Issue #35 – Planungsschnitt: Auflösung der zirkulären Abhängigkeiten #32/#33, #34, #35 (Plan, Revision 2)
 
 Status: **Plan zur Review und Ownerfreigabe der exakten Plan-SHA. Reiner Dokumentationsschnitt, keine Implementierung.**
-Auftrag: „PR #224 – Scopeabschluss und Weiterplanung #35“ (Owner-Vorlage 2026-12-07, Abschnitt Weiterplanung).
+Auftrag: „PR #224 – Scopeabschluss und Weiterplanung #35“ (Owner-Vorlage 2026-12-07, Abschnitt Weiterplanung) und „PR #225 – Korrekturdelta Plan Rev. 1“ (Review-HEAD `e75c4d2c7baa4cfdd7a6fb90a43cc33c0ddf84ac`, Korrekturen B1–B3 in-place eingearbeitet).
 Der Plan legt **keine** Betriebs- oder Schutzwerte fest, leitet **keine** Gerätearbeit an und baut nichts „auf Verdacht“.
 
 ```text
@@ -14,17 +14,19 @@ C1=NOT_RUN   C2=BLOCKED            G-P1/G-P2/G-T/G-C1/G-C2=NOT_GRANTED
 
 ```text
 CONTEXT_BASELINE_BRANCH: main
-CONTEXT_BASELINE_SHA: ba5835b2b12d0d89c44048c4fab823a014e39e74
-CONTEXT_REFERENCE_PR224_HEAD: a990142844b394d5ee28859e6a1b6b989f99543e   (Draft, nicht gemergt; nur verlinkt, nicht gestapelt)
+CONTEXT_BASELINE_SHA: 964d3d3e115b609928c630672c8a46f2031166e3   (PR #224 gemergt; dieser Branch enthält main per Merge)
 CONTEXT_REFRESH_MODE: INCREMENTAL
-SOURCE_OF_TRUTH_CONFLICT: SIEHE §2.3 (zwei Vertragslücken SSOT ↔ Code, dem Owner vorgelegt, nicht still aufgelöst)
+FINDINGS_CODE_STATE: ba5835b2b12d0d89c44048c4fab823a014e39e74 (Permalinks unten)
+SOURCE_OF_TRUTH_CONFLICT: SIEHE §2.3 (zwei Befunde SSOT ↔ Code, dem Owner vorgelegt, nicht still aufgelöst)
 ```
 
-Dieser Branch basiert auf kanonischem `main` und enthält nur diesen Plan. Die Entscheidungsgrundlage aus PR #224 wird
-**per Commit-SHA verlinkt**, nicht kopiert (kein gestapelter PR, kein zweiter Parametervertrag):
-[G-P1-Entscheidungsgrundlage](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/a990142844b394d5ee28859e6a1b6b989f99543e/docs/audits/R1_C1_GP1_DECISION_BASIS.md),
-[Gatepaket C1](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/a990142844b394d5ee28859e6a1b6b989f99543e/docs/audits/R1_C1_GATE_PACKAGE.md).
-Nach dem Merge von PR #224 werden diese Verweise auf `main` umgestellt (reine Linkpflege). Zeilenverweise auf Code und SSOT sind Permalinks auf `main` `ba5835b`.
+Dieser Branch basiert auf kanonischem `main` und enthält nur diesen Plan. Die Vorbereitung aus PR #224 liegt auf `main` und wird relativ
+verlinkt, nicht kopiert (kein zweiter Parametervertrag):
+[G-P1-Entscheidungsgrundlage](../audits/R1_C1_GP1_DECISION_BASIS.md), [Gatepaket C1](../audits/R1_C1_GATE_PACKAGE.md).
+Prüfstand der Befunde: Die Befund-Dateien (`actuator_plan_types.hpp`, `actuator_planner.cpp`, `temperature_control.cpp`,
+`thermal_safety_supervisor.hpp` sowie die SSOT-Dokumente) sind auf `main` 964d3d3 gegenüber `ba5835b` unverändert; in
+`fermentation_application.cpp` kamen durch #224 nur lesende Diagnosezeilen hinzu, die Auswertung nur bei frischer Evidenzpublikation besteht
+unverändert. Die Zeilenverweise unten sind deshalb unveränderliche Permalinks auf `ba5835b`.
 
 Quellen (nur referenziert): Issues #32–#35; [R1-Trial-Plan §7, §8, §9, Anhang A](r1-sensor-display-and-control-trial-plan.md);
 [IMPLEMENTATION_ISSUES](../IMPLEMENTATION_ISSUES.md); [ACTUATOR_TIMING](../ACTUATOR_TIMING.md);
@@ -59,22 +61,23 @@ sowie #106/#36/#37 bleiben in ihren Eigentümer-Issues. #35 bleibt SSOT-Eigentü
 | inhaltliche Gegenkante | #35 (final) braucht Messreihen aus #34 und stabile Läufe bei mehreren Massen; `keine Grenzwerte ohne Messgrundlage als final` | Issue #35 Akzeptanzkriterien, Issue #34 Akzeptanzkriterien |
 
 Zyklus in einem Satz: **finale Werte (#35) brauchen Messungen (#34), Messungen brauchen bestromten Betrieb (#33/C2), bestromter
-Betrieb braucht Schutz- und Betriebswerte (#35).** **Eine** Kante ist bereits durch Ownerentscheid entschärft: R1-Plan §7 / D6 trennt `G-P1` (C1, technisch gültig, Leistungspfad
-stromlos) von `G-P2` (C2, am realen Aufbau angepasst). Zu einer zweiten gibt Issue #33 (Statusabgleich 2026-11-20) nur einen
-**Hinweis, keine Auflösung**: es nennt als nächsten Schritt eine Plan-/Scopeentscheidung zu den Sicherheitsvoraussetzungen eines eng
-begrenzten ersten Peltier-Serviceversuchs und schliesst dabei eine neue Wertfreigabe für #35 aus; ob ein solcher Versuch ganz ohne
-#35-Werte auskommt, sagt das Issue nicht (offen, Entscheid D1).
+Betrieb braucht Schutz- und Betriebswerte (#35).** **Eine** Kante ist bereits durch Ownerentscheid entschärft: R1-Plan §7 / D6 trennt `G-P1`
+(C1, technisch gültig, Leistungspfad stromlos) von `G-P2` (C2, am realen Aufbau angepasst). Der Hinweis in Issue #33
+(Statusabgleich 2026-11-20) auf einen eng begrenzten ersten Peltier-Serviceversuch ist **keine** Auflösung und **kein** Ersatz für `G-P2`
+und die C2-Vorbedingungen (a)–(d) des R1-Plans §8; die Art der externen Messung entscheidet die Fachperson, ein abweichender bestromter Pfad
+wäre ein eigener, begründeter Scopeentscheid.
 
 ### 2.2 Bereits vorhanden und wiederverwendet (nichts davon wird neu gebaut)
 
 - Konsolen- und Validierungsvertrag `planner set` / `thermal set`, Trial-Profil und Admission G4 (PR #221), Start fail-closed ohne Werte.
 - Firmwarefeste Aussengrenzen und Validierung des **Thermalschutzes** (`validateThermalSafetyLimits`: Messbereich, Ordnung, Trendfenster, Probenalter, Latch).
 - Lesende Diagnose und digitale Nachweise der Kette (PR #224, `SIM-32-06`), Evidence-Bindung des Trial-Images.
-- G-P1-Entscheidungsgrundlage mit Repo-Ankern je Feld (PR #224); sie ist die Eingabe für Paket A2 und für den G-P1-Stand.
+- G-P1-Entscheidungsgrundlage mit Repo-Ankern je Feld (PR #224, auf `main`); sie ist die Eingabe für Paket A2 und für den G-P1-Stand.
+- Producer-/Schema-/Snapshotvertrag aus #106 (PR #157): `ServiceConfiguration.actuatorPlannerParameters` ist der kanonische Ort der Planner-Parameter, der Fresh-Start-Snapshot liest nur diesen; `planner set` ist ein Trial-Schreibweg darauf (R1-Plan §7), kein zweiter Ort.
 
 ### 2.3 Prüfung der gemeldeten möglichen Vertragslücken gegen Code und SSOT
 
-**V1 – Firmwarefeste Zeitgrenzen des Aktorplaners (Status: `CONFIRMED_BY_CODE_AND_TEST_SEARCH`).**
+**V1 – Firmwarefeste Zeitgrenzen des Aktorplaners (Status: `CONFIRMED_BY_CODE_AND_TEST_SEARCH`; die Anforderung der SSOT gilt verbindlich).**
 
 | Seite | Aussage | Stelle |
 |---|---|---|
@@ -85,32 +88,35 @@ begrenzten ersten Peltier-Serviceversuchs und schliesst dabei eine neue Wertfrei
 | Test/Akzeptanz | Suche nach `Mindesttotzeit`/`minimum dead` in `lib/`, `main/`, `test/` ohne Treffer; keine Zeile in `ACCEPTANCE_TESTS.md` | Suche 2026-12-07 |
 | Gegenbeispiel | Der Thermalschutz hat dagegen firmwarefeste Grenzen (`kThermalSafetyMin/Max…`) mit Tests | [thermal_safety_supervisor.hpp Z. 95–100](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/ba5835b2b12d0d89c44048c4fab823a014e39e74/lib/fermentation_app/src/thermal_safety_supervisor.hpp#L95-L100) |
 
-Bewertung: **SSOT fordert, Code und Tests erzwingen es nicht.** Wirkung: Ein formal gültiger Planner-Parametersatz kann eine
-beliebig kleine Polaritäts-Totzeit (ab 1 ms) oder einen beliebig langen Nachlauf enthalten. In C1 (Leistungspfad stromlos)
-ist das ein Vertrags-, kein Leistungsrisiko; vor **C2** (bestromt, Richtungswechsel) ist es ein Safety-Vertragsbefund.
-Ob und mit welchen Zahlen firmwarefeste Grenzen eingeführt werden, ist eine **Ownerentscheidung mit Sicherheitsbegründung**
-und nicht Teil dieses Plans (Paket B1).
+Bewertung: **SSOT fordert, Code und Tests erzwingen es nicht.** Die Anforderung ist der **verbindliche Ausgangspunkt**; der Plan
+stellt sie nicht zur Auswahl und lockert sie nicht. Getrennt geführt werden (1) der **offene technische Nachweis** (Erzwingung samt Tests
+fehlt) und (2) die **spätere fachliche Festlegung der Grenzwerte** (Zahlen und Sicherheitsbegründung ausschliesslich vom Owner, Eigentümer
+#35, Safety-Anteil #36). Wirkung: Ein formal gültiger Planner-Parametersatz kann eine beliebig kleine Polaritäts-Totzeit (ab 1 ms) oder einen
+beliebig langen Nachlauf enthalten. In C1 (Leistungspfad stromlos) ist das ein Vertrags-, kein Leistungsrisiko; ab **C2** (bestromt,
+Richtungswechsel) ist es ein Safety-Vertragsbefund und fliesst als offener Punkt in die Prüfung von `G-P2`/`G-C2` ein. Eine Vertragsänderung
+(Lockerung der Anforderung) wäre eine ausdrücklich begründete, separate Ownerentscheidung und ist nicht Teil dieses Plans.
 
-**V2 – Grundlage des Request-Watchdogs (Status: `CONFIRMED_BY_CODE_READING`; Wirkung im Normalbetrieb noch digital zu bestätigen, Messgrössen offen).**
+**V2 – Grundlage des Request-Watchdogs (Status: Zeitbasen `CONFIRMED_BY_CODE_READING`; Ableitungsnachweis offen; Wirkung im Normalbetrieb noch digital zu bestätigen).**
 
 | Seite | Aussage | Stelle |
 |---|---|---|
-| SSOT | Der Watchdog-Zeitraum „wird aus Reglerzyklus, Sensorzyklus und maximaler zulässiger Softwarelatenz abgeleitet“; der Wert steht auf der Liste der offenen Werte | ACTUATOR_TIMING [Z. 303–304](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/ba5835b2b12d0d89c44048c4fab823a014e39e74/docs/ACTUATOR_TIMING.md#L303-L304), [Z. 370](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/ba5835b2b12d0d89c44048c4fab823a014e39e74/docs/ACTUATOR_TIMING.md#L370) |
+| SSOT | Der Watchdog-Zeitraum „wird aus Reglerzyklus, Sensorzyklus und maximaler zulässiger Softwarelatenz abgeleitet“ (verlangt wird eine **begründete Ableitung des Werts**, nicht automatisch eine zusätzliche dynamische Planner-Relation); der Wert steht auf der Liste der offenen Werte | ACTUATOR_TIMING [Z. 303–304](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/ba5835b2b12d0d89c44048c4fab823a014e39e74/docs/ACTUATOR_TIMING.md#L303-L304), [Z. 370](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/ba5835b2b12d0d89c44048c4fab823a014e39e74/docs/ACTUATOR_TIMING.md#L370) |
 | SSOT | nominaler Messzyklus „ungefähr 2 Sekunden“; ein neuer Regelmesswert entsteht „nominal ungefähr alle zwei Sekunden“; der Tasktakt kann feiner sein | SENSOR_TUNING_COMMISSIONING [Z. 19–27](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/ba5835b2b12d0d89c44048c4fab823a014e39e74/docs/SENSOR_TUNING_COMMISSIONING.md#L19-L27) |
 | Code | Eine neue `ControlRequest` wird **nur bei frischer Evidenzpublikation** (`freshPublication`) ausgewertet, nicht bei jedem Tick | [fermentation_application.cpp Z. 2814](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/ba5835b2b12d0d89c44048c4fab823a014e39e74/lib/fermentation_app/src/fermentation_application.cpp#L2814), [Z. 2828](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/ba5835b2b12d0d89c44048c4fab823a014e39e74/lib/fermentation_app/src/fermentation_application.cpp#L2828) |
 | Code | **Zeitbasis 1 (Ankunft):** `request.identity.createdAtMonotonicMillis` ist der Auswertezeitpunkt der Sensorevidenz (`sensors.evaluationMonotonicMillis` → `sampleTimestampMonotonicMillis` → Request-Identität). Der Planner prüft bei Ankunft `now − createdAt ≥ requestWatchdogMillis` ⇒ `StaleOnArrivalWatchdog` | [fermentation_application.cpp Z. 2830–2831](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/ba5835b2b12d0d89c44048c4fab823a014e39e74/lib/fermentation_app/src/fermentation_application.cpp#L2830-L2831), [temperature_control.cpp Z. 374](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/ba5835b2b12d0d89c44048c4fab823a014e39e74/lib/fermentation_app/src/temperature_control.cpp#L374), [actuator_planner.cpp Z. 1028–1031](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/ba5835b2b12d0d89c44048c4fab823a014e39e74/lib/fermentation_app/src/actuator_planner.cpp#L1028-L1031) |
 | Code | **Zeitbasis 2 (laufend):** `runningWatchdogTripped` vergleicht `now` mit `lastNewRequestAcceptedAtMonotonicMillis`, ersatzweise mit dem Episodenstart (`watchdogEpisodeStartedAtMonotonicMillis`), nur in der temperaturgeregelten Phase. `lastNewRequestAcceptedAtMonotonicMillis` wird auf den **Planner-Tickzeitpunkt** `input.nowMonotonicMillis` gesetzt, sobald eine neue Request (oder eine lebende requestlose Auswertung) angenommen wird | [actuator_planner.cpp Z. 932–944](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/ba5835b2b12d0d89c44048c4fab823a014e39e74/lib/fermentation_app/src/actuator_planner.cpp#L932-L944), [Z. 986–988](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/ba5835b2b12d0d89c44048c4fab823a014e39e74/lib/fermentation_app/src/actuator_planner.cpp#L986-L988), [Z. 1058](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/ba5835b2b12d0d89c44048c4fab823a014e39e74/lib/fermentation_app/src/actuator_planner.cpp#L1058), [Z. 1234–1236](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/ba5835b2b12d0d89c44048c4fab823a014e39e74/lib/fermentation_app/src/actuator_planner.cpp#L1234-L1236) |
-| Code | Keine Konstante, Relation oder Untergrenze bindet den Watchdog an Evidenzperiode oder Latenz; die Gültigkeitsprüfung verlangt nur `> 0` | `classifyActuatorPlannerParameters` (V1-Tabelle); Code-Suche |
+| Code | Keine Konstante, Relation oder Untergrenze bindet den Wert an Evidenzperiode oder Latenz; die Gültigkeitsprüfung verlangt nur `> 0` (damit ist die SSOT-Regel durch **Ableitungsnachweis** zu erfüllen, nicht notwendig durch Code) | `classifyActuatorPlannerParameters` (V1-Tabelle); Code-Suche |
 
-Bewertung: Die Ableitungsregel der SSOT ist **dokumentiert, im Code aber nicht abgesichert**, und es gibt **zwei** Zeitbasen
-(Alter ab Evidenzauswertung bei Ankunft; Abstand zwischen angenommenen neuen Requests im Lauf). Aus dem Lesen folgt nur, dass die
-laufende Basis an die Folge angenommener neuer Requests gebunden ist, und diese an die Evidenzpublikation. **Welche Basis im Normalbetrieb
-bindend ist und wie gross der Abstand zwischen Publikationen real ausfällt, ist nicht belegt** und Gegenstand von B2(1) (digitale
-Bestätigung) beziehungsweise Klasse C (reale Periode und Latenz, Messung durch die Fachperson). Ein zu kleiner Wert kann im normalen
-Lauf fail-closed auslösen (funktionsunfähig, nicht gefährlich), ein zu grosser verzögert die Erkennung einer veralteten Anforderung.
-Ergänzung zu PR #224: die dortige Aussage „Regeltakt nicht als Konstante“ gilt unverändert; hier präzisiert um die beiden Zeitbasen.
+Bewertung: Es gibt **zwei** Zeitbasen (Alter ab Evidenzauswertung bei Ankunft; Abstand zwischen angenommenen neuen Requests im Lauf). Aus dem
+Lesen folgt nur, dass die laufende Basis an die Folge angenommener neuer Requests gebunden ist, und diese an die Evidenzpublikation. **Welche
+Basis im Normalbetrieb bindend ist und wie gross der Abstand zwischen Publikationen real ausfällt, ist nicht belegt.** Vorgehen: zuerst
+digitale Befundbestätigung und **Ableitungsnachweis** (B2) mit bestehenden Tests und Verträgen; ein Softwaredelta ist nur durch einen
+**konkreten Befund** begründet, nicht durch Verdacht. Reale Periode und Latenz sind Messgrössen der Klasse C (Messung durch die Fachperson).
+Ein zu kleiner Wert kann im normalen Lauf fail-closed auslösen (funktionsunfähig, nicht gefährlich), ein zu grosser verzögert die Erkennung
+einer veralteten Anforderung. Ergänzung zu PR #224: die dortige Aussage „Regeltakt nicht als Konstante“ gilt unverändert; hier präzisiert um die
+beiden Zeitbasen.
 
-**Beide Befunde sind dem Owner vorgelegt (§7), nicht still aufgelöst, und lösen ohne Freigabe keine Implementierung aus.**
+**Beide Befunde sind dem Owner vorgelegt, nicht still aufgelöst, und lösen ohne Freigabe keine Implementierung aus.**
 
 ## 3. Arbeitspaketmodell
 
@@ -123,16 +129,21 @@ Akzeptanzkriterien unverändert; Technik-Evidenz und Freigaben bleiben getrennt.
 | ID | Inhalt | Eigentümer | Art | Voraussetzung |
 |---|---|---|---|---|
 | A1 | Strukturelle Gültigkeit (Relationen, Ordnung der Thermalbänder, Aussengrenzen) ist vorhanden und getestet; nur inventarisieren und verlinken | #35 | D | – |
-| A2 | **Konsistenzmatrix** der Parameterbeziehungen als Relationen **ohne Zahlen** (z. B. Watchdog ↔ Evidenzperiode + Latenz; Mindest-Aus ↔ Totzeit; Nachlauf ↔ Beobachtbarkeit/Wärmeabfuhr; Probenalter ↔ Evidenzperiode; Thermalbänder ↔ Luftlimits ↔ Sensorplausibilität); Eingabe: G-P1-Entscheidungsgrundlage | #35 | D | Freigabe dieses Plans |
-| A3 | **Ein kanonischer Parameterort je Gruppe** und Ablösebedingung der Trial-Pfade (compile-time-Trial-Profil, `planner set`/`thermal set`-Konsole): kein zweiter dauerhafter Ort, Trial-Pfad nur mit benannter Ablösebedingung | #35 (Owner entscheidet, §7 D4) | D | A2 |
+| A2 | **Konsistenzmatrix** der Parameterbeziehungen als Relationen **ohne Zahlen** (z. B. Watchdog ↔ Evidenzperiode + Latenz als Ableitungsregel der SSOT, nicht als Planner-Relation; Mindest-Aus ↔ Totzeit; Nachlauf ↔ Beobachtbarkeit/Wärmeabfuhr; Probenalter ↔ Evidenzperiode; Thermalbänder ↔ Luftlimits ↔ Sensorplausibilität); Eingabe: G-P1-Entscheidungsgrundlage | #35 | D | Freigabe dieses Plans |
+| A3 | **Abgrenzung zum bestehenden #106-Producer-/Snapshotvertrag:** #35 verantwortet die fachlichen Werte und Grenzen, #106 den strukturellen Mechanismus (PR #157; produktive Aktivierung erst mit den durch #35 freigegebenen Werten, #106 legt keine Werte fest); beides wird nicht erneut entschieden. Die Trial-Pfade (compile-time-Trial-Profil, `planner set`/`thermal set`) bleiben Übergangsmechanismen ohne eigene Wahrheit, Ablösebedingung: produktiver Producer mit den freigegebenen #35-Werten | #35 (Werte), #106 (Mechanismus) | D | A2 |
+
+Als **einzige tatsächlich offene Integrationsfrage** wird geführt: Nach Stand des Codes enthält `ServiceConfiguration` nur Plannerparameter und
+Sensor-Inbetriebnahme; für PI-, Sensorqualitäts- und Thermalschutzwerte existiert **kein** produktiver Producer (nur Trial-Profil und flüchtiges
+`thermal set`). Seine Einführung gehört zur produktiven Aktivierung von #106/#35 (additiv, schema-versioniert) und wird hier **nicht** geplant oder
+entschieden.
 
 ### Klasse B – fehlende technische Vertragsnachweise (Code ↔ SSOT)
 
 | ID | Inhalt | Eigentümer | Art | Voraussetzung |
 |---|---|---|---|---|
-| B1 | **V1:** (1) Bestandsaufnahme aller Schreib-/Ladepfade gegen den einzigen Gültigkeitsstellvertreter; (2) **Ownerentscheid**, ob und welche firmwarefesten Zeitgrenzen eingeführt werden (Sicherheitsbegründung, Zahlen vom Owner, nicht vom Agenten); (3) nach Freigabe: Vertragsänderung samt Kompatibilität für bereits persistierte Parametersätze (fail-closed bei Unterschreitung), Tests, `ACCEPTANCE_TESTS`-Zeilen | #35 (Vertrag), Safety-Anteil mit #36 abgestimmt | D → T | Owner D2/D3; Umsetzung erst nach Freigabe |
-| B2 | **V2:** (1) digitale Bestätigung beider Zeitbasen (Ankunft, laufend) und des Publikationsrhythmus als Befundbericht; (2) Optionen zur Absicherung ohne Zahlen (nur dokumentierte Ableitungsregel; Prüfung bei Parametrierung/Admission; Planner-seitige Relation); (3) Ownerentscheid; (4) nach Freigabe: Umsetzung und Tests | #35 | T → D | Owner D3 |
-| B3 | Akzeptanzlücke: Prüfzeilen für B1/B2 in `ACCEPTANCE_TESTS.md` (neue IDs erst nach Entscheid) | #35 | D | B1/B2 |
+| B1 | **V1 (verbindliche SSOT-Anforderung, offener technischer Nachweis):** (1) Bestandsaufnahme aller Schreib-/Ladepfade gegen den einzigen Gültigkeitsstellvertreter; (2) fachliche Festlegung der Grenzwerte (Zahlen und Sicherheitsbegründung ausschliesslich vom Owner, nicht vom Agenten) getrennt vom Nachweis; (3) nach dieser Festlegung: Erzwingung samt Kompatibilität für bereits persistierte Parametersätze (fail-closed bei Unterschreitung), Tests, `ACCEPTANCE_TESTS`-Zeilen. Keine stillschweigende Lockerung | #35 (Vertrag), Safety-Anteil mit #36 abgestimmt | D → T | (2) Owner; (3) erst nach Festlegung und eigener Plan-Freigabe |
+| B2 | **V2 (Ableitungsnachweis zuerst):** (1) digitale Bestätigung beider Zeitbasen und des Publikationsrhythmus als Befundbericht, unter Wiederverwendung der vorhandenen Watchdog-Tests und -Verträge (u. a. `test_actuator_planner`, `test_r1_control_chain_integration`); (2a) **Ableitungsregel** aus der SSOT dokumentieren (nominaler Zyklus laut SENSOR_TUNING_COMMISSIONING, Latenz als Grösse; digital, ohne Zahl); (2b) der **Wert** folgt erst nach der Messung von Periode und Latenz (Klasse C3) und wird nur vom Owner gesetzt; (3) **nur bei einem konkreten Befund** (z. B. Basis im Normalbetrieb nicht ableitbar oder fehlerhaft auslösend): Softwaredelta mit eigenem Plan | #35 | T → D | (1), (2a) Freigabe Schnitt 2; (2b) Klasse C; (3) konkreter Befund |
+| B3 | Akzeptanzlücke: Prüfzeilen für B1/B2 in `ACCEPTANCE_TESTS.md` (neue IDs erst nach Festlegung beziehungsweise Befund) | #35 | D | B1/B2 |
 | B4 | Produktiver Fault-Reset/Rearm (Watchdog-Latch, Thermal-Trip): bleibt offen in #35/#36 (R1-Plan §7); hier nur als Abhängigkeit geführt, nicht gelöst | #35 / #36 | – | – |
 
 ### Klasse C – messabhängige Parameter (Messung → Wert, Wert nur durch den Owner)
@@ -160,69 +171,102 @@ Alle Messdaten entstehen in den Eigentümer-Issues (#34, #33/C2) und werden von 
 Physische Funktions-/Messnachweise und jede Sicherheitsbeurteilung sind **externe Aufgaben einer qualifizierten erwachsenen
 Fachperson**; dieser Plan leitet sie nicht an.
 
-## 4. Auflösung des Zyklus (Parameterstände, ohne Zahlen)
+## 4. Auflösung des Zyklus: eine Abhängigkeitsübersicht der Folgearbeit
 
-Die Parameter werden nicht in einem Schritt „fertig“, sondern in **aufeinander folgenden Ständen derselben Quelle** geführt. Die Namen
-„G-P1-Stand“, „G-P2-Stand“ und „Endstand“ sind **reine Etiketten für die bestehenden Gates** (`G-P1`, `G-P2` nach R1-Plan §7/D6, Definition of
-Done von #35); es wird **kein neuer Statuswert** eingeführt, es gelten die bestehenden (`PROPOSAL_NOT_APPROVED`, Gate `NOT_GRANTED`/`GRANTED`).
-Kein Stand ersetzt die Anforderungen des nächsten.
+Die Parameter werden nicht in einem Schritt „fertig“, sondern in **aufeinander folgenden Ständen derselben Quelle** geführt. „G-P1-Stand“, „G-P2-Stand“
+und „Endstand“ sind **reine Etiketten für die bestehenden Gates** (`G-P1`, `G-P2` nach R1-Plan §7/D6, Definition of Done von #35); es gibt **keinen neuen
+Statuswert, keine zusätzliche Kampagne und keine zusätzliche Freigabestufe**. Kein Stand ersetzt die Anforderungen des nächsten, und jede Wertänderung
+am Image bleibt an Hash-Bindung und `G-T` gebunden. Der Plan beschreibt **keine operative Durchführung**; physische Voraussetzungen werden benannt und
+bleiben **offen**.
 
-| Stand | Geltung | Gate | Entsteht aus | Löst Kante |
-|---|---|---|---|---|
-| G-P1-Stand | technisch gültiger Satz inkl. Thermalschutz für C1 bei **stromlosem** Leistungspfad | `G-P1` | A2 und G-P1-Entscheidungsgrundlage; keine Messung nötig | Rückkante 1 |
-| G-P2-Stand | konservativer, am realen Aufbau begründeter Rahmen für beaufsichtigte, begrenzte erste bestromte Läufe, getragen von der unabhängigen Schutzebene und den C2-Vorbedingungen (a)–(d) | `G-P2` | Datenblätter, Aufbau, Fachperson; **keine** finalen Werte | Rückkanten 2 und 3 |
-| Endstand | gemessen und qualifiziert | #35 Definition of Done | #34-Messreihen, Klasse C und D | inhaltliche Gegenkante |
+**Reihenfolge ohne Rückkante:** Jeder Übergang konsumiert nur Ergebnisse der unter „Voraus.“ genannten früheren Übergänge.
 
-Eigenschaften: (1) **eine** Quelle, mehrere Stände; Freigabestatus je Stand ausschliesslich über die bestehenden Gates; (2) die bestehenden
-Trial-Pfade sind Übergangsmechanismen mit benannter Ablösebedingung (A3), keine eigene Wahrheit; (3) jede Wertänderung am Image
-bleibt an Hash-Bindung und Gate (`G-T`) gebunden; (4) ob G-P2-Stand überhaupt als Zwischenstand gewünscht ist oder der Owner zuerst die
-Messungen unter reiner Aufsicht ohne Regelung bevorzugt (Issue-#33-Pfad), ist **Ownerentscheid D1**.
+| Ü | Übergang | Voraus. | Eigentümer-Issue | notwendige Evidence | bestehende Freigabe | physische Voraussetzung (offen, nicht Teil des Plans) |
+|---|---|---|---|---|---|---|
+| Ü1 | dokumentarische Vorarbeit: A2, A3-Abgrenzung, Evidence-Eigentum | Plan-SHA | #35 | D | je Schnitt eigene Freigabe | keine |
+| Ü2 | digitaler Befund: B1(1), B2(1), B2(2a) | Ü1 | #35 | T (vorhandene Tests und Verträge) | Freigabe Schnitt 2 | keine |
+| Ü3 | **G-P1-Stand** (C1-Teilumfang, Leistungspfad stromlos): Ownerrückmeldung zur [G-P1-Entscheidungsgrundlage](../audits/R1_C1_GP1_DECISION_BASIS.md) (Rückmeldeformular §6, Eintrag ins Parameterprotokoll des [Gatepakets C1 §5.4](../audits/R1_C1_GATE_PACKAGE.md)); die endgültige produktive Parametrierung bleibt #35 | Ü1 (A2) | #32 (C1-Teilumfang), #35 (final) | Ownerentscheid; **keine Messung nötig** | `G-P1`, je Image `G-T` | stromloser Leistungspfad (K8) nur durch externe Bestätigung; offen |
+| Ü4 | **externe C1-Evidenz** `HW-R1-C1` und ihre Dokumentation | Ü3 | #32 (offener Restumfang, `C1=NOT_RUN`); #35 konsumiert zur Bestätigung des G-P1-Stands | externe Evidenz durch qualifizierte Fachperson | `G-C1` | Gerät, Flash-Gate, Beobachtung; offen |
+| Ü5 | Vertragsnachweis **V1** (Erzwingung nach fachlicher Festlegung der Grenzwerte, OE1); **V2** nur bei konkretem Befund | Ü2 | #35 (Safety-Anteil #36) | T, `ACCEPTANCE_TESTS` | eigener Plan, Freigabe Schnitt 3 | keine |
+| Ü6 | **G-P2-Stand:** begründeter konservativer Rahmen aus Datenblättern und Aufbau (kein Endwert) | Ü4 (Stufenfolge C1 vor C2, R1-Plan §8), Ü5 für V1 | #35 (Grenzen), #33 (Vorbedingungen) | D/T; Aufbaubeurteilung durch die Fachperson | `G-P2`, `G-C2` | C2-Vorbedingungen (a)–(d) des R1-Plans §8 (unabhängige Schutzebene, Firmware-Cutoff, manuelle Überwachung, geprüfter Aussenlüfter); alle offen, bei Lücke `C2=BLOCKED` |
+| Ü7 | **externe C2-/Messevidenz:** Messprotokolle (#34) werden von #35 konsumiert | Ü6 | #33 (C2), #34 (Messprotokolle) | externe Messung/Beobachtung (Art entscheidet die Fachperson) | `G-C2`, bestehende #34-Akzeptanz | alle Vorbedingungen aus Ü6; offen |
+| Ü8 | **messgestützte Endrevision** (Endstand): Klasse C und D | Ü7 | #35 (Werte, Qualifikation); #36/#37/#106 für D4 | Messreihen aus Ü7, stabile Läufe bei mehreren Massen, Qualifikation durch Fachperson | #35 Definition of Done, Sicherheitsfreigabe durch Fachperson | offen |
 
-**Keine doppelte Testkampagne – Evidence-Eigentum je Kriterium** (eine Kampagne, mehrere Konsumenten):
+**Wie der Zyklus aufgelöst ist.** Rückkante 1 (#32 braucht #35-Werte) wird durch Ü3 vor Ü4 aufgelöst, ohne Messung. Rückkanten 2 und 3 (C2 und
+bestromte Messreihen brauchen Schutz- und Betriebswerte) werden durch Ü6 vor Ü7 aufgelöst; Ü6 verlangt einen **begründeten konservativen Rahmen**
+und die bestehenden Schutz- und Freigabeverträge, **keine** finalen Werte. Die inhaltliche Gegenkante (Endwerte brauchen Messungen) ist Ü8 nach Ü7.
+Die V1-Anforderung der SSOT gilt für den bestromten Betrieb und ist bis zum Abschluss von Ü5 nicht erfüllt; Ü6 setzt Ü5 für V1 voraus. Ein abweichender
+bestromter Pfad ohne die bestehenden Schutz- und Freigabeverträge ist **nicht** Teil dieses Plans; er wäre ein eigener, begründeter Scopeentscheid und
+kein Ersatz für erforderliche Schutzgrenzen.
+
+**Keine doppelte Testkampagne – Evidence-Eigentum je Kriterium** (eine Kampagne, mehrere Konsumenten; keine separate dauerhafte Trial-Parameterquelle):
 
 | Kriterium | Eigentümer der Kampagne | Konsumenten |
 |---|---|---|
-| `HW-R1-C1` (K1–K8, Lüfter/Nachlauf/Fail-closed, stromlos) | #32 ([Gatepaket C1](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/blob/a990142844b394d5ee28859e6a1b6b989f99543e/docs/audits/R1_C1_GATE_PACKAGE.md)) | #35 (Bestätigung des G-P1-Stands), #36 |
+| `HW-R1-C1` (K1–K8, Lüfter/Nachlauf/Fail-closed, stromlos) | #32 ([Gatepaket C1](../audits/R1_C1_GATE_PACKAGE.md)); Ergebnis wird in #32 dokumentiert | #35 (Bestätigung des G-P1-Stands), #36 |
 | `HW-R1-C2`, begrenzter Peltier-/Leistungspfad, Schutzebene | #33 | #34 (sicherer Rahmen), #35 (G-P2-Stand) |
 | thermische Messreihen, Offsets, Sensorpositionen, Referenzmessung | #34 (Messprotokolle) | #35 (Klasse C), #36 |
-| Sprungantwort, Sollwerthalten, Überschwingen, Notgrenze | **eine** Kampagne, geführt über #34-Protokolle und #35-Akzeptanz; Zuordnung im Schnitt 1 mit dem Owner bestätigt | #36/#37 |
+| Sprungantwort, Sollwerthalten, Überschwingen, Notgrenze | #34 führt die Messprotokolle, #35 konsumiert und verantwortet die Akzeptanz | #36/#37 |
 
 ## 5. Schnitte der Folgearbeit (jeweils eigene Freigabe; nichts davon in diesem Plan-Commit)
 
-| Schnitt | Inhalt | Art | Gate |
-|---|---|---|---|
-| 1 | A2/A3 und Evidence-Eigentum in die kanonische SSOT-Stelle von #35 einarbeiten (Relationen ohne Zahlen, Parameterstände, Kampagnenzuordnung) | Dokumentation | Plan-SHA-Freigabe, Review |
-| 2 | B1(1) und B2(1): digitale Befundbestätigung (Bestandsaufnahme der Pfade, Zeitbasis) und Befundbericht; falls Charakterisierungstests nötig sind, nur mit ausdrücklicher Freigabe | Befund | Owner |
-| 3 | B1(3)/B2(4)/B3: Vertragsänderung samt Tests, **nur nach Ownerentscheid zu D2/D3** und eigenem Plan, mit Kompatibilitäts- und Recovery-Betrachtung (persistierte Sätze, Run-Snapshot) | Implementierung | eigener Plan und Freigabe |
-| 4 | G-P2-Stand/Endstand: nur nach Messdaten und Ownerfreigabe in #35 | Parameter | `G-P2`, #34-Daten |
+Folge-PRs basieren auf kanonischem `main` (PR #224 ist gemergt); gestapelte PRs nur mit ausdrücklicher Ownerfreigabe. Jede Stufe hält an, bevor die
+nächste beginnt.
 
-Jede Stufe hält an, bevor die nächste beginnt. Pre-Ready, Ready und Merge liegen ausschliesslich beim Owner.
+| Schnitt | Inhalt | Art | Übergang | Eigentümer-Issue | Voraussetzung / Gate |
+|---|---|---|---|---|---|
+| 1 | A2/A3-Abgrenzung, Übergangsübersicht (§4) und Evidence-Eigentum in **bestehende** Dokumente einarbeiten, kein neues Dokument: Relationen ohne Zahlen bei den dort geführten `TBD_COMMISSIONING`-Werten (ACTUATOR_TIMING, TEMPERATURE_CONTROL, SENSOR_TUNING_COMMISSIONING), Übersicht im Abhängigkeitsabschnitt von IMPLEMENTATION_ISSUES | Dokumentation | Ü1 | #35 | Plan-SHA-Freigabe, Review |
+| 2 | B1(1), B2(1), B2(2a): Bestandsaufnahme der Schreib-/Ladepfade, digitale Bestätigung der Zeitbasen, dokumentierte Ableitungsregel; Befundbericht mit vorhandenen Tests; Charakterisierungstests nur mit ausdrücklicher Freigabe | Befund | Ü2 | #35 | Schnitt 1 |
+| 3 | B1(3)/B3 (V1-Erzwingung samt Tests, Kompatibilität persistierter Sätze und Run-Snapshot) und nur bei konkretem Befund B2(3) | Implementierung | Ü5 | #35 (Safety #36) | Befund aus Schnitt 2, fachliche Festlegung der Grenzwerte durch den Owner (OE1), eigener Plan und Freigabe |
+| 4 | Entgegennahme der Ownerrückmeldung zur G-P1-Entscheidungsgrundlage (Formular §6) und Eintrag ins bestehende Parameterprotokoll (Gatepaket C1 §5.4); nur Dokumentation, keine Geräteaktion, keine zweite Parameterquelle | Dokumentation | Ü3 | #32 (C1-Teilumfang) | Ownerwerte, `G-P1`, `G-T` je Image; nur Ü1 (A2) vorausgesetzt |
+| 5 | **G-P2-Stand** und Übernahme der C2-/Messevidenz in #35 | Parameter/Dokumentation | Ü6, Ü7 | #35, #33, #34 | Schnitt 3 für V1 (V2 nur bei Befund), C2-Vorbedingungen aus R1-Plan §8 durch den Owner bestätigt, `G-P2`, `G-C2` |
+| 6 | **Endstand** (Klasse C und D) | Parameter/Qualifikation | Ü8 | #35 | #34-Messdaten, #35 Definition of Done, Ownerfreigabe |
+
+Pre-Ready, Ready und Merge liegen ausschliesslich beim Owner.
 
 ## 6. Tests, Nachweise und Dokumentationswirkung
 
 Dieser Plan enthält keinen Code und führt keine Tests aus. Nachweise des Plan-Schnitts: Links und Zeilenverweise geprüft,
-Geheimnisscan, `git diff --check`. Dokumentationswirkung dieses Schnitts: dieser Plan und der Roadmap-Eintrag im #34/#35-Zeilenblock (Beginn des PR, AGENTS.md). Der
-Roadmap-Zeilenblock wird auch von PR #224 geändert; ein Konflikt in derselben Zelle wird nach dem Merge von PR #224 per Merge-Commit gelöst.
-Die Ableitung neuer `SIM-`/`HW-`-Zeilen erfolgt erst in Schnitt 3 nach Ownerentscheid.
+Geheimnisscan, `git diff --check`. Dokumentationswirkung dieses Schnitts: dieser Plan und der Roadmap-Eintrag im #34/#35-Zeilenblock (Beginn des PR,
+AGENTS.md; nach dem Merge von PR #224 auf aktueller `main`-Basis konsolidiert). Die Ableitung neuer `SIM-`/`HW-`-Zeilen erfolgt erst in Schnitt 3 nach
+fachlicher Festlegung beziehungsweise konkretem Befund.
 
-## 7. Offene Entscheidungen des Owners
+## 7. Freigabe, Planungsvorgaben und später auszulösende Ownerentscheidungen
 
-| Nr. | Entscheidung | Optionen (ohne Zahlen) | Vorschlag des Plans |
-|---|---|---|---|
-| D0 | Freigabe der exakten Plan-SHA dieses Plans | – | – |
-| D1 | Modell der Parameterstände G-P1-Stand → G-P2-Stand → Endstand bestätigen oder Variante ohne G-P2-Stand (nur beaufsichtigte Messung ohne Regelung, Issue-#33-Pfad) | Modell mit G-P2-Stand / Modell ohne G-P2-Stand | Modell mit G-P2-Stand, weil es Rückkanten 2 und 3 auflöst; Entscheid beim Owner |
-| D2 | V1: Sollen firmwarefeste Zeitgrenzen für Mindesttotzeit/Mindest-Ein/-Aus/Nachlauf eingeführt werden, und wann (vor C2 oder erst mit Endstand)? Zahlen und Sicherheitsbegründung ausschliesslich vom Owner | jetzt vor C2 / mit Endstand / SSOT-Anforderung aufweichen | vor C2, weil SSOT sie verlangt und Polaritätsumkehr bestromt stattfindet; Entscheid beim Owner |
-| D3 | V2: Absicherung der Watchdog-Grundlage | nur Ableitungsregel dokumentieren / Prüfung bei Parametrierung bzw. Admission / Planner-Relation | Befundbericht (Schnitt 2) abwarten, dann entscheiden |
-| D4 | A3: Kanonischer Parameterort je Gruppe und Ablösebedingung der Trial-Pfade | Trial-Pfad bis Endstand erhalten / früher ablösen | Entscheid nach Schnitt 1 |
-| D5 | Kampagnenzuordnung der Sprungantwort/Sollwerthalten-Kampagne (§4) | #34-geführt / #35-geführt / getrennt | #34-geführte Protokolle, #35 konsumiert |
-| D6 | Basis und Reihenfolge der Folge-PRs (nach Merge von #224 auf `main`, gestapelt nur mit ausdrücklicher Freigabe) | nach Merge / gestapelt | nach Merge |
+**Jetzt zu entscheiden ist nur D0.** Alles andere sind Planungsvorgaben für bereits geklärte Zuständigkeiten (keine weitere Entscheidungsrunde) oder
+Entscheidungen, die erst durch einen Nachweis ausgelöst werden.
+
+| Nr. | Gegenstand | Inhalt |
+|---|---|---|
+| D0 | Freigabe der exakten Plan-SHA dieses Plans | einzige Entscheidung dieser Stufe |
+
+**Planungsvorgaben (keine Auswahl):**
+
+| Nr. | Vorgabe | Quelle |
+|---|---|---|
+| P1 | Parameterstände sind Etiketten für die bestehenden Gates `G-P1`/`G-P2`/#35-DoD; keine neue Stufe, keine zusätzliche Kampagne | R1-Plan §7/D6, §4 |
+| P2 | Die firmwarefesten Zeitgrenzen (V1) sind verbindliche SSOT-Anforderung; offen ist der Nachweis, getrennt von der späteren Wertfestlegung | SSOT, §2.3 |
+| P3 | Watchdog (V2): Ableitungsnachweis und digitale Befundbestätigung zuerst, Softwaredelta nur bei konkretem Befund | ACTUATOR_TIMING, §2.3 |
+| P4 | #35 verantwortet Werte und Grenzen; Producer-/Persistenz-/Snapshotvertrag aus #106 bleibt unverändert, eine zweite Parameterquelle gibt es nicht | #106, A3 |
+| P5 | #34 führt Messprotokolle, #35 konsumiert; eine Kampagne je Kriterium | §4 |
+| P6 | Folgearbeit auf `main` nach Merge von #224 (erfüllt); gestapelte PRs nur mit ausdrücklicher Freigabe | AGENTS.md |
+
+**Später auszulösende Ownerentscheidungen (nicht Teil dieser Freigabe, keine Optionen vorab):**
+
+| Nr. | Auslöser | Inhalt |
+|---|---|---|
+| OE1 | Schnitt 2 abgeschlossen | fachliche Festlegung der Grenzwerte zu V1: Zahlen und Sicherheitsbegründung ausschliesslich vom Owner; eine Lockerung der Anforderung wäre eine ausdrücklich begründete, separate Entscheidung |
+| OE2 | konkreter Befund aus Schnitt 2 | ob und welches Softwaredelta zu V2 geplant wird |
+
+Die offene Integrationsfrage zu A3 (kein produktiver Producer für PI-/Sensorqualitäts-/Thermalwerte) ist keine Ownerentscheidung dieses Plans, sondern
+als Frage von #106/#35 markiert.
 
 ## 8. Risiken und Grenzen
 
 - **R1** Vertragsänderung B1 greift in persistierte Parametersätze und Run-Snapshots ein (Schema/Recovery): eigener Plan, Kompatibilität
   fail-closed, Migrationsentscheid beim Owner.
-- **R2** Eine zu enge Zeitgrenze kann bestehende Trial-Sätze ungültig machen; Wirkung auf PR #224/#32-Vorbereitung wird in Schnitt 3 geprüft.
-- **R3** G-P2-Stand wird als Freigabe missverstanden: er ist ein Parameterstand, keine Aktor- oder Sicherheitsfreigabe.
+- **R2** Eine zu enge Zeitgrenze kann bestehende Trial-Sätze ungültig machen; Wirkung auf die #32-Vorbereitung (G-P1-Entscheidungsgrundlage) wird in Schnitt 3 geprüft.
+- **R3** G-P2-Stand wird als Freigabe missverstanden: er ist ein Parameterstand, keine Aktor- oder Sicherheitsfreigabe, und ersetzt weder die C2-Vorbedingungen (a)–(d) noch `G-C2`.
 - **R4** Messgrössen (Evidenzperiode, Latenz) werden aus Plausibilität statt Messung angesetzt: ausgeschlossen, Klasse C.
 - **Grenzen:** `ACTUATOR_RELEASE=NO`; keine Gerätearbeit, keine Parametrierung, kein Flash, keine Betriebs-/Schutzwerte in diesem Plan; Summer
   `NOT_REQUIRED_R1`; OTA nicht Release 1.
