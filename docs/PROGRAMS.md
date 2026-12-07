@@ -371,9 +371,11 @@ Die genaue Bedienung und maximale Anzahl werden spaeter festgelegt.
 ## Rezeptreferenzen und Feldinventar der Standardprogramme
 
 Status: **Anforderungsgrundlage, keine Freigabe.** Die Referenzwerte sind fachliche
-Vorschlaege fuer Programmdokumente (recherchierte Ausgangsbasis des Owners vom
-2026-12-07), keine freigegebenen Geraete-, Schutz- oder
-Lebensmittelsicherheitsparameter und keine Defaults. R1 behaelt die vier
+Vorschlaege fuer Programmdokumente. Sie stammen aus einer ChatGPT-Recherche
+beziehungsweise daraus abgeleiteten Vorschlaegen, uebermittelt im Owner-Auftrag vom
+2026-12-07; sie sind keine eigenstaendige Recherche des Owners, keine freigegebenen
+Factory-Defaults, keine freigegebenen Geraete-, Schutz- oder
+Lebensmittelsicherheitsparameter. R1 behaelt die vier
 vorhandenen Standardprogramme; weitere Anwendungen sind ausschliesslich
 Anforderungsreferenzen, es entsteht kein neuer Standardprogramm-Eintrag. Rezepte
 sind Programmdaten; Maschinenparameter (PI, Aktorzeiten, Watchdog, Thermalschutz)
@@ -383,54 +385,67 @@ sie nicht.
 
 ### Rezeptmatrix
 
-Die Quellen Q1–Q12 und ihr Pruefstatus stehen im Abschnitt „Quellenpruefung“. Die
-Maschinenanforderungen an die Genauigkeit stehen als Vorschlag in
-`SENSOR_TUNING_COMMISSIONING.md` („Maschinenanforderungen an die Genauigkeit“); sie
-werden nicht pro Rezept dupliziert.
-„Nicht verifiziert“ heisst: die Aussage stammt aus der Owner-Recherche und konnte am
-2026-12-07 nicht an der Quelle nachgeprueft werden.
+Die Quellen Q1–Q12 mit direkten Links und Pruefstatus stehen im Abschnitt
+„Quellenpruefung“; es gibt keine zweite Quellenliste. Die Maschinenanforderungen an die
+Genauigkeit stehen als Vorschlag in `SENSOR_TUNING_COMMISSIONING.md`
+(„Maschinenanforderungen an die Genauigkeit“); sie werden nicht pro Rezept dupliziert.
 
 | Anwendung | Quellenlage | Referenzvorschlag / Konsequenz | Zuordnung |
 |---|---|---|---|
-| Joghurt mild | Herstellerangabe laut Owner-Recherche: 42–44 °C, 5 h (Q1); nicht verifiziert (HTTP 403) | 43 °C, 300 min als kulturabhaengiger Referenzvorschlag | R1 |
-| Joghurt stichfest | Herstellerangabe laut Owner-Recherche: 42–44 °C, 5 h (Q2); nicht verifiziert (HTTP 403) | 43 °C, 300 min als Referenz; die zuvor erwogenen 6 h sind nach der Owner-Recherche nicht als notwendige Bedingung fuer Stichfestigkeit belegt (nicht nachgeprueft). Konsistenz haengt auch von Milch, Kultur und Vorbehandlung ab | R1 |
-| Milchkefir | Q3 (Open-Access-Volltext woertlich gelesen, Abschnitt „Applied and industrial perspectives of kefir“, „Kefir production“): traditioneller Kefir bei 20–25 °C fuer 18–24 h; im selben Review weitere Angaben: Kefir aus Kulturmilch bei 19–28 °C fuer 24 h, Kornreaktivierung bei 20–25 °C fuer 24–48 h, Fermentation oberhalb 37 °C veraendert die Kornmorphologie. Breitere kulturabhaengige Dauer laut Owner-Recherche (Q4): das Abstract nennt keine Dauer oder Temperatur, durch Q4 nicht belegt | 22 °C, 1440 min als Referenzvorschlag fuer Milchkefir als Lebensmittel | R1 |
-| Wasserkefir | keine Quelle; kulturabhaengig, Alkoholbildung moeglich | keine pauschale Zeit-/Temperaturvorgabe; fachlich validierte Lebensmittelgrundlage erforderlich, keine Zusicherung eines alkoholfreien Ergebnisses | bestehender R1-Katalogeintrag, Werte offen |
-| Sauerteig | Q5: als ideal 70–78 °F genannt (Umrechnung rund 21–26 °C); Seite abrufbar, Aussage nur ueber maschinelle Zusammenfassung, nicht woertlich verifiziert | Arbeitsbereich im Modell (4–45 °C) abgedeckt; Dauer abhaengig von Starter, Rezept und Reifestadium | Referenzanwendung |
-| Sauerkraut/Gemuese | Q6: Sauerkraut und Gurken 21–23 °C (70–75 °F), typisch 3–4 Wochen; Seite abrufbar, Aussage nur ueber maschinelle Zusammenfassung, nicht woertlich verifiziert; fuer Gemuese allgemein nicht belegt | Die heutige Modellgrenze von 20 160 min (14 Tage) reicht fuer diese Anwendung nicht aus | Referenzanwendung |
-| Reis-Koji | Q7/Q8: nur Abstracts gelesen (Volltexte HTTP 403). Q7 beschreibt die zweistufige Fermentation (Koji, dann Miso) und Lebensmittelsicherheit; Q8 nennt, dass Hygiene und Fermentationsbedingungen sorgfaeltig zu ueberwachen sind. Temperaturfuehrung, Feuchte, Belueftung und Eigenerwaermung sind in den Abstracts nicht ausdruecklich genannt, nicht verifiziert | Der Temperaturbereich allein genuegt nicht zur Eignungsbehauptung (Bewertung des Owners; Quellenlage nur teilweise); keine neue Automatik | Referenzanwendung |
-| Tempeh | Q9 (Abschnitt 4 woertlich gelesen): „endogenous heat production begins through the developing mycelium, which requires temperature control of the process“ (nach etwa 12–15 h); typisch 30–35 °C bei 85–90 % relativer Luftfeuchte, 24–48 h Festphasenfermentation unter aeroben Bedingungen. Belueftung als Prozessgroesse und Substrateinfluss sind im gelesenen Text nicht beschrieben, nicht verifiziert | Thermische Produktlast (Eigenerwaermung) bei der Anforderungsbewertung beruecksichtigen; keine neue Automatik | Referenzanwendung |
-| Reis-Koji-Amazake (ohne Sake-Trester) | Q10 (nur Abstract): Saccharifizierungstemperatur empirisch 45–60 °C, hoechster Glucosegehalt bei 50 °C (untersucht 40, 50, 60, 70 °C) | Hochtemperatur-Saccharifizierung ausserhalb 45 °C; Future-Release-Anforderung, keine R1-Freischaltung | ausserhalb R1 |
-| Schwarzer Knoblauch | Q11 nicht verifiziert (HTTP 403); die Einordnung als thermische Reifung statt klassischer mikrobieller Fermentation und die Lebensmittelrisiken stammen aus der Owner-Recherche | Hochtemperatur-/Langzeitanforderung, Feuchte, Material- und Dauerbetriebseignung, Lebensmittelsicherheit und Unterbrechungsbewertung separat qualifizieren; kein Prozessprofil und kein Betriebsversuch fuer den aktuellen Aufbau | ausserhalb R1 |
+| Joghurt mild | Q1: Hersteller nennt 42–44 °C und mindestens 5 h; kulturgebundene Empfehlung, kein generischer Sicherheitsnachweis | 43 °C, 300 min als kulturabhaengiger Referenzvorschlag, aus der Herstellerspanne abgeleitet | R1 |
+| Joghurt stichfest | Q2: gleicher Temperatur- und Zeitbereich; „Original“ ist nicht gleichbedeutend mit garantiert stichfest. Ergaenzend (UAF, eigener Abruf): Inkubation 4–7 h bei 110 °F ±5 °F (rund 43 °C); laengere Inkubation nach dem Festwerden erhoeht die Saeure und kann Molkenabscheidung verursachen; Milchfeststoffgehalt und Vorbehandlung (Erhitzen, Gelatine) beeinflussen die Festigkeit | 43 °C, 300 min als Referenz; 5 h sind Referenz, kein Endpunktnachweis; die zuvor erwogenen 6 h sind nicht als notwendige Bedingung fuer Stichfestigkeit belegt. Konsistenz haengt auch von Milch, Kultur und Vorbehandlung ab | R1 |
+| Milchkefir | Q3: traditioneller Milchkefir bei 20–25 °C fuer 18–24 h; im selben Review weitere Angaben: Kefir aus Kulturmilch bei 19–28 °C fuer 24 h, Kornreaktivierung bei 20–25 °C fuer 24–48 h, Fermentation oberhalb 37 °C veraendert die Kornmorphologie. Keine Aussage ueber garantierte Alkoholfreiheit. Q4 belegt eine breitere Zeitspanne nicht (Abstract ohne diese Angabe) | 22 °C, 1440 min als aus der Quellenspanne abgeleiteter Referenzvorschlag, nicht von der Quelle festgelegter Default | R1 |
+| Wasserkefir | keine Quelle; kulturabhaengig, Alkoholbildung moeglich | keine pauschale Zeit-/Temperaturvorgabe, keine Ableitung eines Herstellungsprofils; fachlich validierte Lebensmittelgrundlage erforderlich, keine Zusicherung eines alkoholfreien Ergebnisses | bestehender R1-Katalogeintrag, Werte offen |
+| Sauerteig | Q5: 70–78 °F (21,1–25,6 °C) fuer die Starterentwicklung, nicht fuer jede Teigfuehrung | Arbeitsbereich im Modell (4–45 °C) abgedeckt; Dauer abhaengig von Starter, Rezept und Reifestadium | Referenzanwendung |
+| Sauerkraut/Gemuese | Q6 (Ersatzquelle UAF, Method 2, eigener Abruf): 70–75 °F (21,1–23,9 °C), etwa 3–4 Wochen, bei niedrigerer Temperatur laengere Dauer; auf Sauerkraut begrenzt, nicht auf alle Gemuese uebertragbar | Die heutige Modellgrenze von 20 160 min (14 Tage) reicht fuer diese Anwendung nicht aus | Referenzanwendung |
+| Reis-Koji | Q7/Q8: nur Abstracts gelesen; Temperaturfuehrung, Feuchte, Belueftung und Eigenerwaermung sind dort nicht ausdruecklich belegt und bleiben offen. Ergaenzend (Aspergillus oryzae in Festphasen- und Submersfermentation): Sauerstoffbedarf, Feuchte- und Temperaturgradienten, metabolische Waerme und Waermeabfuhr; Untersuchung an Weizen, kein validiertes Reis-Koji-Rezept | Der Temperaturbereich allein genuegt nicht zur Eignungsbehauptung; keine neue Automatik | Referenzanwendung |
+| Tempeh | Q9 (Abschnitt 4): „endogenous heat production begins through the developing mycelium, which requires temperature control of the process“ (nach etwa 12–15 h); typisch 30–35 °C bei 85–90 % relativer Luftfeuchte, 24–48 h unter aeroben Bedingungen. Belueftung als Prozessgroesse und Substrateinfluss sind im gelesenen Text nicht beschrieben und bleiben offen | Thermische Produktlast (Eigenerwaermung) bei der Anforderungsbewertung beruecksichtigen; keine neue Automatik | Referenzanwendung |
+| Reis-Koji-Amazake (ohne Sake-Trester) | Q10 (Abstract): Saccharifizierungstemperatur empirisch 45–60 °C; Glucosegehalt am hoechsten bei 50 °C, acht der zwoelf untersuchten Oligosaccharide bei 50–60 °C, Sophorose bei 70 °C. Versuchsabhaengig, kein pauschales Optimum fuer alle Qualitaetsmerkmale | die ueblichen Saccharifizierungsbedingungen ueberschreiten R1 teilweise; Hochtemperatur-Saccharifizierung ausserhalb 45 °C, Future-Release-Anforderung, keine R1-Freischaltung | ausserhalb R1 |
+| Schwarzer Knoblauch | Q11: thermische Reifung (Maillard-Reaktion) statt klassischer mikrobieller Fermentation; Waerme-, Feuchte- und Langzeitanforderungen; Botulismusrisiko sowie Anforderungen an Ueberwachung und Lagerfaehigkeit | Hochtemperatur-/Langzeitanforderung, Feuchte, Material- und Dauerbetriebseignung, Lebensmittelsicherheit und Unterbrechungsbewertung separat qualifizieren; nur Future-Anforderung, kein Prozessprofil, kein Betriebsversuch und keine Betriebsanleitung fuer den aktuellen Aufbau | ausserhalb R1 |
 
-### Quellenpruefung (Abruf am 2026-12-07)
+### Quellenpruefung
 
-Unterschieden werden Herstellerangabe (Q1, Q2, Q12), Rezept eines Anbieters (Q5),
-Extension-Empfehlung (Q6), wissenschaftliche Beobachtung (Q3, Q4, Q7–Q10) und
-Bericht einer Gesundheitsbehoerde (Q11). Ein Referenzvorschlag der Matrix ist ein
-vorgeschlagener Default, keine technische Qualifikation. Quellen sind keine
-pauschale Freigabe und nicht ohne Weiteres auf diesen Aufbau uebertragbar.
+Zwei Pruefwege sind getrennt gekennzeichnet:
 
-| Nr. | Quelle | Ergebnis des Abrufs | Pruefstatus |
-|---|---|---|---|
-| Q1 | Yogourmet, Mild yogurt starter | HTTP 403, kein Inhalt | nicht verifiziert |
-| Q2 | Yogourmet, Original Joghurt-Starter | HTTP 403, kein Inhalt | nicht verifiziert |
-| Q3 | Kefir-Review (DOI 10.1186/s43014-025-00351-y, Open Access, Food Production, Processing and Nutrition 2026, 8:6) | Artikelseite leitete auf eine Anmeldeseite weiter; der ueber die Crossref-Metadaten ausgewiesene Open-Access-PDF-Link war abrufbar, Text per Skript extrahiert und woertlich gelesen | geprueft (20–25 °C, 18–24 h woertlich belegt) |
-| Q4 | Milk kefir microbiota (DOI per Titelabgleich ermittelt: 10.3168/jds.2021-21382) | Seite HTTP 403; Abstract ueber Europe PMC gelesen, nennt keine Dauer oder Temperatur | Abstract geprueft, Aussage nicht belegt |
-| Q5 | King Arthur, Sourdough Starter Recipe | Seite abrufbar; Temperaturen in °F; der Bereich 70–78 °F steht im nicht woertlich gelesenen hinteren Seitenteil | Seite abrufbar, Aussage nur ueber maschinelle Zusammenfassung, nicht woertlich verifiziert |
-| Q6 | Penn State Extension, Sauerkraut and Pickles | Seite abrufbar; die Temperatur- und Dauerangaben (Abschnitte zu Sauerkraut und Gurken) stehen im nicht woertlich gelesenen hinteren Seitenteil | Seite abrufbar, Aussage nur ueber maschinelle Zusammenfassung, nicht woertlich verifiziert |
-| Q7 | Koji und Miso, Mikrobiologie (DOI 10.1111/1750-3841.15773) | Seite HTTP 403; Abstract ueber Europe PMC gelesen | Abstract geprueft, Detailaussagen nicht belegt |
-| Q8 | Koji und Miso, Lebensmittelsicherheit (DOI 10.1111/jfs.13048) | Seite HTTP 403; Abstract ueber Europe PMC gelesen | Abstract geprueft, Detailaussagen nicht belegt |
-| Q9 | Tempeh (DOI 10.3390/app15168888, Open Access) | Abschnitt 4 woertlich gelesen, Abschnitt 8 nur Zusammenfassung | Eigenerwaermung, Temperatur, Feuchte belegt; Belueftung und Substrateinfluss nicht belegt |
-| Q10 | Koji amazake, Temperatur (DOI per Titelabgleich ermittelt: 10.1016/j.jbiosc.2018.10.007) | Seite HTTP 403; Abstract ueber Europe PMC gelesen | Abstract geprueft, Aussage belegt (45–60 °C, Optimum 50 °C) |
-| Q11 | NCCEH, Black garlic | HTTP 403; kein Treffer ueber Europe PMC | nicht verifiziert |
-| Q12 | Analog Devices, DS18B20 | Produktseite Zeitueberschreitung; Pruefung gegen das archivierte Datenblatt `references/datasheets/ds18b20.pdf` (Maxim Integrated, 19-7487, Rev 6, 7/19); Gleichheit mit dem Stand der Produktseite nicht geprueft | gegen archiviertes Datenblatt geprueft, Fundstellen in `SENSOR_TUNING_COMMISSIONING.md` |
+- **Eigener Abruf:** von mir am 2026-12-07 durchgefuehrt. Fruehere HTTP-Fehler bleiben als
+  historischer Befund stehen.
+- **Uebermittelter Pruefweg:** vom Owner uebermittelte Fundstellen, am 2026-12-07
+  unabhaengig im ChatGPT-Webzugriff geoeffnet. Dass die Seite dort abrufbar war,
+  garantiert nicht, dass derselbe Server meinen Zugriff zulaesst; diese Belege habe ich
+  nicht selbst nachgeprueft, sofern sie nicht als „eigener Abruf“ gekennzeichnet sind.
+  Eine Fundstelle gilt nicht allein wegen eines Suchsnippets oder einer generierten
+  Zusammenfassung als verifiziert.
+
+Unterschieden werden Herstellerangabe (Q1, Q2, Q12), Anbieterrezept (Q5),
+Extension-Publikation (Q2 ergaenzend, Q6), wissenschaftliche Beobachtung (Q3, Q4, Q7–Q10)
+und Bericht einer Gesundheitsbehoerde (Q11). Ein Referenzvorschlag der Matrix ist ein
+vorgeschlagener Default, keine technische Qualifikation. Quellen sind keine pauschale
+Freigabe und nicht ohne Weiteres auf diesen Aufbau uebertragbar.
+
+| Nr. | Quelle (Link) | Eigener Abruf 2026-12-07 | Uebermittelter Pruefweg: Fundstelle, Beleg, Einschraenkung | Pruefstatus |
+|---|---|---|---|---|
+| Q1 | [Yogourmet Mild](https://yogourmet.com/en/usa/product-details/mild-yogurt-starter/) | HTTP 403 | Product Details und Zubereitung: 42–44 °C, mindestens 5 h; kulturgebundene Empfehlung | uebermittelt belegt, von mir nicht verifiziert |
+| Q2 | [Yogourmet Original](https://yogourmet.com/de/germany/product-details/original-joghurt-starter/) | HTTP 403 | Produktdetails und Zubereitung: gleicher Temperatur- und Zeitbereich; „Original“ nicht gleichbedeutend mit garantiert stichfest | uebermittelt belegt, von mir nicht verifiziert |
+| Q2 ergaenzend | [UAF, Making Yogurt at Home](https://www.uaf.edu/ces/publications/database/food/making-yogurt.php) | HTTP 200, Text gelesen: „incubate for 4-7 hours at 110°F“, laengere Inkubation nach dem Festwerden erzeugt mehr Saeure und Molkenabscheidung, Milchfeststoffe machen den Set fester | Abschnitte Incubate, Refrigerate, Troubleshooting: Milchvorbehandlung beeinflusst die Festigkeit; ausreichende Saeuerung und Kuehlung sind relevant; 5 h sind Referenz, kein Endpunktnachweis | geprueft (eigener Abruf) |
+| Q3 | [Kefir-Review (Open Access)](https://link.springer.com/article/10.1186/s43014-025-00351-y), DOI 10.1186/s43014-025-00351-y, Food Production, Processing and Nutrition 2026, 8:6 | Artikelseite leitete auf eine Anmeldeseite weiter; der ueber die Crossref-Metadaten ausgewiesene Open-Access-PDF-Link war abrufbar, Text per Skript extrahiert und woertlich gelesen | Abschnitt Applied and industrial perspectives, Kefir production: 20–25 °C, 18–24 h | geprueft (eigener Abruf des Volltexts) |
+| Q4 | [Milk kefir microbiota](https://www.journalofdairyscience.org/article/S0022-0302%2822%2900120-5/fulltext), DOI per Titelabgleich ermittelt: 10.3168/jds.2021-21382 | Seite HTTP 403; Abstract ueber Europe PMC gelesen, ohne Dauer- oder Temperaturangabe | – | kein Nachweis einer breiteren Zeitspanne |
+| Q5 | [King Arthur, Sourdough Starter Recipe](https://www.kingarthurbaking.com/recipes/sourdough-starter-recipe) | Seite abrufbar; die Angabe steht im nicht woertlich gelesenen hinteren Seitenteil, nur maschinelle Zusammenfassung | Abschnitt Tips: 70–78 °F (21,1–25,6 °C); gilt fuer die Starterentwicklung, nicht fuer jede Teigfuehrung | uebermittelt belegt, von mir nicht woertlich verifiziert |
+| Q6 | [Penn State Extension, Sauerkraut and Pickles](https://extension.psu.edu/lets-preserve-fermentation-sauerkraut-and-pickles) | Seite abrufbar, Angaben nur ueber maschinelle Zusammenfassung | Volltext im ChatGPT-Webzugriff ebenfalls nicht erreichbar | nicht als Beleg verwendet |
+| Q6 Ersatz | [UAF, Sauerkraut](https://www.uaf.edu/ces/publications/database/food/sauerkraut.php) | HTTP 200, Text gelesen (Method 2): 70–75 °F, etwa drei bis vier Wochen; bei niedrigerer Temperatur laengere Dauer | Method 2: 70–75 °F (21,1–23,9 °C), 3–4 Wochen; auf Sauerkraut begrenzt, nicht auf alle Gemuese uebertragbar | geprueft (eigener Abruf) |
+| Q7/Q8 | [Koji und Miso, Mikrobiologie](https://doi.org/10.1111/1750-3841.15773) und [Koji und Miso, Lebensmittelsicherheit](https://doi.org/10.1111/jfs.13048) | Seiten HTTP 403; Abstracts ueber Europe PMC gelesen, Temperaturfuehrung, Feuchte, Belueftung und Eigenerwaermung dort nicht ausdruecklich genannt | – | Abstract geprueft, Detailaussagen nicht belegt, offen |
+| Q7/Q8 ergaenzend | [Aspergillus oryzae in solid-state and submerged fermentations](https://academic.oup.com/femsyr/article/2/2/245/536983), DOI 10.1111/j.1567-1364.2002.tb00089.x | HTTP 403 | Abschnitte 1–2: Sauerstoffbedarf, Feuchte- und Temperaturgradienten, metabolische Waerme und Waermeabfuhr; Untersuchung auf Weizen, kein validiertes Reis-Koji-Rezept | uebermittelt belegt, von mir nicht verifiziert |
+| Q9 | [Tempeh and Fermentation](https://doi.org/10.3390/app15168888), Applied Sciences 2025, 15(16), 8888, Open Access | Abschnitt 4 woertlich gelesen, Abschnitt 8 nur Zusammenfassung | im ChatGPT-Webzugriff gelang der Volltextabruf nicht | vom Builder berichteter Volltextnachweis, nicht unabhaengig bestaetigt; Belueftung und Substrateinfluss nicht belegt |
+| Q10 | [Oguro et al. 2019, PubMed](https://pubmed.ncbi.nlm.nih.gov/30414826/), DOI per Titelabgleich ermittelt: 10.1016/j.jbiosc.2018.10.007 | Seite ScienceDirect HTTP 403; Abstract ueber Europe PMC gelesen | Abstract: versuchsabhaengige Glucose- und Oligosaccharidbildung; kein pauschales Optimum fuer alle Qualitaetsmerkmale | geprueft (Abstract, eigener Abruf ueber Europe PMC) |
+| Q11 | [NCCEH, Black garlic](https://ncceh.ca/resources/evidence-reviews/black-garlic-food-safety-considerations-during-production-and-storage) | HTTP 403, kein Treffer ueber Europe PMC | Results: Herstellungsart; Food safety risks; Summary: thermische Reifung, Maillard-Reaktion, Waerme-/Feuchte-/Langzeitanforderungen, Botulismusrisiko, Ueberwachung und Lagerfaehigkeit | uebermittelt belegt, von mir nicht verifiziert |
+| Q12 | [Analog Devices, DS18B20](https://www.analog.com/en/products/ds18b20.html) | Produktseite Zeitueberschreitung; archiviertes Datenblatt `references/datasheets/ds18b20.pdf` (Maxim Integrated, 19-7487, Rev 6, 7/19) gelesen | Overview/Features und Documentation: ±0,5 °C bei −10 bis +85 °C, 9–12 Bit, Datenblatt Rev. 6 verlinkt; Gleichheit der Dateibytes mit dem archivierten Datenblatt wird nicht behauptet | geprueft gegen archiviertes Datenblatt (Fundstellen in `SENSOR_TUNING_COMMISSIONING.md`) |
 
 ### Feldinventar der vier Standardprogramme
 
 Grundlage ist `ProgramDefinition` in `program_model.hpp` und der Standardkatalog in
 `standard_program_catalog.cpp`. Felder ohne Modellbezug sind als solche ausgewiesen
-und nicht ergaenzt; fuer nicht belegte Pflichtfelder gibt es keine Defaults.
+und nicht ergaenzt; fuer nicht belegte Pflichtfelder gibt es keine Defaults. Zwischen
+tatsaechlich leeren und fuer die jeweilige Konfiguration nicht anwendbaren Feldern
+unterscheiden die bestehenden `programUses*`-Praedikate in `program_model.cpp`.
 
 | Feld | Modellfeld | Stand der vier Programme | Herkunft | Status | offene Begruendung |
 |---|---|---|---|---|---|
@@ -440,10 +455,10 @@ und nicht ergaenzt; fuer nicht belegte Pflichtfelder gibt es keine Defaults.
 | Vorheizen | `preheat` | Joghurt: ein; Kefir: aus | Standardkatalog | gesetzt, Begruendung offen | „Standardwert fuer Vorheizen je Programm“ (Phase 2B) |
 | Qualifikation | `targetQualification.bandCelsius`, `.durationMinutes` | leer | Standardkatalog | offen | Zielband, Qualifikationsdauer (Phase 2B); Modellband 0,1–2 °C |
 | Zielerreichungszeit | `maximumTargetReachMinutes` | leer | Standardkatalog | offen | „maximale Zeit zum Erreichen der Zieltemperatur je Programm“ (Phase 2B) |
-| Produktwartezeit | `maximumProductWaitMinutes` | leer | Standardkatalog | offen | Pflicht fuer die Ausfuehrbarkeit (`Runnable`) bei Programmen mit Vorheizen (`programUsesProductWait`), also bei Joghurt |
+| Produktwartezeit | `maximumProductWaitMinutes` | leer | Standardkatalog | Joghurt: anwendbar (`programUsesProductWait`, Vorheizen), offen; Kefir: nicht anwendbar | Pflicht fuer die Ausfuehrbarkeit (`Runnable`) nur bei Vorheizen; bei Kefir ist ein Wert unzulaessig |
 | Warnungen | kein Modellfeld | nicht modelliert | – | offen | „Warnschwellen bei Temperaturabweichungen“ (Phase 2B); nicht ergaenzt |
-| Abschluss/Kuehlung | `completion.mode`, `.coolingTargetCelsius`, `.holdDurationMinutes` | Modus: Joghurt und Milchkefir `CoolAndHoldUntilManualStop`, Wasserkefir `FinishWithoutCooling`; Kuehlziel und Haltedauer leer | Standardkatalog | Modus gesetzt, Werte offen | „Kuehlziel und Abschlussverhalten je Programm“ (Phase 2B) |
-| Fallback | `productSensorFailure.policy`, `.returnStrategy`, `.fallbackDelaySeconds` | `FallbackToAirAfterTimeout`, `AutomaticValidatedReturnToProduct`; Verzoegerung leer | Standardkatalog | Richtlinie gesetzt, Verzoegerung offen | Verzoegerung ist bei `FallbackToAirAfterTimeout` Pflicht fuer die Ausfuehrbarkeit (`programUsesFallbackDelay`); Stabilitaetszeit `TBD_COMMISSIONING` |
+| Abschluss/Kuehlung | `completion.mode`, `.coolingTargetCelsius`, `.holdDurationMinutes` | Modus: Joghurt und Milchkefir `CoolAndHoldUntilManualStop`, Wasserkefir `FinishWithoutCooling`; Kuehlziel und Haltedauer leer | Standardkatalog | Modus gesetzt. Kuehlziel: Joghurt und Milchkefir anwendbar (`programUsesCoolingTarget`), offen; Wasserkefir nicht anwendbar. Haltedauer: bei allen vier nicht anwendbar (`programUsesHoldDuration` nur bei `CoolAndHoldForDuration`), kein Default | „Kuehlziel und Abschlussverhalten je Programm“ (Phase 2B); ein Wert fuer nicht anwendbare Felder ist unzulaessig |
+| Fallback | `productSensorFailure.policy`, `.returnStrategy`, `.fallbackDelaySeconds` | `FallbackToAirAfterTimeout`, `AutomaticValidatedReturnToProduct`; Verzoegerung leer | Standardkatalog | Richtlinie gesetzt; Verzoegerung bei allen vier anwendbar (`programUsesFallbackDelay`), offen | Pflicht fuer die Ausfuehrbarkeit; Stabilitaetszeit `TBD_COMMISSIONING` |
 
 Katalogvorlagen mit leeren Zahlenwerten sind als `CatalogTemplate` gueltig, aber nicht
 ausfuehrbar (siehe Programmmodell).
@@ -481,7 +496,7 @@ Der Konflikt der Trial-Luftbegrenzung mit den Joghurt-Referenzen ist in
 ## Implementiertes Release-1-Programmmodell
 
 Das Programmmodell liegt in `lib/fermentation_app` und verwendet die aktuelle
-Schemaversion 5. Die einzelne Fermentationstemperatur der ersten
+Schemaversion 6 (`kCurrentProgramSchemaVersion`). Die einzelne Fermentationstemperatur der ersten
 Bedienoberflaeche wird intern bereits als Liste von Fermentationsphasen
 abgebildet. Die Release-1-Validierung akzeptiert genau eine Phase; dadurch ist
 eine spaetere Erweiterung moeglich, ohne mehrere Stufen vorzeitig freizugeben.
@@ -499,9 +514,12 @@ Der Factory-Katalog stellt vier unveraenderliche Eintraege bereit. Eine aktive
 Auswahl und Benutzerprogramme sind davon getrennte Kopien; Aenderungen daran
 veraendern weder den Factory-Eintrag noch andere bereits erstellte Kopien.
 
-Schemaversion 4 kann deterministisch auf Version 5 migriert werden. Das neue
-Feld `maximumProductWaitMinutes` bleibt dabei leer, weil die Migration keinen
-Inbetriebnahmewert erfinden darf. Migrierte Vorheizprogramme bleiben als
+Die Schemaversionen 4 und 5 koennen deterministisch auf die aktuelle Version 6
+migriert werden (Schritte 4 auf 5 und 5 auf 6; aeltere Versionen werden abgelehnt).
+Beim Schritt 4 auf 5 bleibt das neue Feld `maximumProductWaitMinutes` leer, weil die
+Migration keinen Inbetriebnahmewert erfinden darf. Beim Schritt 5 auf 6 entsteht die
+Rueckkehrstrategie des Produktfuehlers (fuer `AirOnly` fest auf der Luft, sonst
+`AutomaticValidatedReturnToProduct`). Migrierte Vorheizprogramme bleiben als
 Katalogvorlage gueltig, sind aber bis zur bewussten Konfiguration nicht
 ausfuehrbar. Aeltere oder zukuenftige Versionen sowie unvollstaendige
 Quelldokumente werden abgelehnt, statt teilweise aktiviert zu werden. Parser
