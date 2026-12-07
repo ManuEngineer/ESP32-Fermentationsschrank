@@ -102,6 +102,10 @@ Zusammenstellung des Ist-Stands aus Code und Plänen. Es werden **keine Werte vo
 bewertet**; Zahlen in 5.1 sind der heutige Inhalt des Images (`PROPOSAL_NOT_APPROVED`), keine Empfehlung.
 Alle Entscheidungen liegen beim Owner, die Eignung beim Aufbau bei der Fachperson.
 
+Die kompakte Entscheidungsgrundlage für E1–E4 mit Repo-Ankern, Gültigkeitsgrenzen und leerem
+Rückmeldeformular steht in [R1_C1_GP1_DECISION_BASIS.md](R1_C1_GP1_DECISION_BASIS.md)
+(C1-Teilumfang von G-P1 in PR #224; produktive Parametrierung bleibt #35).
+
 ### 5.1 Im Image fest eingebaut (compile-time, `trialControlChainParameters()` / `trialSensorQualityConfigs()`)
 
 Der Header verlangt Ownerfreigabe dieser Werte **vor dem ersten Flash** eines Trial-Images; ein anderer
@@ -232,3 +236,4 @@ Eintrag je Eingang externer Evidence oder Entscheidung; keine Vorabeinträge. Eb
 | Nr. | Datum/Zeit | Eingang oder Entscheidung | Quelle / Ablage, SHA-256 | Kriterium, Ebene | Bewertung / Anmerkung |
 |---|---|---|---|---|---|
 | J0 | 2026-12-07 | Prüfung der Firmware, Bindung und G-P1-Übersicht (§1, §5); keine externe Evidence | lokaler Build, `SHA256SUMS.txt` | – | Voraussetzungen offen; Flash und Test erst auf Meldung des Owners „bereit“ |
+| J1 | 2026-12-07 | Owner meldet „bereit“, bedient selbst und gibt alles frei und bestätigt; Auftrag: nur Entscheidungsgrundlage für die fehlenden C1-Parameter (G-P1 als C1-Teilumfang in PR #224, #35 bleibt für die Produktparametrierung); Prüfstand lesend: FT232 A05B06CL an `/dev/ttyUSB0`, Artefakt-Hashes OK | [R1_C1_GP1_DECISION_BASIS.md](R1_C1_GP1_DECISION_BASIS.md) | – | Werte E1–E4 weiter offen, `G-T`/`G-C1` weiter `NOT_GRANTED`, kein Flash, keine Parametrierung, `C1=NOT_RUN` |
