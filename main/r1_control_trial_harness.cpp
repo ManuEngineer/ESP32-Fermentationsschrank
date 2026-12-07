@@ -19,7 +19,8 @@ namespace {
 constexpr char kTag[] = "r1_control_trial";
 // Must exceed the UART hardware FIFO (128 bytes) (uart_driver_install).
 constexpr int kUartRxBufferBytes = 256;
-constexpr uint64_t kStatusPeriodMs = 5000U;
+// Static line storage: nothing of the diagnosis lives on the app_main stack.
+ChainLineBuffers gChainLines;
 
 const char* statusName(device_platform::TemperatureSampleStatus status) {
     using S = device_platform::TemperatureSampleStatus;
@@ -144,7 +145,7 @@ void Harness::showThermal() noexcept {
              l.maxSampleAgeMillis, l.invalidLatchMillis);
 }
 
-void Harness::logStatus() noexcept {
+void Harness::logStatus(StatusTrigger trigger) noexcept {
     const uint64_t nowMs = time_.monotonicMillis();
     const auto raw = producer_.readRawSamples();
     logRaw("air", raw.air, nowMs);
@@ -152,6 +153,14 @@ void Harness::logStatus() noexcept {
     logRaw("product", raw.product, nowMs);
     showThermal();
     showPlanner();
+    // Diagnosis of the COMPUTED results of the last tick (never a confirmed
+    // output state): rendered only for the periodic status block; a manual
+    // status request answers without it and leaves the delta memory alone.
+    if (chainOutput_.render(trigger, application_.actuationObservation(), nowMs,
+                            gChainLines)) {
+        ESP_LOGI(kTag, "%s", gChainLines.state);
+        ESP_LOGI(kTag, "%s", gChainLines.detail);
+    }
     const auto& presentation = application_.presentationState();
     ESP_LOGI(
         kTag,
@@ -166,9 +175,8 @@ void Harness::logStatus() noexcept {
 
 void Harness::update() noexcept {
     const uint64_t nowMs = time_.monotonicMillis();
-    if (nowMs >= nextStatusMs_) {
-        nextStatusMs_ = nowMs + kStatusPeriodMs;
-        logStatus();
+    if (statusRaster_.due(nowMs)) {
+        logStatus(StatusTrigger::Periodic);
     }
     for (std::size_t attempts = 0U; attempts < 64U; ++attempts) {
         size_t buffered = 0U;
@@ -205,7 +213,7 @@ void Harness::processLine() noexcept {
             logResult("parse", false, 0, 0);
             return;
         case R1TrialCommandKind::Status:
-            logStatus();
+            logStatus(StatusTrigger::Manual);
             return;
         case R1TrialCommandKind::PlannerShow:
             showPlanner();

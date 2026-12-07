@@ -1,5 +1,8 @@
 #include <unity.h>
 
+#include <array>
+#include <limits>
+
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -68,6 +71,10 @@ class FermentationApplicationTestAccess {
     static void setLoadStatus(FermentationApplication& application,
                               RunPersistenceLoadStatus status) {
         application.persistenceLoadStatus_ = status;
+    }
+    // #32 C1: a tick that cannot compute (no run state) returns early.
+    static void dropRuntimeRunState(FermentationApplication& application) {
+        application.runtimeRunState_.reset();
     }
 };
 
@@ -954,6 +961,302 @@ void test_s2_program_start_is_refused_before_the_command_identity_is_used() {
     TEST_ASSERT_TRUE(before == after);
 }
 
+// ---- #32 C1 (plan Rev. 2 section 4): diagnosis of the COMPUTED results
+// ------- The observation is a diagnosis of what the existing code computed in
+// the last tick. It never states a confirmed output: the driver's apply()
+// returns void.
+
+std::uint32_t observedTick(const FermentationApplication& application) {
+    const auto value = application.actuationObservation();
+    TEST_ASSERT_TRUE(value.has_value());
+    return value->tickSequence;
+}
+
+// T32-01: the diagnosis equals the tick the chain computed; ticks count up by
+// one; a request counts as accepted only through the sequence comparison; the
+// STOP run-on is reported and ends.
+void test_t32_01_positive_diagnosis_matches_the_computed_ticks() {
+    Chain chain(testChainParameters());
+    chain.establishHeating();
+    auto value = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(value.has_value());
+    TEST_ASSERT_TRUE(value->chainEpoch >= 1U);
+    TEST_ASSERT_TRUE(value->interlockPermission ==
+                     ActuatorSafetyGateStatus::Allowed);
+    TEST_ASSERT_TRUE(value->planStatus == ActuatorPlanStatus::Active);
+    TEST_ASSERT_TRUE(value->appliedDirection ==
+                     AbstractControlDirection::Heating);
+    TEST_ASSERT_TRUE(value->outerFanEnabled);
+    TEST_ASSERT_TRUE(value->evaluation.has_value());
+    TEST_ASSERT_TRUE(value->observedAtMonotonicMillis ==
+                     chain.time.monotonicMillis());
+
+    bool matched = false;
+    std::uint32_t last = value->tickSequence;
+    for (int i = 0; i < 12; ++i) {
+        chain.step();
+        value = chain.application.actuationObservation();
+        TEST_ASSERT_TRUE(value.has_value());
+        TEST_ASSERT_EQUAL_UINT32(last + 1U, value->tickSequence);
+        last = value->tickSequence;
+        // `m` is true only if a request exists and the same tick accepted
+        // exactly that sequence.
+        if (requestAcceptedByPlanner(*value)) {
+            matched = true;
+            TEST_ASSERT_TRUE(value->evaluation->hasRequest);
+            TEST_ASSERT_TRUE(value->hasAcceptedSequence);
+            TEST_ASSERT_TRUE(value->acceptedCommandSequence ==
+                             value->evaluation->requestSequence);
+        }
+    }
+    TEST_ASSERT_TRUE(matched);
+
+    // STOP with the planner's run-on: the remaining time is reported while the
+    // fan is computed on and decreases; afterwards no run-on is reported.
+    chain.stopRun();
+    bool sawRunOn = false;
+    std::uint64_t previous = std::numeric_limits<std::uint64_t>::max();
+    for (int i = 0; i < 24; ++i) {
+        chain.step(500U);
+        value = chain.application.actuationObservation();
+        TEST_ASSERT_TRUE(value.has_value());
+        if (value->hasOuterRunOn) {
+            sawRunOn = true;
+            TEST_ASSERT_TRUE(value->outerFanEnabled);
+            TEST_ASSERT_TRUE(value->outerRunOnRemainingMillis <= previous);
+            previous = value->outerRunOnRemainingMillis;
+        }
+    }
+    TEST_ASSERT_TRUE(sawRunOn);
+    TEST_ASSERT_FALSE(value->hasOuterRunOn);
+    TEST_ASSERT_FALSE(value->outerFanEnabled);
+}
+
+// T32-02 (a): without a chain the diagnosis is absent.
+void test_t32_02a_no_chain_means_no_diagnosis() {
+    device_platform::DevicePlatform platform;
+    device_platform_test_support::SimulatedPersistentStateStore store;
+    device_platform_test_support::MockTimeZoneResolver timeZoneResolver;
+    device_platform::VirtualTimeSource time;
+    time.setUnixTimeSeconds(1'700'000'000LL);
+    FermentationApplication application;
+    TEST_ASSERT_TRUE(platform.begin({true}));
+    TEST_ASSERT_FALSE(application.actuationObservation().has_value());
+    TEST_ASSERT_TRUE(
+        application.begin(platform, store, timeZoneResolver, time));
+    for (int i = 0; i < 5; ++i) application.update();
+    TEST_ASSERT_FALSE(application.actuationObservation().has_value());
+}
+
+// T32-02 (b): teardown and re-begin remove the diagnosis until the first tick
+// of the rebuilt chain, which starts a new epoch and new counters.
+void test_t32_02b_rebuild_removes_the_diagnosis_until_the_first_tick() {
+    Chain chain(testChainParameters());
+    chain.establishHeating();
+    const auto before = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(before.has_value());
+    TEST_ASSERT_TRUE(chain.application.begin(
+        chain.platform, chain.store, chain.timeZoneResolver, chain.time));
+    TEST_ASSERT_FALSE(chain.application.actuationObservation().has_value());
+    chain.step();
+    const auto after = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(after.has_value());
+    TEST_ASSERT_EQUAL_UINT32(before->chainEpoch + 1U, after->chainEpoch);
+    TEST_ASSERT_EQUAL_UINT32(1U, after->tickSequence);
+    TEST_ASSERT_EQUAL_UINT32(0U, after->transitionCount);
+    // The evaluation of the old chain is not carried over as if current.
+    TEST_ASSERT_TRUE(!after->evaluation.has_value() ||
+                     after->evaluation->evaluatedAtMonotonicMillis ==
+                         chain.time.monotonicMillis());
+}
+
+// T32-02 (c): a tick that cannot compute leaves no earlier diagnosis behind.
+void test_t32_02c_a_tick_without_run_state_clears_the_diagnosis() {
+    Chain chain(testChainParameters());
+    chain.establishHeating();
+    TEST_ASSERT_TRUE(chain.application.actuationObservation().has_value());
+    FermentationApplicationTestAccess::dropRuntimeRunState(chain.application);
+    chain.application.update();
+    TEST_ASSERT_FALSE(chain.application.actuationObservation().has_value());
+}
+
+// T32-02 (d): the product default has an attached but unconfigured chain
+// (SIM-218-03): the diagnosis exists after the first tick, shows `Unconfigured`
+// and never a successful evaluation or an accepted request.
+void test_t32_02d_product_default_is_present_unconfigured_and_not_successful() {
+    {
+        Chain chain(kControlChainParametersUnconfiguredUntilIssue35, true);
+        chain.warmUpSensors();
+        const auto value = chain.application.actuationObservation();
+        TEST_ASSERT_TRUE(value.has_value());
+        TEST_ASSERT_TRUE(value->planStatus == ActuatorPlanStatus::Unconfigured);
+        TEST_ASSERT_TRUE(value->planReason ==
+                         ActuatorPlanReason::NoCommissioning);
+        TEST_ASSERT_FALSE(value->outerFanEnabled);
+        TEST_ASSERT_FALSE(requestAcceptedByPlanner(*value));
+        if (value->evaluation.has_value()) {
+            TEST_ASSERT_TRUE(value->evaluation->status !=
+                             TemperatureControlStatus::Demand);
+            TEST_ASSERT_FALSE(value->evaluation->hasRequest);
+        }
+    }
+    {
+        // Without a sensor quality configuration nothing is evaluated.
+        Chain chain(kControlChainParametersUnconfiguredUntilIssue35, false);
+        for (int i = 0; i < 5; ++i) chain.step();
+        const auto value = chain.application.actuationObservation();
+        TEST_ASSERT_TRUE(value.has_value());
+        TEST_ASSERT_FALSE(value->evaluation.has_value());
+        TEST_ASSERT_TRUE(value->planStatus == ActuatorPlanStatus::Unconfigured);
+    }
+}
+
+// T32-02 (e): a refused outer fan. The diagnosis stays the computed plan; it
+// reports no refusal and is not the sink state: the planner computed the fan
+// on while the sink is off.
+void test_t32_02e_refused_outer_fan_diagnosis_is_computed_not_confirmed() {
+    Chain chain(testChainParameters());
+    chain.outerFan.setAcceptingCommands(false);
+    chain.installPlannerParameters();
+    chain.warmUpSensors();
+    chain.startManualRun();
+    bool computedOnWhileSinkOff = false;
+    for (int i = 0; i < 40; ++i) {
+        chain.step();
+        const auto value = chain.application.actuationObservation();
+        TEST_ASSERT_TRUE(value.has_value());
+        TEST_ASSERT_FALSE(chain.outerFan.enabled());
+        if (value->outerFanEnabled) computedOnWhileSinkOff = true;
+    }
+    TEST_ASSERT_TRUE(chain.outerFan.rejectedCommandCount() > 0U);
+    TEST_ASSERT_TRUE(computedOnWhileSinkOff);
+}
+
+// T32-02 (f)/(g): sensor failure and stale evidence. No fresh evaluation is
+// made; the last evaluation keeps its own (older) time and is never shown as
+// current; no request is accepted.
+void test_t32_02f_stale_evidence_keeps_the_old_evaluation_time() {
+    Chain chain(testChainParameters());
+    chain.establishHeating();
+    const auto live = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(live.has_value() && live->evaluation.has_value());
+    chain.publishEvidence = false;
+    for (int i = 0; i < 6; ++i) chain.step();
+    const auto stale = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(stale.has_value());
+    TEST_ASSERT_TRUE(stale->evaluation.has_value());
+    TEST_ASSERT_TRUE(stale->evaluation->evaluatedAtMonotonicMillis <
+                     stale->observedAtMonotonicMillis);
+    TEST_ASSERT_FALSE(requestAcceptedByPlanner(*stale));
+    TEST_ASSERT_TRUE(stale->interlockPermission !=
+                     ActuatorSafetyGateStatus::Allowed);
+}
+
+// T32-02 (h): the interlock verdict is not the planner gate. A structurally
+// invalid control context makes the orchestrator hand the planner an
+// unresolved gate while the interlock verdict stays as computed.
+void test_t32_02h_interlock_verdict_is_not_the_restricted_planner_gate() {
+    Chain chain(testChainParameters());
+    chain.establishHeating();
+    auto& run =
+        FermentationApplicationTestAccess::runtimeState(chain.application);
+    // A timed run with an additional manual run is structurally inconsistent:
+    // the effective control context becomes invalid.
+    TEST_ASSERT_FALSE(run.activeManualRun.has_value());
+    run.activeManualRun.emplace();
+    chain.step();
+    const auto value = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(value.has_value());
+    TEST_ASSERT_TRUE(value->interlockPermission ==
+                     ActuatorSafetyGateStatus::Allowed);
+    TEST_ASSERT_TRUE(value->planReason ==
+                     ActuatorPlanReason::SafetyGateUnresolved);
+    TEST_ASSERT_TRUE(value->planStatus != ActuatorPlanStatus::Active);
+}
+
+// T32-02 (i): after a lifecycle change (trip -> ServiceRequired) the diagnosis
+// is still exactly the last computed tick: the verdicts, the lifecycle at the
+// end of that tick and the run-on, with no confirmed output.
+void test_t32_02i_diagnosis_after_a_lifecycle_change_is_the_last_computed_tick() {
+    Chain chain(testChainParameters());
+    chain.establishHeating();
+    chain.cooling.setCelsius(85.0);
+    chain.step();
+    auto value = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(value.has_value());
+    TEST_ASSERT_TRUE(value->lifecycleAtTick ==
+                     ApplicationLifecycleState::ServiceRequired);
+    TEST_ASSERT_TRUE(value->thermalStatus == ThermalSafetyStatus::Tripped);
+    TEST_ASSERT_TRUE(value->interlockPermission !=
+                     ActuatorSafetyGateStatus::Allowed);
+    TEST_ASSERT_TRUE(value->appliedDirection == AbstractControlDirection::Idle);
+    const auto trippedTick = value->tickSequence;
+    chain.step(500U);
+    value = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(value.has_value());
+    TEST_ASSERT_EQUAL_UINT32(trippedTick + 1U, value->tickSequence);
+    TEST_ASSERT_TRUE(value->lifecycleAtTick ==
+                     ApplicationLifecycleState::ServiceRequired);
+    TEST_ASSERT_TRUE(value->hasOuterRunOn || !value->outerFanEnabled);
+}
+
+// T32-03: reading changes nothing. Two identical chains, one queried before
+// every step: ticks, transitions and every sink journal are identical.
+void test_t32_03_the_query_is_read_only() {
+    const auto run = [](bool query) {
+        Chain chain(testChainParameters());
+        chain.installPlannerParameters();
+        chain.air.setCelsius(20.0);
+        chain.cooling.setCelsius(20.0);
+        chain.product.setCelsius(20.0);
+        chain.warmUpSensors();
+        chain.startManualRun();
+        for (int i = 0; i < 30; ++i) {
+            if (query) {
+                static_cast<void>(chain.application.actuationObservation());
+                static_cast<void>(chain.application.actuationObservation());
+            }
+            chain.step();
+        }
+        const auto value = chain.application.actuationObservation();
+        TEST_ASSERT_TRUE(value.has_value());
+        return std::array<std::size_t, 6>{
+            chain.peltier.commandJournal().size(),
+            chain.outerFan.commandJournal().size(),
+            chain.innerFan.commandJournal().size(),
+            static_cast<std::size_t>(value->tickSequence),
+            static_cast<std::size_t>(value->transitionCount),
+            static_cast<std::size_t>(value->outerFanEnabled ? 1U : 0U)};
+    };
+    const auto without = run(false);
+    const auto with = run(true);
+    for (std::size_t i = 0U; i < without.size(); ++i) {
+        TEST_ASSERT_EQUAL_UINT32(without[i], with[i]);
+    }
+}
+
+// T32-04: time passing alone is no transition; a real change is exactly one.
+void test_t32_04_transitions_ignore_time_and_count_real_changes() {
+    Chain chain(testChainParameters());
+    chain.warmUpSensors();
+    const auto base = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(base.has_value());
+    // Many ticks over a long time at the same state: no transition.
+    for (int i = 0; i < 60; ++i) chain.step(60'000U);
+    const auto later = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(later.has_value());
+    TEST_ASSERT_TRUE(later->tickSequence > base->tickSequence + 50U);
+    TEST_ASSERT_EQUAL_UINT32(base->transitionCount, later->transitionCount);
+    // A real change (an explicit run start changes the computed state) counts.
+    chain.installPlannerParameters();
+    chain.warmUpSensors();
+    chain.startManualRun();
+    chain.step();
+    const auto changed = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(changed.has_value());
+    TEST_ASSERT_TRUE(changed->transitionCount > later->transitionCount);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_sim_218_01_positive_chain_and_stop);
@@ -981,5 +1284,19 @@ int main(int, char**) {
     RUN_TEST(test_s2_state_jump_between_prepare_and_confirm_is_refused);
     RUN_TEST(
         test_s2_program_start_is_refused_before_the_command_identity_is_used);
+    RUN_TEST(test_t32_01_positive_diagnosis_matches_the_computed_ticks);
+    RUN_TEST(test_t32_02a_no_chain_means_no_diagnosis);
+    RUN_TEST(test_t32_02b_rebuild_removes_the_diagnosis_until_the_first_tick);
+    RUN_TEST(test_t32_02c_a_tick_without_run_state_clears_the_diagnosis);
+    RUN_TEST(
+        test_t32_02d_product_default_is_present_unconfigured_and_not_successful);
+    RUN_TEST(
+        test_t32_02e_refused_outer_fan_diagnosis_is_computed_not_confirmed);
+    RUN_TEST(test_t32_02f_stale_evidence_keeps_the_old_evaluation_time);
+    RUN_TEST(test_t32_02h_interlock_verdict_is_not_the_restricted_planner_gate);
+    RUN_TEST(
+        test_t32_02i_diagnosis_after_a_lifecycle_change_is_the_last_computed_tick);
+    RUN_TEST(test_t32_03_the_query_is_read_only);
+    RUN_TEST(test_t32_04_transitions_ignore_time_and_count_real_changes);
     return UNITY_END();
 }

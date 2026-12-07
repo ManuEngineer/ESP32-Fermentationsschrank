@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "actuation_observation.hpp"
 #include "actuator_plan_sink_driver.hpp"
 #include "actuator_planner.hpp"
 #include "run_persistence_coordinator.hpp"
@@ -44,6 +45,18 @@ class ControlChain final {
     // applied through the existing driver, because the planner (and with it
     // any permitted fan run-on) is about to be destroyed.
     void shutdownOutputs(std::uint64_t nowMonotonicMillis);
+
+    // Diagnosis of the last computed tick (#32 C1). It lives here, in the
+    // heap-allocated chain, and not in the application object: that object is
+    // a local of app_main, whose stack margin is thin. Building the chain
+    // starts it empty and destroying the chain removes it, so "no chain" is
+    // structurally "no diagnosis". Written only by the application's tick.
+    struct Diagnosis {
+        std::optional<ActuationObservation> observation;
+        std::optional<ActuationObservationEvaluation> lastEvaluation;
+        std::uint32_t tickSequence{0U};
+        std::uint32_t transitionCount{0U};
+    } diagnosis;
 
     TemperatureController controller;
     TargetQualificationEvaluator evaluator;
