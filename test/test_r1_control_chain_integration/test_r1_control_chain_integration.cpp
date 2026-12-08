@@ -1419,6 +1419,10 @@ void test_v2_p3_f3_running_watchdog_trip_through_the_chain_and_f4_latch_persists
     TEST_ASSERT_TRUE(tripped->watchdogFaultActive);
     TEST_ASSERT_TRUE(v2LatchPresent(chain));
     TEST_ASSERT_FALSE(chain.peltierOn());
+    // "Der Nachlauf gilt auch nach ... veralteter Regelanforderung"
+    // (ACTUATOR_TIMING.md): the outer fan runs on, then ends.
+    TEST_ASSERT_TRUE(tripped->hasOuterRunOn);
+    TEST_ASSERT_TRUE(chain.outerFan.enabled());
 
     for (int i = 0; i < 6; ++i) {
         chain.step();
@@ -1431,6 +1435,7 @@ void test_v2_p3_f3_running_watchdog_trip_through_the_chain_and_f4_latch_persists
         TEST_ASSERT_TRUE(value->interlockPermission !=
                          ActuatorSafetyGateStatus::Allowed);
     }
+    TEST_ASSERT_FALSE(chain.outerFan.enabled());
     chain.stopRun();
     for (int i = 0; i < 6; ++i) {
         chain.step();
