@@ -2435,6 +2435,78 @@ void test_overlapping_run_teardown_tail_keeps_later_a_deadline() {
     TEST_ASSERT_FALSE(atADeadline.innerFanEnabled);
 }
 
+// V2 evidence (docs/tasks/issue-35-v2-contract-evidence-plan.md, Rev. 2, S1,
+// W1 sub-step "Akkumulator verwerfen"). (i) assertions of the contract
+// sentence in ACTUATOR_TIMING.md: "Bei Verlassen der temperaturgeregelten
+// Phase, Stop, Fehler oder ungueltigem Sensorzustand wird die angesammelte
+// Anforderung verworfen." Test values only, no proposals (#35).
+ActuatorPlanner v2PlannerWithAccumulatedQuote(
+    ActuatorPlannerParameters parameters, AbstractControlDirection direction) {
+    ActuatorPlanner planner{parameters};
+    // Voller Puls, dann Teardown nach erfuellter Mindest-On-Zeit, dann eine
+    // Kleinstquote unter minimumOnMillis: die Gutschrift bleibt im Akkumulator.
+    static_cast<void>(planner.tick(tickInput(
+        0U, demandResult(direction, 1.0, 1U, 0U, airContext()), airContext())));
+    static_cast<void>(planner.tick(
+        tickInput(150U, offResult(2U, 150U, airContext()), airContext())));
+    const auto result = planner.tick(
+        tickInput(200U, demandResult(direction, 0.05, 3U, 200U, airContext()),
+                  airContext()));
+    TEST_ASSERT_TRUE(result.reason ==
+                     ActuatorPlanReason::AccumulatingBelowThreshold);
+    TEST_ASSERT_TRUE(planner.state().accumulator.accumulatedMillis > 0.0);
+    return planner;
+}
+
+ActuatorPlannerParameters v2AccumulatorParameters() {
+    auto parameters = testParameters();
+    parameters.switchingWindowMillis = 1'000U;
+    parameters.minimumOnMillis = 100U;
+    parameters.minimumOffMillis = 2'000U;
+    parameters.polarityDeadTimeMillis = 2'000U;
+    parameters.pulseAccumulatorCapMillis = 1'000U;
+    parameters.requestWatchdogMillis = 5'000U;
+    return parameters;
+}
+
+void test_v2_w1_unresolved_gate_discards_the_accumulated_request_without_latch() {
+    for (const auto direction : {AbstractControlDirection::Heating,
+                                 AbstractControlDirection::Cooling}) {
+        auto planner =
+            v2PlannerWithAccumulatedQuote(v2AccumulatorParameters(), direction);
+        auto input = tickInput(300U, std::nullopt, airContext());
+        input.safetyGate.status = ActuatorSafetyGateStatus::Unresolved;
+        const auto result = planner.tick(input);
+        TEST_ASSERT_TRUE(result.reason ==
+                         ActuatorPlanReason::SafetyGateUnresolved);
+        TEST_ASSERT_TRUE(result.appliedDirection ==
+                         AbstractControlDirection::Idle);
+        TEST_ASSERT_EQUAL_DOUBLE(0.0,
+                                 planner.state().accumulator.accumulatedMillis);
+        TEST_ASSERT_FALSE(planner.state().latchedWatchdogFault.has_value());
+    }
+}
+
+void test_v2_w1_running_watchdog_trip_discards_the_accumulated_request() {
+    for (const auto direction : {AbstractControlDirection::Heating,
+                                 AbstractControlDirection::Cooling}) {
+        auto planner =
+            v2PlannerWithAccumulatedQuote(v2AccumulatorParameters(), direction);
+        // Keine neue Auswertung; die laufende Basis (t=200, 5 s) ist bei
+        // t=5'200 abgelaufen, das Gate ist offen.
+        const auto result =
+            planner.tick(tickInput(5'200U, std::nullopt, airContext()));
+        TEST_ASSERT_TRUE(result.reason ==
+                         ActuatorPlanReason::StaleRequestWatchdog);
+        TEST_ASSERT_TRUE(result.appliedDirection ==
+                         AbstractControlDirection::Idle);
+        TEST_ASSERT_TRUE(result.watchdogFaultActive);
+        TEST_ASSERT_TRUE(planner.state().latchedWatchdogFault.has_value());
+        TEST_ASSERT_EQUAL_DOUBLE(0.0,
+                                 planner.state().accumulator.accumulatedMillis);
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -2493,6 +2565,9 @@ int main(int argc, char** argv) {
         test_watchdog_fault_evidence_reports_high_watermark_not_last_accepted);
     RUN_TEST(
         test_accumulated_minimum_pulse_blocked_at_arming_gate_is_deferred_not_replayed);
+    RUN_TEST(
+        test_v2_w1_unresolved_gate_discards_the_accumulated_request_without_latch);
+    RUN_TEST(test_v2_w1_running_watchdog_trip_discards_the_accumulated_request);
     RUN_TEST(
         test_next_pulse_blocked_before_and_allowed_at_and_after_minimum_off_end);
     RUN_TEST(
