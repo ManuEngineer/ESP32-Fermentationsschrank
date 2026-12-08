@@ -41,7 +41,7 @@ Plan §2.3, V1; der Code ist seither unverändert).
 | Pfad | Art | Stelle | Prüfung | Verhalten bei ungültigem Satz |
 |---|---|---|---|---|
 | P1 Writer `applyActuatorPlannerParameters` | Schreiben | `fermentation_application.cpp:1367–1413` | `classify` vor dem Commit; zusätzlich abgelehnt bei aktivem Programm-/Manuallauf und ohne passende erwartete Revision | `InvalidCandidate` / `ConfigurationValidationFailure`, nichts committet |
-| P2 Konsole `planner set` / `planner clear` | Schreiben (Trial) | Parser `r1_trial_commands.cpp:94–118`, Aufruf `main/r1_control_trial_harness.cpp:244` | keine eigene Gültigkeitsprüfung; der Parser prüft nur die Syntax und führt über P1. Bei Parsefehler bleibt der Satz alles Null (Unconfigured) | über P1 abgelehnt |
+| P2 Konsole `planner set` / `planner clear` | Schreiben (Trial) | Parser `r1_trial_commands.cpp:94–118`, Aufruf `main/r1_control_trial_harness.cpp:236–250` | **Zwei verschiedene Fälle:** (a) `planner set` mit Syntaxfehler: der Parser liefert `Rejected`, der Writer wird **nicht** erreicht, nichts wird geschrieben. (b) `planner set` mit syntaktisch gültigen, aber strukturell ungültigen Zahlen: Aufruf von P1, dort abgelehnt. (c) `planner clear`: explizites Entfernen des Satzes (`nullopt`), kein Ablehnungspfad, sondern ein gültiger Schreibvorgang über P1 (nur ohne aktiven Lauf und mit passender Revision) | (a) kein Schreiben; (b) `InvalidCandidate`; (c) Satz entfernt, Planner danach Unconfigured |
 | P3 Serialisierung der Servicekonfiguration | Schreiben | `configuration_document_codec.cpp:895–911`; Aufrufer u. a. `configuration_service.cpp:214`, `configuration_graph_store.cpp:1536, 1697, 1951, 2216` | `classify` vor dem Schreiben der Bytes | `encode` scheitert, kein Dokument |
 | P4 Dekodierung der Servicekonfiguration | Laden | `configuration_document_codec.cpp:968–988`; Aufrufer `configuration_graph_store.cpp:283, 557` | `classify` nach dem Lesen | `InvalidWireValue`; Schema 1 trägt keinen Planner-Satz (Payload muss leer sein) |
 | P5 Fresh-Start-Provenienz | Lesen aus der Lease | `run_persistence_contract.cpp:283–298` (Aufruf `fermentation_application.cpp:854`) | `classify` auf dem Lease-Satz | `InvalidSource`, kein Snapshot |
@@ -51,7 +51,7 @@ Plan §2.3, V1; der Code ist seither unverändert).
 | P9 Run-Start im Planner | Binden | `temperature_control_orchestrator.cpp:294–297` → `ActuatorPlanner::beginRun`, `actuator_planner.cpp:337–346` | `classify`; der Rückgabewert wird dort verworfen (`static_cast<void>`) | `beginRun` scheitert, der Planner behält Unconfigured-Werte und weist jeden Tick ab (P10) |
 | P10 Planner-Tick | Verbrauchen | `actuator_planner.cpp:1094–1105` | `classify` in jedem Tick | `Unconfigured` → `NoCommissioning`, `Invalid` → `InvalidConfiguration`, jeweils Rückfall auf Idle |
 | P11 Start-Bereitschaft und Evidenz | Verbrauchen | `fermentation_application.cpp:303–306`, `:2890–2891` | `classify` | Bereitschaft verweigert, `plannerEvidenceValidated=false` |
-| P12 Kein-Pfad: Konstruktor `ActuatorPlanner(ActuatorPlannerParameters)` | Direkte Belegung | `actuator_planner.cpp:334–335` (`testConfigured_`) | keine Prüfung im Konstruktor; P10 prüft jedoch jeden Tick | im Produktionscode nur `main/issue_29_bringup_probe.cpp:349` mit Standardwerten (Unconfigured); sonst Tests |
+| P12 Konstruktor `ActuatorPlanner(ActuatorPlannerParameters)` (**kein validierender Schreibpfad**) | Direkte Belegung | `actuator_planner.cpp:334–335` (`testConfigured_`) | keine Prüfung im Konstruktor; die Prüfung erfolgt erst beim Verbrauch (P10) | im Produktionscode nur `main/issue_29_bringup_probe.cpp:349` mit Standardwerten (Unconfigured); sonst Tests |
 
 Weitere Schreiber von `serviceConfiguration().actuatorPlannerParameters`
 wurden nicht gefunden (Suche in `lib/` und `main/`). Der Werksreset entfernt
@@ -98,7 +98,9 @@ den Satz (Test `test_factory_reset_removes_the_stored_parameters`).
 | Z4 | **Zeitbasis 1 (Ankunft):** Der Planner prüft `jetzt − createdAt ≥ requestWatchdogMillis` ⇒ `StaleOnArrivalWatchdog`. Nach Z2/Z3 misst sie die Latenz zwischen Auswertung und Ankunft im Planner, nicht das Probenalter. | `actuator_planner.cpp:1027–1029`; `temperature_control.cpp:373–374, 579–580` |
 | Z5 | **Zeitbasis 2 (laufend):** `runningWatchdogTripped` vergleicht `jetzt` mit `lastNewRequestAcceptedAtMonotonicMillis` (ersatzweise Episodenstart) nur in der temperaturgeregelten Phase. Die Referenz wird bei **jeder angenommenen neuen Auswertung** auf die Tickzeit gesetzt, **einschließlich der lebenden, aber requestlosen Auswertung** (`NoValidRequest`). | `actuator_planner.cpp:932–944` (Prüfung), `:987–988` und `:1058` (Referenz); Episodenanker `:1232–1236` |
 | Z6 | Der Planner wird je Anwendungstick einmal gerufen (auch ohne neue Auswertung); neue Auswertungen entstehen nur bei frischer Publikation. | `fermentation_application.cpp:2836`, `:2909–2910`; `temperature_control_orchestrator.cpp:417` |
-| Z7 | Fehlt die Publikation, ist die Sensorevidenz im Tick sofort ungültig (`sensorEvidenceValidated = freshPublication`); die Sperrung erfolgt damit über die Evidenz, **unabhängig vom Watchdog**. | `fermentation_application.cpp:2892` |
+| Z7 | Die Sensorevidenz des Interlocks ist nur im Tick mit frischer Publikation gültig (`sensorEvidenceValidated = freshPublication`). Eine Freigabe (`Allowed`) setzt in jedem Fall frische Sensorevidenz voraus; ohne sie bleibt die Erlaubnis `Unresolved` (bei laufender Aktivierung zusätzlich `SafetySensorUnavailable`). | `fermentation_application.cpp:2892`; `actuation_interlock.cpp:61–68, 199–209, 429–431`; Standard `actuation_interlock.hpp:76` |
+| Z10 | **Prioritätsordnung des Planners (#23-Vertrag):** Phase B prüft nacheinander I-1 (Struktur), I-2 (Parameter), **I-3 (externes Safety-Gate: `Unresolved` und `ImmediateStop` weisen auf Idle ab)**, I-4 (gelatchter Watchdog), **I-5 (laufender Watchdog)**, I-6 ff. Das Gate steht **vor** dem laufenden Watchdog; Phase A (Zulassung, setzt die Referenz der laufenden Basis) läuft vor Phase B. | `actuator_planner.cpp:1076–1135`; Tick-Reihenfolge `:1229–1243` |
+| Z11 | Im Repo gibt es keinen Aufruf von `esp_task_wdt_*` in `main/` oder `lib/`. Die lokal erzeugte, nicht versionierte `sdkconfig` enthält `CONFIG_ESP_TASK_WDT_EN=y`, Zeitlimit 5 s, Idle-Task-Prüfung beider Kerne, `PANIC` nicht gesetzt; `sdkconfig.defaults*` setzen nichts davon. Ob und wie diese Konfiguration eine blockierte Hauptschleife erkennt oder beantwortet, ist hier nicht untersucht. | Suche in `main/`, `lib/`; `sdkconfig` (lokal) |
 | Z8 | Der Regler hat **keinen eigenen Zyklus und unterdrückt keine Auswertung**: Jede Auswertung mit gültigen Eingaben erzeugt eine neue `ControlRequest` mit fortlaufender Sequenz (`nextRequestSequence_` wird bei jedem Request erhöht, auch bei Idle/Aus); die Zeitstempel kommen aus der Publikation. Eine zweite Auswertung vor dem Verbrauch durch den Planner wird als ungültig abgewiesen; im Anwendungstick folgt auf jede Auswertung derselbe Tick des Planners. | `temperature_control.cpp:373–384, 579–596`; `temperature_control_orchestrator.cpp:322–331, 391–417`; `fermentation_application.cpp:2836–2839, 2909–2910` |
 | Z9 | Verwandte Größe, kein Watchdog: Überschreitet der Abstand zweier Auswertungszeitstempel `maximumIntegrationStepMillis` (PI-Parameter, Klasse C1), meldet der Regler `TimeInvalid`, löscht seinen Zustand und liefert keine Request. Eine Schleifenlücke wirkt damit zusätzlich auf die PI-Integration. Der Wert ist hier nicht Teil der Watchdog-Regel. | `temperature_control.cpp:258–277` |
 
@@ -107,17 +109,42 @@ den Satz (Test `test_factory_reset_removes_the_stored_parameters`).
 - **B2-F1 (bestätigt):** Es gibt zwei Zeitbasen mit den in Plan §2.3 genannten
   Stellen. Ihre reale Wirkung folgt dem **Schleifenrhythmus**, nicht dem
   2-s-Sensorzyklus (Z1–Z4).
-- **B2-F2 (bestätigt durch Code-Lesen und Tests auf Planner-Ebene, Normalbetrieb):** Solange die
-  Schleife Auswertungen liefert, wird die laufende Basis in jedem Takt
-  zurückgesetzt (jede Auswertung erhält eine neue Sequenz, Z8; ein Replay
-  derselben Sequenz träte im Normalbetrieb nicht auf), auch bei ungültigen Sensoren (`NoValidRequest`, Test
-  `test_watchdog_heartbeat_updates_only_for_new_valid_evaluations`). Ungültige
-  Sensoren werden nicht über den Watchdog, sondern über Sensorqualität,
-  Interlock und `NoValidRequest` fail-closed behandelt (Tests
-  `test_sim_218_02_…`, `test_sim_218_03_…`; Letztere zeigen die Sperrung, nicht den Watchdog-Latch, siehe B2-F4). Der Watchdog ist die Sicherung
-  gegen **ausbleibende angenommene Auswertungen** (angehaltene Schleife oder
-  Publikation, Wiederholung, strukturell fehlerhafte oder bei Ankunft
-  veraltete Auswertung).
+- **B2-F2 (Planner-Ebene, bestätigt durch Code-Lesen und Planner-Tests):**
+  Isoliert betrachtet wird die laufende Basis bei jeder angenommenen
+  Auswertung zurückgesetzt, auch bei einer requestlosen (`NoValidRequest`,
+  Test `test_watchdog_heartbeat_updates_only_for_new_valid_evaluations`). Jede
+  Auswertung erhält eine neue Sequenz (Z8). Dieses isolierte Verhalten ist
+  **nicht gleichbedeutend** mit dem integrierten Anwendungsverhalten (B2-F2a).
+- **B2-F2a (integriertes Verhalten, aus der Code-Reihenfolge gelesen, nicht
+  durch einen Integrationstest belegt):** Zu beachten sind gemeinsam die
+  Prioritätsordnung des #23-Vertrags (Z10) und die Interlock-Evidenz der
+  Anwendung (Z7):
+  1. Ohne frische Publikation im Tick kann das Gate nicht `Allowed` sein; der
+     Planner weist dann bereits bei I-3 auf Idle ab. Die laufende Basis (I-5)
+     wird in diesem Tick **nicht ausgewertet** und ein Watchdog-Latch entsteht
+     dadurch nicht. Der Ausfall der Publikation führt damit zur Sperrung über
+     das Gate (Tests `test_sim_218_03_…`, `test_t32_02f_…`), **nicht** zu einem
+     Watchdog-Fehler.
+  2. Mit `Allowed` liegt im selben Tick eine frische Publikation und damit eine
+     Auswertung vor, die der Planner in Phase A vor der Prüfung I-5 zulässt.
+     Die laufende Basis kann im integrierten Betrieb daher nur bei einer in
+     Phase A **nicht angenommenen** Auswertung (Wiederholung, strukturell
+     fehlerhaft, bei Ankunft veraltet, Kontextabweichung) auslösen.
+  3. **Fehlende Publikation und ausbleibende Hauptschleifenausführung sind
+     verschiedene Fälle.** Bei fehlender Publikation läuft der
+     Anwendungstick weiter und der Planner weist über das Gate ab (1.). Läuft
+     die Hauptschleife nicht, werden weder Interlock noch Planner gerufen; der
+     Request-Watchdog des Planners kann dann nichts erkennen, weil er in
+     derselben Schleife ausgewertet wird. Eine davon unabhängige Überwachung der
+     blockierten Hauptschleife ist im Repo-Stand **nicht nachgewiesen**
+     (Z11; `SYSTEM_SAFETY_AND_RECOVERY.md` nennt Task-Watchdog und
+     Aktoranforderungs-Watchdog als getrennt zu überwachen). Das Verhalten der
+     Ausgänge bei einer blockierten Schleife ist nicht Gegenstand dieses
+     Berichts; seine Bewertung liegt bei einer qualifizierten erwachsenen
+     Fachperson.
+  4. Der integrierte Watchdog-Fehlernachweis ist **nicht erbracht**: Kein
+     Anwendungstest löst den Request-Watchdog über die Kette aus und prüft
+     Latch, Interlock-Fehlercode und Folgen (B2-F4).
 - **B2-F3 (Abweichung zur SSOT-Formulierung, dem Owner vorgelegt):** Die SSOT
   leitet den Zeitraum aus „Reglerzyklus, Sensorzyklus und maximaler
   Softwarelatenz“ ab. Im Code-Stand gehen Reglerzyklus (kein eigener Takt, Auswertung je Publikation, also
@@ -127,15 +154,15 @@ den Satz (Test `test_factory_reset_removes_the_stored_parameters`).
   Sensorzyklus in der Ableitungsregel als eigene Größe bleibt (konservativ),
   oder durch die getrennte Probenalter-Beziehung abgedeckt gilt, entscheidet
   der Owner (siehe Abschnitt 5).
-- **B2-F4 (Nachweislücke, kein Defekt):** Das Verhalten „Publikation bleibt
-  aus, bis der laufende Watchdog im Anwendungstick auslöst und latcht“ ist nur
-  auf Planner-Ebene belegt (`test_actuator_planner`, `test_actuation_interlock`).
-  Die Anwendungsfixtures setzen `requestWatchdogMillis = 60'000`; die dortigen
-  Tests zu ausbleibender Evidenz (`test_sim_218_03_…`,
-  `test_t32_02f_…`) laufen nur wenige Schritte und zeigen die Sperrung durch
-  die Evidenz (Z7), nicht den Watchdog-Latch. Ein Ende-zu-Ende-Nachweis
-  auf Anwendungsebene fehlt; ein Charakterisierungstest dafür wäre nur mit
-  ausdrücklicher Freigabe zulässig und ist hier **nicht** geschrieben.
+- **B2-F4 (Nachweislücke, kein Defekt):** Das Auslösen und Latchen des
+  Request-Watchdogs ist nur auf Planner- und Interlock-Ebene belegt
+  (`test_actuator_planner`, `test_actuation_interlock`). Die
+  Anwendungsfixtures setzen `requestWatchdogMillis = 60'000`; die Tests zu
+  ausbleibender Evidenz (`test_sim_218_03_…`, `test_t32_02f_…`) laufen nur
+  wenige Schritte und zeigen die Sperrung durch das Gate (B2-F2a, 1.), nicht
+  den Watchdog-Latch. Ein Ende-zu-Ende-Nachweis auf Anwendungsebene
+  fehlt; ein Charakterisierungstest dafür wäre nur mit ausdrücklicher
+  Freigabe zulässig und ist hier **nicht** geschrieben.
 - **B2-F5 (offen, Messgröße):** Die Lücke zwischen zwei angenommenen
   Auswertungen und die Softwarelatenz im realen Lauf sind nicht bekannt. Sie
   hängen von der übrigen Schleifenarbeit ab (Anzeige, Netzwerk, Web) und sind
@@ -144,13 +171,31 @@ den Satz (Test `test_factory_reset_removes_the_stored_parameters`).
 ### 3.3 Einordnung gegen B2(3)
 
 Ein Softwaredelta setzt einen **konkreten Befund** voraus, etwa eine im
-Normalbetrieb nicht ableitbare oder fehlerhaft auslösende Basis. Aus dem
-digitalen Befund folgt **kein solcher Befund**: Beide Basen sind aus dem Code
-ableitbar, ein Fehlauslösen im Normalbetrieb ergibt sich weder aus Code noch
-aus den vorhandenen Tests. Offen bleiben B2-F3 (Wortlaut der SSOT), B2-F4
-(Nachweis auf Anwendungsebene) und B2-F5 (Messgröße). Ob einer davon ein
-Softwaredelta begründet, ist OE2 und liegt beim Owner; hier wird weder ein
-Delta geplant noch eines ausgeschlossen.
+Normalbetrieb nicht ableitbare oder fehlerhaft auslösende Basis. Der Bericht
+stellt fest:
+
+- **Isoliert (Planner):** Beide Zeitbasen sind aus dem Code ableitbar; ein
+  Fehlauslösen im Normalbetrieb ergibt sich weder aus Code noch aus den
+  Planner-Tests.
+- **Integriert (Anwendung):** Eine Aussage „kein konkreter Befund“ ist
+  **nicht** getroffen. Der integrierte Nachweis ist nicht erbracht (B2-F4), und
+  die Einordnung der Prioritätsordnung gegen den Vertragstext ist offen:
+  `ACTUATOR_TIMING.md` verlangt, dass beim Ausbleiben einer neuen gültigen
+  Regelanforderung innerhalb des Watchdog-Zeitraums der Aktorpfad sicher aus
+  geht **und ein Fehler erzeugt und protokolliert wird**; im Code-Stand führt
+  fehlende Publikation über das Gate zu Idle (B2-F2a, 1.), ohne dass dabei ein
+  Watchdog-Latch entsteht. Ob das den Vertrag erfüllt, ist eine fachliche
+  Vertragsbewertung (**OE2**) und liegt beim Owner; der Bericht nimmt sie
+  nicht vorweg.
+- **Nicht nachgewiesen:** eine von der Hauptschleife unabhängige Überwachung
+  einer blockierten Hauptschleife (B2-F2a, 3.).
+
+Offen bleiben B2-F3 (Wortlaut der SSOT), B2-F4 (Nachweis auf Anwendungsebene),
+B2-F5 (Messgröße) und die Vertragsbewertung nach OE2. Ob einer davon ein
+Softwaredelta begründet, entscheidet der Owner; hier wird weder ein Delta
+geplant oder vorgeschlagen noch eines ausgeschlossen. Der Bericht schlägt
+keine Schutzarchitektur und keine operative Änderung vor; die fachliche
+Sicherheitsbewertung bleibt bei einer qualifizierten erwachsenen Fachperson.
 
 ## 4. Verwendete vorhandene Tests (Host, `pio test -e native`)
 
@@ -179,7 +224,11 @@ vorhandenen Codes, nicht ihre Eignung für den bestromten Betrieb.
 3. **B2-F4:** Soll ein Charakterisierungstest auf Anwendungsebene
    (Publikation bleibt aus ⇒ Watchdog-Latch) zugelassen werden? Ohne
    Freigabe bleibt es bei der dokumentierten Nachweislücke.
-4. **OE1/OE2 unverändert:** Zahlen der firmwarefesten Grenzen (V1) und ein
+4. **Vertragsbewertung (OE2):** Genügt das integrierte Verhalten (fehlende
+   Publikation ⇒ Gate/Idle ohne Watchdog-Latch; Hauptschleifenausfall ohne
+   nachgewiesene unabhängige Überwachung) dem Vertragstext des
+   Aktualisierungs-Watchdogs? Offen geführt, ohne Softwaredelta vorwegzunehmen.
+5. **OE1/OE2 unverändert:** Zahlen der firmwarefesten Grenzen (V1) und ein
    etwaiges Softwaredelta (V2) nur durch den Owner.
 
 ## 6. Folgen

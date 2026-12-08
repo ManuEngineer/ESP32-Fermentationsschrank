@@ -396,8 +396,9 @@ verbindliche Anforderung; ihre Zahlen legt der Owner fest (Eigentum #35).
 Die Regel fuehrt die drei Groessen der SSOT (siehe Tabelle oben) und nennt,
 wie jede im Code-Stand wirkt; Stellen und Tests stehen in
 `audits/ISSUE35_SCHNITT2_BEFUNDBERICHT.md`. Sie enthaelt keinen Wert und keine
-neue Anforderung. Der Wert bleibt `TBD_COMMISSIONING` und wird erst nach der
-Messung von Periode und Latenz vom Owner gesetzt (Klasse C3); fruehere Staende
+neue Anforderung. Der Wert bleibt `TBD_COMMISSIONING`. Nur die **endgueltige,
+messgestuetzte Parameterrevision** folgt nach der Messung von Periode und
+Latenz und wird vom Owner gesetzt (Klasse C3, Endstand Ue8); fruehere Staende
 (`G-P1`, `G-P2`) setzen keine Messung voraus, ihre fachlich begruendeten
 Voraussetzungen bleiben als offen ausgewiesen.
 
@@ -409,7 +410,17 @@ Voraussetzungen bleiben als offen ausgewiesen.
 
 Eine fachliche Obergrenze fuer die Erkennungsdauer ist in der SSOT nicht
 festgelegt; sie ist beim Owner offen (Befundbericht, Abschnitt 5). Der Planer
-prueft weiter nur `> 0` (keine zusaetzliche dynamische Relation). Ungueltige
-Sensoren fuehren nicht zum Watchdog, sondern ueber Sensorqualitaet und
-Interlock zu `NoValidRequest` und Idle. Reale Periode und Latenz sind
-Messgroessen und noch nicht erhoben.
+prueft weiter nur `> 0` (keine zusaetzliche dynamische Relation).
+
+Einordnung im integrierten Verhalten (Code-Stand, nicht durch einen
+Integrationstest belegt; Befundbericht B2-F2a): Das externe Safety-Gate steht
+in der Prioritaetsordnung des Planers vor dem laufenden Watchdog. Fehlt die
+Publikation, ist das Gate nicht `Allowed` und der Planer weist auf Idle ab,
+ohne dass dabei ein Watchdog-Latch entsteht; der laufende Watchdog loest im
+integrierten Betrieb nur bei nicht angenommenen Auswertungen aus. Fehlende
+Publikation und ausbleibende Hauptschleifenausfuehrung sind verschiedene
+Faelle; eine von der Hauptschleife unabhaengige Ueberwachung ist nicht
+nachgewiesen, der integrierte Watchdog-Fehlernachweis ist nicht erbracht. Ob
+das dem Vertragstext genuegt, ist eine offene fachliche Vertragsbewertung
+(OE2, Owner). Reale Periode und Latenz sind Messgroessen und noch nicht
+erhoben.
