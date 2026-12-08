@@ -369,7 +369,28 @@ Spalten: **L** = Nachweislücke, **A** = festgestellte Vertragsabweichung, **F**
 
 ### 8.4 W5 digital (P6, read-only)
 
-**Effektivkonfiguration je Profil: Restnachweis.** Sie ist in diesem Paket **nicht** aus einem an den Source-HEAD gebundenen Build erhoben; es wurde keine neue Buildkampagne dafür ausgeführt. Vorhanden und hier nur referenziert sind lokale, nicht versionierte Build-Artefakte: `build/esp32_release/sdkconfig` (Stand 2026-12-05 22:05, `CONFIG_APP_PROFILE_ESP32_RELEASE=y`) und `build/esp32_bringup/sdkconfig` (22:03, `CONFIG_APP_PROFILE_ESP32_BRINGUP=y`). Beide zeigen identisch: Task-Watchdog aktiv (`CONFIG_ESP_TASK_WDT_INIT=y`), 5 s, beide Idle-Tasks überwacht, **kein Panic** (`CONFIG_ESP_TASK_WDT_PANIC` nicht gesetzt), Interrupt-Watchdog aktiv (300 ms), Bootloader-Watchdog aktiv (9000 ms). Sie sind **nicht** an den heutigen HEAD gebunden (die einzige spätere Änderung an `sdkconfig.defaults`, Commit `3684e0b` vom 2026-12-05 22:08, betrifft nur eine Schriftart) und ersetzen keinen Build-, CI- oder Pre-Ready-Nachweis. Die ESP-IDF-Kconfig-Voreinstellung und die lokale Root-`sdkconfig` erklären die Herkunft der Werte und sind **keine** profilgebundene Effektivevidenz. Die Defaultdateien `sdkconfig.defaults` und `sdkconfig.defaults.release` enthalten keine Watchdog-Option.
+**Effektivkonfiguration je Profil.** Der Abschnitt «Nachweise» von
+[PR #226](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/pull/226)
+dokumentiert die lokale Build-Evidenz für den geprüften Source-HEAD
+`898e228f27a262019ffe9c23892472ab037a79e5` (`pre-ready/local=success`). Der
+Runner-Log nennt die Projekt-`sdkconfig` je Profil in der CMake-Zeile
+`Project sdkconfig file`. Die dort referenzierten Artefakte sind:
+
+| Profil / Profilflag | Projekt-`sdkconfig` / SHA-256 | App-Binary / SHA-256 |
+|---|---|---|
+| `esp32_release` / `CONFIG_APP_PROFILE_ESP32_RELEASE=y` | `build/esp32_release/sdkconfig` / `966960ddcbc55fcaee33574b27df9a1fe414b2babae1ec0b5e6aed9707b54c6c` | `build/esp32_release/esp32_fermentationsschrank.bin` (1 828 464 B) / `9c38e18cc8448cad7cc7730d2e82bdf5a11849ccbef889a57a0a0a5b2225f233` |
+| `esp32_bringup` / `CONFIG_APP_PROFILE_ESP32_BRINGUP=y` | `build/esp32_bringup/sdkconfig` / `153e63b0699359772b632cffc8b9314efe8a4558de9858fb6b2fc904b15c2af5` | `build/esp32_bringup/esp32_fermentationsschrank.bin` (1 839 328 B) / `82077acdf7755a80b7b9f181fbc98a14e17a063260d15f1b51a78aeb11142b8b` |
+
+Beide Profile zeigen den aktiven Task-Watchdog (`CONFIG_ESP_TASK_WDT_INIT=y`)
+mit 5 s und beiden Idle-Tasks, `CONFIG_ESP_TASK_WDT_PANIC` unset, den aktiven
+Interrupt-Watchdog (300 ms) und den aktiven Bootloader-Watchdog (9000 ms).
+ESP-IDF behält bei unveränderter Konfiguration den Zeitstempel der
+`sdkconfig` vom 2026-12-05. Die Source-Bindung stammt aus dem Buildlauf.
+Die Evidenz gilt für den geprüften PR-HEAD und beruht auf lokalen,
+unversionierten Dateien. GitHub-CI war für #226 nicht ausgelöst. Für
+diesen Nachtrag wurde kein neuer Build ausgeführt. Die ESP-IDF-Voreinstellung
+erklärt die Werte. Die versionierten `sdkconfig.defaults` und
+`sdkconfig.defaults.release` setzen keine Watchdog-Option.
 
 | W5-Objekt | Vorhandener Mechanismus (Repo, digital) | Stand |
 |---|---|---|
@@ -384,7 +405,7 @@ Das ist eine digitale Bestandsaufnahme. Sie sagt nichts über Eignung oder Zielv
 
 ### 8.5 Verbleibend (kein Stopp, kein Delta beantragt)
 
-- **Nachweislücken / Restnachweise:** Akkumulator im integrierten Aufbau; Kette Planner-Feedback → Integralsperre im Watchdog-Fall; Feedback `Rejected` und unveränderte laufende Basis bei F2 in der Kette; Ack in der Anwendung (erst nach Umsetzung der Ack-Semantik prüfbar) und erneuter Boot nach Trip integriert; Nachvollziehbarkeit der Ursache im Anwendungspfad (F1 und F3); Latenzgröße R-a (C3); Effektivkonfiguration je Profil aus einem an den HEAD gebundenen Build; W5 (Task-Überwachung).
+- **Nachweislücken / Restnachweise:** Akkumulator im integrierten Aufbau; Kette Planner-Feedback → Integralsperre im Watchdog-Fall; Feedback `Rejected` und unveränderte laufende Basis bei F2 in der Kette; Ack in der Anwendung (erst nach Umsetzung der Ack-Semantik prüfbar) und erneuter Boot nach Trip integriert; Nachvollziehbarkeit der Ursache im Anwendungspfad (F1 und F3); Latenzgröße R-a (C3); W5 (Task-Überwachung; profilgebundene Effektivkonfiguration für PR #226 in §8.4 referenziert).
 - **Festgestellte Vertragsabweichung:** eine, siehe 8.3 (Anzeige-, Ack- und Nachvollziehbarkeitssemantik der FaultCode-Matrix für `SafetySensorUnavailable` und `ActuatorRequestWatchdog` im Anwendungspfad nicht umgesetzt). Keine Abweichung bei Gate, Peltier AUS, Außenlüfter-Nachlauf und Latch/Reset-Verhalten im gezeigten Umfang. Eine Änderung eines Vertrags oder Fehlerpfads wäre ein gesonderter, begründeter Entscheid; es wird keiner vorweggenommen.
 - **Delta:** keines beantragt. Die im V2-Plan vorgesehene minimale Variante M2 (lesende Projektion des bereits berechneten Interlock-Codes in die vorhandene Diagnosebeobachtung) würde die Beobachtbarkeit schließen, bräuchte eine gesonderte Freigabe, änderte das Image (Hash, `G-T`) und gälte **nicht** als vollständige Vertragserfüllung (Anzeige/Ack bleiben offen). Anzeige und Ack sind M3, M4 die unabhängige Überwachung; beide sind ausgegrenzt und bleiben offene Klasse-A-Punkte.
 - **Fachperson:** Eignung der unabhängigen Überwachung, Sicherheitsangemessenheit der Reaktionen, Erkennungsdauer, Innenlüfter-Fehlerstrategie, reale Brückenwirkung.
