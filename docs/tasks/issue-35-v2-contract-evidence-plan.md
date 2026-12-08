@@ -72,6 +72,7 @@ Bereits belegte oder zu bewertende technische Punkte (Ergebnis in S2, nicht hier
 | D0-V2 | Freigabe der **exakten Plan-SHA** dieses Plans (Rev. 2). Sie schließt die Zulassung der Charakterisierungs- und Vertragstests auf Anwendungsebene (B2-F4) ein | **offen, nicht erteilt** |
 | Delta-Freigabe | Jedes Softwaredelta (§6) benötigt eine eigene, begründete Freigabe; die Plan-SHA enthält keine | offen, nur bei Bedarf |
 | DV3 | Sensorzyklus und Erkennungsdauer (B2-F3): **fachlich offen**; keine angenommenen Zahlen, keine Lockerung | offen |
+| S0-Ort | Umsetzung des Ü3-Verweisblocks (§8) in #226 oder in der #32-Fortsetzung | eigene kurze Ownerfrage, **unabhängig von D0-V2** |
 | G2 | Aufnahme von V1 in #226 | nur bei erfüllten E1-Voraussetzungen und ausdrücklicher Scopefreigabe |
 
 Entfallen als Ownerfragen (laut Owner-Zustimmung): Geltung von W1/W2/W5 (sie gelten); die technische Vertragsbewertung des Ist-Pfads (Builder/Reviewer, §3); die digitale Bestandsaufnahme W5 (P6, ohne vorgelagerte Entscheidung); die Wahl der Integrationsgrenze
@@ -92,11 +93,21 @@ ausgeführt** und nirgends als PASS ausgewiesen.
 |---|---|---|---|---|
 | P1 | F1 | (i) Peltier AUS, Gate nicht `Allowed`, Planner-Grund `SafetyGateUnresolved`, **kein** Latch; Wiederaufnahme nur über frische Evidenz (Clear-Regel von `SafetySensorUnavailable`), **ohne** Sticky-Forderung und ohne Nachholen des Akkumulators (`ACTUATOR_TIMING.md`: „nach längerer Sperrung neu berechnet“); (ii) Inhalt der Diagnosebeobachtung, Lüfterfristen, Integralzustand | nur „Peltier bleibt AUS“ belegt | gegeben (vorhandenes Fixture) |
 | P2 | F2 | (i) abgewiesene Auswertung: Feedback `Rejected`, laufende Basis nicht zurückgesetzt, **kein** Latch durch die Abweisung allein; im integrierten Aufbau (ii) nur festgehalten | Planner-Ebene belegt | bedingt: Zeitvorlauf zwischen Publikation und Tick; Parameterwechselwirkung mit Thermalschutz-Probenalter und Sensorqualität in S1 zu klären |
-| P3 | F3 | (i) bei offenem Gate, abgelaufener Basis und abgewiesener Auswertung: Latch, Grund `StaleRequestWatchdog`, Idle, Peltier AUS; (ii) Interlock-Code und `watchdogFaultActive` festgehalten | nur Planner-/Interlock-Ebene | **offen:** Auslösung im Host nur, wenn eine Parameterkombination aus Watchdog-Testeingabe, Thermalschutz-Probenalter, `maximumIntegrationStepMillis` und Sensorqualität das Gate bei Ankunft offen hält. Ist sie mit den **vorhandenen** Testzugriffen nicht erreichbar, bleibt die Auslösung als **Restnachweis offen**; eine neue Produktionsschnittstelle wird nicht vorweggenommen |
+| P3 | F3 | (i) bei offenem Gate, abgelaufener Basis und abgewiesener Auswertung: Latch, Grund `StaleRequestWatchdog`, Idle, Peltier AUS; (ii) Interlock-Code und `watchdogFaultActive` festgehalten | nur Planner-/Interlock-Ebene | **offen, zweistufig:** (1) *Im Fixture auslösbar?* Nur wenn eine Parameterkombination aus Watchdog-Testeingabe, Thermalschutz-Probenalter, `maximumIntegrationStepMillis` und Sensorqualität das Gate bei Ankunft offen hält; mit den **vorhandenen** Testzugriffen, sonst Restnachweis offen, keine neue Produktionsschnittstelle. (2) *Im Produktpfad erreichbar?* siehe Routentabelle unten; ein Test über eine im Produkt nicht erreichbare Route ist ein **Mechanismustest** und zählt **nicht** als Nachweis von W1 im integrierten Produkt |
 | P4 | F4 | (i) neue Auswertungen und Ack löschen den Latch nicht; Reboot bleibt aktorfrei (Matrixzeile „Watchdog-Trip und erneuter Boot“); (ii) fehlender produktiver Rücksetzaufrufer als Beobachtung (T4) | Planner-/Interlock-Ebene belegt | abhängig von P3; sonst Planner-/Interlock-Nachweis als Teilstand ausgewiesen |
 | P5 | T1, T2 | (i) Vertragskriterien prüfen, soweit eindeutig: Disposition und Gate je Fehlercode laut Matrix, „Ack löscht nicht“, Latch-Clear-Regel, FaultCode-Maske als nachvollziehbare Ursache; (ii) nur nicht spezifizierte Eigenschaften (Darstellung, Journal) als Beobachtung | Codeeigenschaft T1 belegt | gegeben (Lesen plus vorhandene Beobachtung) |
 | P6 | T3 | Read-only: Effektivkonfiguration der Release-Profile (Task-Watchdog-Optionen), vollständige Suche nach Aufrufen, Tabelle der sechs W5-Objekte (Sensorerfassung, Regelaufgabe, Sicherheits-/Fehleraufgabe, Aktoranforderungs-Watchdog, Persistenzaufgabe, Hauptsystem/Task-Watchdog) mit „vorhanden / fehlt / nicht nachgewiesen“. Keine Aussage zum Zielverhalten (`NOT_RUN`) | nicht vorhanden | gegeben; **keine vorgelagerte Entscheidung nötig** |
 | P7 | W1 | Inventar der W1-Teilschritte je Fall (siehe Tabelle), Abgleich mit `ACCEPTANCE_TESTS.md` (Zeilen zu „Watchdog: neue Request und Ack loeschen nicht“, „Mindestzeiten, Totzeit und Watchdog“, „Watchdog-Trip und erneuter Boot“, #24-Testgrenze). Neue `SIM-`-Zeilen erst nach ausgeführten Tests | offen | gegeben |
+
+**Auslöserouten für F2/F3** (je Route in S1 aus dem Code zu belegen, ob sie im **Produktpfad** erreichbar ist; Vorbefund, kein Nachweis):
+
+| Route | Mechanismus | Vorbefund zur Erreichbarkeit im Produktpfad |
+|---|---|---|
+| R-a Ankunftslatenz | Zeit zwischen Publikationszeitstempel (`control_sensor_evidence.cpp:44`) und Tick größer als der Watchdog-Zeitraum | In `main/app_main.cpp` (Hauptschleife) folgt `application.update()` unmittelbar auf `publishControlSensorEvidence()`; die Latenz liegt im Normalbetrieb nahe null. Der Fixture-Weg „Zeit zwischen Publikation und Tick einschieben“ bildet das Produkt nur ab, wenn die Schleife dazwischen tatsächlich blockieren kann (zu belegen) |
+| R-b Kontextabweichung | `contextsMatch` schlägt bei Ankunft fehl (Phase A, `StaleOnArrivalContext`) | Auswertung und Tick im selben Anwendungstick; Erreichbarkeit im Produkt zu belegen |
+| R-c Gate offen, aber kein Kandidat an den Planner | zum Beispiel nach `TimeInvalid` bei großer Schleifenlücke (`maximumIntegrationStepMillis`) | Phase A nimmt auch `NoValidRequest` an und setzt die Basis (Befundbericht Z6/Z10); die Route löst vermutlich **nicht** aus (zu bestätigen) |
+
+Sind R-a bis R-c im Produkt nicht erreichbar, ist das ein **dokumentierter Befund zur Erreichbarkeit** (der Watchdog-Trip F3 entsteht im Produktpfad dann praktisch nicht; ausbleibende Anforderungen laufen über F1), keine Vertragswertung, und der Watchdog-Nachweis bleibt auf den Mechanismustest begrenzt.
 
 **P7: W1-Teilschritte** (Zuordnung zu einem belegten Vertragstest oder konkreter Restnachweis; Vorbefund aus Code-Lesen, Zuordnung in S1):
 
@@ -121,14 +132,14 @@ Ein Delta wird nur vorgelegt, wenn S1/S2 eine festgestellte Vertragsabweichung o
 | M3 | Weitergabe in Lifecycle/Präsentation (`requireService`) | **außerhalb der aktuellen Umsetzungsfreigabe**: ändert die Schutzfunktion; gesonderter begründeter Entscheid mit Fachperson |
 | M4 | Unabhängige Überwachung (Task-Watchdog, Reaktion bei blockierter Hauptschleife) | **außerhalb der aktuellen Umsetzungsfreigabe**: Schutzarchitektur und Hardwareverhalten; eigener Plan und fachlicher Nachweis |
 
-## 7. Schnitte, Stopps und Dokumentation (nach Freigabe der Plan-SHA)
+## 7. Schnitte, Stopps und Dokumentation (S1–S4 nach Freigabe der Plan-SHA; S0 entkoppelt)
 
 Gleicher Branch und PR #226; ein zusammenhängendes Arbeitspaket wird zur Review vorgelegt, nicht je Schnitt. Ein Stopp erfolgt **nur bei einem neuen materiellen Befund** (nicht schon dokumentiert in diesem Plan oder in Abschnitt 7 des Befundberichts) und bei
 jeder Vertrags- oder Scope-Änderung; dann wird dem Owner vorgelegt und nichts eigenmächtig geändert. **Bekannte Befunde sind keine Stoppauslöser** (T1–T4, bekannte Machbarkeitsgrenze P3).
 
 | Schnitt | Inhalt | Art |
 |---|---|---|
-| S0 | Dokumentarischer Input für Ü3 (§8): kompakter Verweisblock in `docs/audits/R1_C1_GP1_DECISION_BASIS.md`, nur Verweise, keine Werte | Dokumentation |
+| S0 | **Ü3-/#32-Pfad (Schnitt 4 des Abhängigkeitsplans), nicht Teil des V2-Nachweises:** kompakter Verweisblock in `docs/audits/R1_C1_GP1_DECISION_BASIS.md`, nur Verweise auf Vorhandenes, keine Werte. **Hängt weder von D0-V2 noch von V2-Ergebnissen ab**; ob S0 in #226 oder in der Fortsetzung von #32 umgesetzt wird, ist eine eigene kurze Ownerfrage (§11) | Dokumentation |
 | S1 | P1–P7 als zusammenhängendes Arbeitspaket; gezielte lokale Läufe der betroffenen Testgruppen; Ergebnis je Aussage getrennt nach (i) Assertion und (ii) Beobachtung | Tests |
 | S2 | Technische Vertragsbewertung durch Builder/Reviewer im bestehenden Befundbericht (Ergebnisabschnitt): je Punkt Nachweislücke / festgestellte Vertragsabweichung / Verweis auf fachliche Beurteilung, begründet mit Vertrags- und Codeankern | Dokumentation |
 | S3 | Nur bei gesondert freigegebenem Delta (§6); sonst entfällt | Implementierung |
@@ -150,12 +161,17 @@ keine neue pauschale Abhängigkeit ein und leitet **aus der Abwesenheit einer Ab
 | V1: firmwarefeste Zeitgrenzen nicht erzwungen | SSOT: „firmwarefeste Mindesttotzeit darf durch keine Einstellung unterschritten werden“ (`ACTUATOR_TIMING.md`, `SETTINGS_AND_STORAGE.md`); Abhängigkeitsplan §4: „gilt für den bestromten Betrieb … Ü6 setzt Ü5 für V1 voraus“ | blockiert Ü6, nicht Ü3/Ü4: C1 läuft bei **physisch stromlosem** Leistungspfad (K8), die G-P1-Werte gelten nur für das gebundene Trial-Image und C1 (Geltungsabschnitt der Entscheidungsgrundlage) |
 | V2: Request-Watchdog (T1–T4) | `ACTUATOR_TIMING.md` Watchdog-Abschnitt, `SAFETY_AND_FAULTS.md` | C1-Kriterien K6 (`gate`, `why`, `ctl`, `cage`) und K7 (`lc`, `th`, `why`, Fault `0x0601`) nutzen Gate-Permission, Grund und den über `requireService` weitergegebenen Thermalfehler, **nicht** den verworfenen Interlock-Code; K5 betrifft den Stop-Nachlauf, nicht den Watchdog (Gatepaket C1 §3) |
 
-Bedingungen der Unabhängigkeit: (1) K8 bleibt ausschließlich extern bestätigt (kein Ersatz durch Diagnose); (2) die G-P1-Werte werden nicht als Betriebs- oder C2-Werte gelesen; (3) die offen ausgewiesenen fachlichen Voraussetzungen (V1, V2,
-Ableitungsregel) stehen bei der Gate-Entscheidung als **offen** da, nicht als erfüllt; (4) ein V1-/V2-Codedelta ändert das Image: **das ist die tatsächliche längerfristige Abhängigkeit**. C1-Evidenz ist an den Image-Hash gebunden (`G-T` je Image,
-Gatepaket C1 §1); ein später gemergtes Delta (M2, V1) erfordert für das neue Image eine neue Hash-Bindung und `G-T`. Die Reihenfolge (C1 auf dem aktuellen Image oder erst nach den Deltas) ist beim Start von Ü4 zu entscheiden, nicht heute.
+**Drei Bedingungen der Unabhängigkeit:** (1) K8 bleibt ausschließlich extern bestätigt (kein Ersatz durch Diagnose); (2) die G-P1-Werte werden nicht als Betriebs- oder C2-Werte gelesen; (3) die offen ausgewiesenen fachlichen Voraussetzungen
+(V1, V2, Ableitungsregel) stehen bei der Gate-Entscheidung als **offen** da, nicht als erfüllt.
+
+**Zwei tatsächliche Folgeabhängigkeiten** (keine Blocker von Ü3/Ü4, aber echte Wechselwirkungen mit späterer V1-/V2-Arbeit):
+1. *Image-Hash:* C1-Evidenz ist an den Image-Hash gebunden (`G-T` je Image, Gatepaket C1 §1); ein später gemergtes Delta (M2, V1) erfordert für das neue Image eine neue Hash-Bindung und `G-T`. Die Reihenfolge (C1 auf dem aktuellen Image oder erst nach den Deltas)
+   ist beim Start von Ü4 zu entscheiden, nicht heute.
+2. *Gespeicherter `planner set`-Satz:* Der Satz bleibt über Neustarts bestehen (Entscheidungsgrundlage §5 Punkt 5). Mit E2 = Option A (strikt, keine Legacy-Klassifikation) würde ein später geflashtes V1-Image einen noch gespeicherten Satz außerhalb der neuen Grenzen
+   ablehnen, bis zur `ConfigurationIntegrityFailure` der gesamten Konfiguration (V1-Plan §4.1). Das bereits vorgesehene `planner clear` samt `planner show` = `absent` am C1-Ende (R1-Plan §6.2) wird damit zur **Bedingung für den Übergang zu V1**; die Folge ist als akzeptiert entschieden, nicht neu geöffnet.
 
 **Fehlender dokumentarischer Input für Ü3** (Vorhandenes wird referenziert, nicht neu erarbeitet):
-- *Dokumentarisch, vom Agenten lieferbar (S0):* Die G-P1-Entscheidungsgrundlage führt die laut Abhängigkeitsplan §4 „offen auszuweisenden fachlichen Voraussetzungen“ noch nicht: Verweis auf die Ableitungsregel des Watchdogs (B2(2a),
+- *Dokumentarisch, vom Agenten lieferbar (S0, unabhängig von D0-V2):* Die G-P1-Entscheidungsgrundlage führt die laut Abhängigkeitsplan §4 „offen auszuweisenden fachlichen Voraussetzungen“ noch nicht: Verweis auf die Ableitungsregel des Watchdogs (B2(2a),
   `ACTUATOR_TIMING.md`; heute steht in Feld 8 nur „eine feste Regeltakt-Konstante nicht gefunden“), auf den Status V1 (nicht erzwungen, Anlage A des V1-Plans) und V2 (Befundbericht Abschnitt 7, dieser Plan) sowie auf die Relationen aus A2. Das ist ein kompakter Verweisblock, keine Werte.
 - *Nicht dokumentarisch, nur Owner/Fachperson:* die Ownerwerte E1–E4 im Rückmeldeformular (§6 der Entscheidungsgrundlage), die Bestätigung des Aufbaus (K8), die Aufbau- und Datenblattbeurteilung.
 
@@ -165,7 +181,7 @@ Gatepaket C1 §1); ein später gemergtes Delta (M2, V1) erfordert für das neue 
 
 ## 9. Integrationsgrenze von PR #226
 
-**G1 (Basisumfang, vom Owner empfohlen):** bereits geprüfte Dokumentation, S0, die realisierbaren digitalen V2-Nachweise (S1, S2, S4) und nur gesondert freigegebene, begründete Deltas (S3). **V1 nicht enthalten.** Es gibt keine künstliche Abhängigkeit des V2-Plans von E1.
+**G1 (Basisumfang, vom Review empfohlen und vom Owner als Basisumfang bestätigt; keine erteilte Plan- oder Umsetzungsfreigabe):** bereits geprüfte Dokumentation, S0, die realisierbaren digitalen V2-Nachweise (S1, S2, S4) und nur gesondert freigegebene, begründete Deltas (S3). **V1 nicht enthalten.** Es gibt keine künstliche Abhängigkeit des V2-Plans von E1.
 Offen und übergeben: E1/OE1 mit V1, Impulsgrenze, Innenlüfter-Nachlauf, DV3, M3/M4, die Eignungsbeurteilung der unabhängigen Überwachung (W5), das Thema B4.
 **G2** (G1 plus V1) nur bei erfüllten E1-Voraussetzungen und ausdrücklicher Scopefreigabe.
 PR #226 bleibt offen; es gibt keinen Merge allein wegen eines bestandenen Slice-Reviews. Abschlusskriterium unter G1: alle P-Nachweise ausgeführt und dokumentiert (Assertion PASS, Befund, Nachweislücke mit Restnachweis oder Beobachtung), Dokumente konsistent, offene Punkte benannt,
@@ -192,6 +208,7 @@ Independent Review mit `OPEN_BLOCKERS=0`. Verhindert ein längerfristiger fachli
 | Delta-Freigabe | M2 oder anderes Delta, nur bei Bedarf und mit eigener Begründung | Owner | offen, bedingt |
 | DV3 | Sensorzyklus und Erkennungsdauer | Owner, Fachperson | fachlich offen |
 | V1 | E1/OE1, Impulsgrenze, Innenlüfter-Nachlauf, Umsetzungsfreigabe Schnitt 3 (E2 = Option A, F1 entschieden) | Owner, Fachperson | offen |
+| S0-Ort | Ü3-Verweisblock in #226 oder in der #32-Fortsetzung | Owner | offen, unabhängig von D0-V2 |
 | G2 | Aufnahme von V1 in #226 | Owner | nur bei erfüllten Voraussetzungen und ausdrücklicher Scopefreigabe |
 | Ü3/Ü4 | Ownerwerte E1–E4, K8, externe Evidenz | Owner, Fachperson | offen, eigener Scope (#32) |
 
