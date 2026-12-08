@@ -38,9 +38,10 @@ eigenstaendiger UI-Schnitt (erledigt), danach die ausstehende Inbetriebnahme C1/
 und die weitere Systemqualifikation (#36/#37) als separate Schritte
 ([Plan-Nachtrag](tasks/r1-sensor-display-and-control-trial-plan.md#nachtrag-2026-12-05--ownerentscheid-zum-scopeabschluss-von-pr-221)).
 
-Bis zur externen C1-Evidenz läuft parallel die digitale Planung der in
-[Befundbericht §8.3](audits/ISSUE35_SCHNITT2_BEFUNDBERICHT.md#83-technische-vertragsbewertung)
-belegten FaultCode-Abweichung. Die fachliche C1-Vorbereitung folgt dem bestehenden
+Bis zur externen C1-Evidenz liegt im [Draft #227](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/pull/227)
+der [digitale Plan](tasks/issue-35-r1-faultcode-presentation-plan.md)
+zur [belegten FaultCode-Abweichung](audits/ISSUE35_SCHNITT2_BEFUNDBERICHT.md#83-technische-vertragsbewertung)
+zur Prüfung vor. Die fachliche C1-Vorbereitung folgt dem bestehenden
 Gatepaket. `C1=NOT_RUN`, `C2=BLOCKED`, #32–#35 bleiben offen.
 
 Es entsteht keine separate Wegwerf-Testsoftware und kein zweiter temporaerer
