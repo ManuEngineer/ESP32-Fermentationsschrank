@@ -119,7 +119,7 @@ und keine Freigabe. **Keine dieser Voraussetzungen ist erfüllt**; keine blockie
 | Voraussetzung | Stand | Verweis |
 |---|---|---|
 | Request-Watchdog (Feld 8): Ableitung | Ableitungsregel ohne Zahl dokumentiert (Reglerzyklus = Rhythmus der Hauptschleife, maximale Softwarelatenz, Sensorzyklus über das Probenalter); fachliche Erkennungsdauer und Messrevision offen | [ACTUATOR_TIMING](../ACTUATOR_TIMING.md) „Ableitungsregel des Aktualisierungs-Watchdogs“; [Befundbericht](ISSUE35_SCHNITT2_BEFUNDBERICHT.md) Abschnitte 5, 7, 8 |
-| Request-Watchdog: Vertragsbewertung (V2) | digitale Nachweise und technische Bewertung liegen vor, fachliche Beurteilung und unabhängige Überwachung offen | [Befundbericht](ISSUE35_SCHNITT2_BEFUNDBERICHT.md) Abschnitte 7, 8; [V2-Plan](../tasks/issue-35-v2-contract-evidence-plan.md) |
+| Request-Watchdog: Vertragsbewertung (V2) | Stand: Befundbericht Abschnitt 8 (Ergebnisse und technische Bewertung); fachliche Beurteilung und unabhängige Überwachung offen | [Befundbericht](ISSUE35_SCHNITT2_BEFUNDBERICHT.md) Abschnitte 7, 8; [V2-Plan](../tasks/issue-35-v2-contract-evidence-plan.md) |
 | Firmwarefeste Zeitgrenzen (V1): Felder 1–5, 9, 10 | **nicht erzwungen**: die Werte werden nur strukturell geprüft (siehe §2), eine feste Unter-/Obergrenze gibt es im Code nicht; Grenzwerte (E1/OE1) offen | [Schnitt-3-Plan, Anlage A](../tasks/issue-35-schnitt3-v1-enforcement-plan.md) |
 | Relationen der Aktorplaner-Werte (A2) | ohne Zahlen dokumentiert | [ACTUATOR_TIMING](../ACTUATOR_TIMING.md) „Beziehungen der offenen Werte“ |
 | Aufbau- und Datenblattbeurteilung | Fachperson | [Gatepaket C1](R1_C1_GATE_PACKAGE.md) §4 |

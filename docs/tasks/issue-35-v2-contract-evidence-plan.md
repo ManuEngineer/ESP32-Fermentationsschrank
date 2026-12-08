@@ -1,17 +1,17 @@
 # Issue #35 – V2: Plan des digitalen Vertragsnachweises zum Request-Watchdog (OE2) und Integrationsgrenze PR #226 – Plan, Revision 2
 
-Status: **Plan zur Review und Ownerfreigabe der exakten Plan-SHA. Keine Freigabe erteilt. Keine Implementierung, keine neuen Tests, keine Codeänderung.**
+Status: **Rev. 2 vom Owner freigegeben für S0, S1, S2 und S4 (Plan-SHA `d3fde64f5ee918b4ee752c7ae2dd80c60e3ac78c`, `PLAN_FIX_VERIFICATION=PASS`, `OPEN_PLAN_BLOCKERS=0`). Umgesetzt: S0, S1, S2, S4 (Ergebnisse: Befundbericht Abschnitt 8). S3 und G2 bleiben gesondert freigabepflichtig; kein Produktcode geändert.**
 Auftrag: „PR #226 – V2-Plan Rev. 1: Korrekturdelta“ (Review-HEAD `16ecde45411e0dfc5d09d1b6f3219b0ea5bb2198`, `PLAN_REVIEW=CHANGES_REQUIRED`,
 `OPEN_PLAN_BLOCKERS=2`) und Nachtrag „Kritischer Pfad“. Revision 2 arbeitet beide in der Plandatei selbst ein; sie ist noch **nicht** re-reviewt. Der V1-Plan
 (`docs/tasks/issue-35-schnitt3-v1-enforcement-plan.md`, Rev. 2 mit Anlage A) bleibt Referenz und wird weder neu geschrieben noch werden seine Entscheidungen geöffnet.
 Der freigegebene Abhängigkeitsplan Rev. 3 (`2f71b6f705cc74f7894e7f36a9b093f8c059fc59`, §4/§5) bleibt die Struktur der Folgearbeit; dieser Plan ersetzt sie nicht.
 
 ```text
-PLAN_ONLY=YES                        IMPLEMENTATION_GO=NOT_REQUESTED
+PLAN_ONLY=NO (S0/S1/S2/S4 umgesetzt)   IMPLEMENTATION_GO=NOT_REQUESTED (S3/G2, V1)
 MACHINE_PARAMETER_VALUES_PROPOSED=NONE   OE1_VALUES=NOT_PROVIDED
 V1_E1=OPEN   V1_E2=OPTION_A (entschieden)   V1_F1=NO_ADDITIONAL_PREPOSITIONED_TESTS (entschieden)
 OE2_V2=BEFUND_KONKRETISIERT (Anlass für diesen Plan)   DV3=FACHLICH_OFFEN
-PLAN_APPROVAL=NOT_GRANTED
+PLAN_APPROVAL=GRANTED_FOR_S0_S1_S2_S4 (S3, G2 gesondert; keine C1-Freigabe)
 ACTUATOR_RELEASE=NO                  C1=NOT_RUN   C2=BLOCKED
 G-P1/G-P2/G-T/G-C1/G-C2=NOT_GRANTED
 ```

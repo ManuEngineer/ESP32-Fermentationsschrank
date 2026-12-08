@@ -420,14 +420,11 @@ entsteht kein Watchdog-Latch (integriert gezeigt). Der laufende Watchdog loest i
 integrierten Betrieb nur aus, wenn das Gate offen ist und die Auswertung
 verspaetet ankommt (Verzoegerung zwischen Publikation und Planer-Tick); im
 Host ist diese Route als Mechanismus gezeigt, ihre Groesse im Produkt ist eine
-unbekannte Messgroesse. Ob eine Verzoegerung als Latch (Gate offen) oder als
-geschlossenes Gate ohne Latch endet, haengt von der Relation zwischen dem
-Watchdog-Zeitraum und dem Probenalter des Thermalschutzes ab; beide Werte bleiben
-`TBD_COMMISSIONING`. Fehlende Publikation und ausbleibende
+unbekannte Messgroesse. Die Wirkung einer solchen Verzoegerung im Code-Stand (Latch oder
+geschlossenes Gate ohne Latch) steht im Befundbericht, Abschnitt 8.2; sie fuehrt
+keine neue Anforderung ein. Fehlende Publikation und ausbleibende
 Hauptschleifenausfuehrung sind verschiedene Faelle; eine von der Hauptschleife
 unabhaengige Ueberwachung ist nicht nachgewiesen (ESP-IDF-Voreinstellung ohne
-angemeldete Anwendungstask), ihre Eignung ist eine fachliche Beurteilung. Ob die
-Nachvollziehbarkeit der Fehlerursache im Anwendungspfad dem Vertragstext genuegt,
-ist technisch bewertet (Befundbericht 8.3: Nachweisluecke, keine festgestellte
-Abweichung) und bleibt fuer die fachliche Sicherheitsbeurteilung offen. Reale
+angemeldete Anwendungstask), ihre Eignung ist eine fachliche Beurteilung. Die technische Bewertung der Fehlerweitergabe steht im
+Befundbericht, Abschnitt 8.3; die fachliche Sicherheitsbeurteilung bleibt offen. Reale
 Periode und Latenz sind Messgroessen und noch nicht erhoben.
