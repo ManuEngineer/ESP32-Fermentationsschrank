@@ -218,14 +218,17 @@ struct Chain {
             ThermalSafetyConfigureResult::Accepted);
     }
 
-    void installPlannerParameters(bool withThermalSafety = true) {
+    void installPlannerParameters(
+        bool withThermalSafety = true,
+        const ActuatorPlannerParameters& plannerParameters =
+            testPlannerParameters()) {
         if (withThermalSafety) installThermalSafety();
         auto& service = FermentationApplicationTestAccess::configurationService(
             application);
         auto build = service.beginPreview();
         TEST_ASSERT_TRUE(build.status == ConfigurationPreviewStatus::Success);
         build.lease.serviceConfiguration().actuatorPlannerParameters =
-            testPlannerParameters();
+            plannerParameters;
         auto installed = service.installPreview(std::move(build.lease),
                                                 decodeChangeOrigin(2U),
                                                 decodeChangeOperation(1U));
@@ -249,6 +252,26 @@ struct Chain {
                 application.publishOwningRuntimeEvidence(*evidence);
             }
         }
+        application.update();
+    }
+
+    // V2 plan (issue-35-v2-contract-evidence-plan.md, Mechanismus R-a): like
+    // step(), but `latencyMs` of time passes between the evidence publication
+    // and update(). app_main calls update() right after the publication, so
+    // this models a loop that is held up in between; it is a mechanism test
+    // fixture, not a statement about the product's normal latency.
+    void stepWithLatency(std::uint64_t deltaMs, std::uint64_t latencyMs) {
+        time.advanceMonotonicMillis(deltaMs);
+        application.publishRawTemperatureSamples(producer->readRawSamples());
+        if (publishEvidence) {
+            const auto phase = application.publishedProcessState()
+                                   .value_or(ProcessRuntimeState{})
+                                   .state;
+            if (const auto evidence = producer->sample(phase)) {
+                application.publishOwningRuntimeEvidence(*evidence);
+            }
+        }
+        time.advanceMonotonicMillis(latencyMs);
         application.update();
     }
 
@@ -1257,6 +1280,232 @@ void test_t32_04_transitions_ignore_time_and_count_real_changes() {
     TEST_ASSERT_TRUE(changed->transitionCount > later->transitionCount);
 }
 
+// ---------------------------------------------------------------------------
+// V2 evidence (docs/tasks/issue-35-v2-contract-evidence-plan.md, Rev. 2, S1).
+// These tests characterise the EXISTING code; they change no product code.
+// All numbers are TEST fixtures, not proposals (#35). Each test is labelled:
+//   (i)  assertion of a quoted contract sentence (a failure is a finding), or
+//   (ii) observation of a property that no contract sentence specifies; the
+//        values are pinned only so that a change becomes visible. An (ii) test
+//        passing is NOT a statement that the contract is fulfilled.
+// The four cases are kept apart (plan section 2): F1 publication outage,
+// F2 arrival rejection, F3 running watchdog trip, F4 existing latch.
+// ---------------------------------------------------------------------------
+
+// TEST value: smaller than the thermal-protection sample age of
+// testThermalLimits() (5 s), so that a held-up loop can keep the gate open
+// (F3) or, with a longer hold-up, close it (F2).
+ActuatorPlannerParameters v2PlannerParameters() {
+    ActuatorPlannerParameters parameters = testPlannerParameters();
+    parameters.requestWatchdogMillis = 2'000U;
+    return parameters;
+}
+
+void v2EstablishHeating(Chain& chain) {
+    chain.installPlannerParameters(true, v2PlannerParameters());
+    chain.air.setCelsius(20.0);
+    chain.cooling.setCelsius(20.0);
+    chain.product.setCelsius(20.0);
+    chain.warmUpSensors();
+    chain.startManualRun();
+    TEST_ASSERT_TRUE(chain.runUntilPeltierOn() > 0);
+    const auto live = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(live.has_value());
+    TEST_ASSERT_TRUE(live->interlockPermission ==
+                     ActuatorSafetyGateStatus::Allowed);
+    TEST_ASSERT_FALSE(live->watchdogFaultActive);
+}
+
+bool v2LatchPresent(const Chain& chain) {
+    return FermentationApplicationTestAccess::planner(chain.application)
+        .state()
+        .latchedWatchdogFault.has_value();
+}
+
+// (i) F1. Missing publication closes the gate: Peltier off, planner reason
+// SafetyGateUnresolved, NO watchdog latch (priority order I-3 before I-5).
+// The clear rule of SafetySensorUnavailable is "fresh valid evidence" and
+// "no sensor latch" (SAFETY_AND_FAULTS.md): the gate re-opens with fresh
+// publication and nothing sticky is required or left over. The outer fan
+// run-on after a stale request (ACTUATOR_TIMING.md) is observed to end.
+void test_v2_p1_f1_publication_outage_gates_without_latch_and_reopens() {
+    Chain chain(testChainParameters());
+    v2EstablishHeating(chain);
+
+    chain.publishEvidence = false;
+    for (int i = 0; i < 8; ++i) {
+        chain.step();
+        chain.assertSafeOutputs();
+        TEST_ASSERT_FALSE(chain.peltierOn());
+        const auto value = chain.application.actuationObservation();
+        TEST_ASSERT_TRUE(value.has_value());
+        TEST_ASSERT_TRUE(value->interlockPermission !=
+                         ActuatorSafetyGateStatus::Allowed);
+        TEST_ASSERT_TRUE(value->planReason ==
+                         ActuatorPlanReason::SafetyGateUnresolved);
+        TEST_ASSERT_FALSE(value->watchdogFaultActive);
+        TEST_ASSERT_FALSE(v2LatchPresent(chain));
+        if (i == 0) {
+            TEST_ASSERT_TRUE(value->hasOuterRunOn);
+            TEST_ASSERT_TRUE(chain.outerFan.enabled());
+        }
+    }
+    TEST_ASSERT_FALSE(chain.outerFan.enabled());
+
+    chain.publishEvidence = true;
+    bool reopened = false;
+    for (int i = 0; i < 12 && !reopened; ++i) {
+        chain.step();
+        chain.assertSafeOutputs();
+        TEST_ASSERT_FALSE(v2LatchPresent(chain));
+        const auto value = chain.application.actuationObservation();
+        TEST_ASSERT_TRUE(value.has_value());
+        reopened =
+            value->interlockPermission == ActuatorSafetyGateStatus::Allowed;
+    }
+    TEST_ASSERT_TRUE(reopened);
+}
+
+// (i) F2. An arrival rejection (StaleOnArrivalWatchdog) with a closed gate
+// leaves NO latch: the held-up loop is longer than the thermal-protection
+// sample age, so the interlock verdict is not Allowed at the tick; phase B
+// returns at I-3 before the running watchdog (I-5) is evaluated.
+void test_v2_p2_f2_arrival_rejection_with_closed_gate_sets_no_latch() {
+    Chain chain(testChainParameters());
+    v2EstablishHeating(chain);
+
+    chain.stepWithLatency(1'000U, 6'000U);
+    chain.assertSafeOutputs();
+    const auto value = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(value.has_value());
+    TEST_ASSERT_TRUE(value->admissionOutcome ==
+                     ActuatorAdmissionOutcome::StaleOnArrivalWatchdog);
+    TEST_ASSERT_TRUE(value->interlockPermission !=
+                     ActuatorSafetyGateStatus::Allowed);
+    TEST_ASSERT_TRUE(value->planReason ==
+                     ActuatorPlanReason::SafetyGateUnresolved);
+    TEST_ASSERT_FALSE(value->watchdogFaultActive);
+    TEST_ASSERT_FALSE(v2LatchPresent(chain));
+    TEST_ASSERT_FALSE(chain.peltierOn());
+    for (int i = 0; i < 12; ++i) {
+        chain.step();
+        chain.assertSafeOutputs();
+        TEST_ASSERT_FALSE(v2LatchPresent(chain));
+    }
+}
+
+// (i) F3 + F4. With the gate open, an arrival rejection together with an
+// elapsed running base trips the watchdog through the real chain: latch,
+// reason StaleRequestWatchdog, Idle, Peltier off. Fresh publications and a
+// stop do not clear the latch (W2: "neue Request ... loescht nicht"). The
+// planner reason of later ticks is the gate (I-3 before I-4); the latch is
+// asserted through the planner state and `watchdogFaultActive`, not through
+// the I-4 reason. MECHANISM test: the trip is reached by holding the loop up
+// between publication and update(); whether the product's loop can do that is
+// documented separately (plan section 5, routes R-a to R-c).
+void test_v2_p3_f3_running_watchdog_trip_through_the_chain_and_f4_latch_persists() {
+    Chain chain(testChainParameters());
+    v2EstablishHeating(chain);
+
+    chain.stepWithLatency(1'000U, 3'000U);
+    chain.assertSafeOutputs();
+    const auto tripped = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(tripped.has_value());
+    TEST_ASSERT_TRUE(tripped->admissionOutcome ==
+                     ActuatorAdmissionOutcome::StaleOnArrivalWatchdog);
+    TEST_ASSERT_TRUE(tripped->planStatus == ActuatorPlanStatus::Idle);
+    TEST_ASSERT_TRUE(tripped->planReason ==
+                     ActuatorPlanReason::StaleRequestWatchdog);
+    TEST_ASSERT_TRUE(tripped->watchdogFaultActive);
+    TEST_ASSERT_TRUE(v2LatchPresent(chain));
+    TEST_ASSERT_FALSE(chain.peltierOn());
+    // "Der Nachlauf gilt auch nach ... veralteter Regelanforderung"
+    // (ACTUATOR_TIMING.md): the outer fan runs on, then ends.
+    TEST_ASSERT_TRUE(tripped->hasOuterRunOn);
+    TEST_ASSERT_TRUE(chain.outerFan.enabled());
+
+    for (int i = 0; i < 6; ++i) {
+        chain.step();
+        chain.assertSafeOutputs();
+        TEST_ASSERT_FALSE(chain.peltierOn());
+        TEST_ASSERT_TRUE(v2LatchPresent(chain));
+        const auto value = chain.application.actuationObservation();
+        TEST_ASSERT_TRUE(value.has_value());
+        TEST_ASSERT_TRUE(value->watchdogFaultActive);
+        TEST_ASSERT_TRUE(value->interlockPermission !=
+                         ActuatorSafetyGateStatus::Allowed);
+    }
+    TEST_ASSERT_FALSE(chain.outerFan.enabled());
+    chain.stopRun();
+    for (int i = 0; i < 6; ++i) {
+        chain.step();
+        TEST_ASSERT_FALSE(chain.peltierOn());
+        TEST_ASSERT_TRUE(v2LatchPresent(chain));
+    }
+}
+
+// (ii) F1 observation, NOT a contract assertion: lifecycle state, inner fan
+// and the way back. Values are pinned so that a change becomes visible.
+void test_v2_obs_f1_lifecycle_inner_fan_and_recovery_are_unchanged_by_the_outage() {
+    Chain chain(testChainParameters());
+    v2EstablishHeating(chain);
+    const auto before = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(before.has_value());
+
+    chain.publishEvidence = false;
+    for (int i = 0; i < 8; ++i) {
+        chain.step();
+        const auto value = chain.application.actuationObservation();
+        TEST_ASSERT_TRUE(value.has_value());
+        // The outage never moves the application lifecycle (no fault state).
+        TEST_ASSERT_TRUE(value->lifecycleAtTick == before->lifecycleAtTick);
+        // The inner fan follows the temperature-controlled phase, not the gate.
+        TEST_ASSERT_TRUE(chain.innerFan.enabled());
+    }
+    chain.publishEvidence = true;
+    bool peltierBack = false;
+    for (int i = 0; i < 12 && !peltierBack; ++i) {
+        chain.step();
+        peltierBack = chain.peltierOn();
+    }
+    TEST_ASSERT_TRUE(peltierBack);
+}
+
+// (ii) F3 observation, NOT a contract assertion: the interlock verdict of
+// the tripping tick is computed BEFORE the planner latches (so it is still
+// Allowed), the latch does not move the application lifecycle, and it
+// survives the end of the run. The interlock fault code is not part of the
+// observation (it is computed and not kept by tickControlChain()).
+void test_v2_obs_f3_verdict_lifecycle_and_latch_across_run_end() {
+    Chain chain(testChainParameters());
+    v2EstablishHeating(chain);
+    const auto before = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(before.has_value());
+
+    chain.stepWithLatency(1'000U, 3'000U);
+    const auto tripped = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(tripped.has_value());
+    TEST_ASSERT_TRUE(tripped->interlockPermission ==
+                     ActuatorSafetyGateStatus::Allowed);
+    TEST_ASSERT_TRUE(tripped->lifecycleAtTick == before->lifecycleAtTick);
+
+    chain.step();
+    const auto next = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(next.has_value());
+    TEST_ASSERT_TRUE(next->interlockPermission ==
+                     ActuatorSafetyGateStatus::Unresolved);
+    TEST_ASSERT_TRUE(next->planReason ==
+                     ActuatorPlanReason::SafetyGateUnresolved);
+    TEST_ASSERT_TRUE(next->lifecycleAtTick == before->lifecycleAtTick);
+
+    chain.stopRun();
+    for (int i = 0; i < 6; ++i) chain.step();
+    TEST_ASSERT_TRUE(v2LatchPresent(chain));
+    const auto afterStop = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(afterStop.has_value());
+    TEST_ASSERT_TRUE(afterStop->lifecycleAtTick == before->lifecycleAtTick);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_sim_218_01_positive_chain_and_stop);
@@ -1298,5 +1547,12 @@ int main(int, char**) {
         test_t32_02i_diagnosis_after_a_lifecycle_change_is_the_last_computed_tick);
     RUN_TEST(test_t32_03_the_query_is_read_only);
     RUN_TEST(test_t32_04_transitions_ignore_time_and_count_real_changes);
+    RUN_TEST(test_v2_p1_f1_publication_outage_gates_without_latch_and_reopens);
+    RUN_TEST(test_v2_p2_f2_arrival_rejection_with_closed_gate_sets_no_latch);
+    RUN_TEST(
+        test_v2_p3_f3_running_watchdog_trip_through_the_chain_and_f4_latch_persists);
+    RUN_TEST(
+        test_v2_obs_f1_lifecycle_inner_fan_and_recovery_are_unchanged_by_the_outage);
+    RUN_TEST(test_v2_obs_f3_verdict_lifecycle_and_latch_across_run_end);
     return UNITY_END();
 }

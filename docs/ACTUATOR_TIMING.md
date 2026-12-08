@@ -412,15 +412,19 @@ Eine fachliche Obergrenze fuer die Erkennungsdauer ist in der SSOT nicht
 festgelegt; sie ist beim Owner offen (Befundbericht, Abschnitt 5). Der Planer
 prueft weiter nur `> 0` (keine zusaetzliche dynamische Relation).
 
-Einordnung im integrierten Verhalten (Code-Stand, nicht durch einen
-Integrationstest belegt; Befundbericht B2-F2a): Das externe Safety-Gate steht
-in der Prioritaetsordnung des Planers vor dem laufenden Watchdog. Fehlt die
-Publikation, ist das Gate nicht `Allowed` und der Planer weist auf Idle ab,
-ohne dass dabei ein Watchdog-Latch entsteht; der laufende Watchdog loest im
-integrierten Betrieb nur bei nicht angenommenen Auswertungen aus. Fehlende
-Publikation und ausbleibende Hauptschleifenausfuehrung sind verschiedene
-Faelle; eine von der Hauptschleife unabhaengige Ueberwachung ist nicht
-nachgewiesen, der integrierte Watchdog-Fehlernachweis ist nicht erbracht. Ob
-das dem Vertragstext genuegt, ist eine offene fachliche Vertragsbewertung
-(OE2, Owner). Reale Periode und Latenz sind Messgroessen und noch nicht
-erhoben.
+Einordnung im integrierten Verhalten (Code-Stand; Host-Nachweise und Bewertung:
+Befundbericht, Abschnitt 8): Das externe Safety-Gate steht in der
+Prioritaetsordnung des Planers vor dem laufenden Watchdog. Fehlt die
+Publikation, ist das Gate nicht `Allowed`, der Planer weist auf Idle ab und es
+entsteht kein Watchdog-Latch (integriert gezeigt). Der laufende Watchdog loest im
+integrierten Betrieb nur aus, wenn das Gate offen ist und die Auswertung
+verspaetet ankommt (Verzoegerung zwischen Publikation und Planer-Tick); im
+Host ist diese Route als Mechanismus gezeigt, ihre Groesse im Produkt ist eine
+unbekannte Messgroesse. Die Wirkung einer solchen Verzoegerung im Code-Stand (Latch oder
+geschlossenes Gate ohne Latch) steht im Befundbericht, Abschnitt 8.2; sie fuehrt
+keine neue Anforderung ein. Fehlende Publikation und ausbleibende
+Hauptschleifenausfuehrung sind verschiedene Faelle; eine von der Hauptschleife
+unabhaengige Ueberwachung ist nicht nachgewiesen (ESP-IDF-Voreinstellung ohne
+angemeldete Anwendungstask), ihre Eignung ist eine fachliche Beurteilung. Die technische Bewertung der Fehlerweitergabe steht im
+Befundbericht, Abschnitt 8.3; die fachliche Sicherheitsbeurteilung bleibt offen. Reale
+Periode und Latenz sind Messgroessen und noch nicht erhoben.

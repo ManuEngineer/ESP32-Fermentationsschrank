@@ -110,6 +110,25 @@ nicht zu.
    G4 verweigert sonst. Jeder gesetzte Wert gehört ins Parameterprotokoll
    ([Gatepaket §5.4](R1_C1_GATE_PACKAGE.md)) mit Freigabe und Zeitpunkt.
 
+## 5a. Fachliche Voraussetzungen: dokumentiert und offen (nur Verweise, Stand 2026-12-08)
+
+Der Abhängigkeitsplan Rev. 3 ([§4](../tasks/issue-35-dependency-resolution-plan.md)) verlangt, dass die fachlichen Voraussetzungen des G-P1-Stands bei der Gate-Entscheidung
+getrennt ausgewiesen werden. Dieser Abschnitt verweist nur auf Vorhandenes; er enthält keine Werte, keine Bewertung der Eignung und **keine Freigabe**. Die fachliche
+Gate-Beurteilung der Fachperson ist zwingend und wird hier nicht ersetzt; die tatsächliche C1-Freigabe (`G-P1`, `G-T`, `G-C1`) bleibt offen. Festgestellt wird nur, dass der
+Abhängigkeitsplan Ü5 (V1; V2 bei Befund) **nicht** als Vorgänger von Ü3/Ü4 führt (Ü5 ist Vorgänger von Ü6).
+
+| Gegenstand | Dokumentiert (Verweis) | Offen (Nachweis oder fachliche Beurteilung) |
+|---|---|---|
+| Request-Watchdog (Feld 8): Ableitung | Ableitungsregel ohne Zahl: Reglerzyklus = Rhythmus der Hauptschleife, maximale Softwarelatenz, Sensorzyklus über das Probenalter ([ACTUATOR_TIMING](../ACTUATOR_TIMING.md), „Ableitungsregel des Aktualisierungs-Watchdogs“; [Befundbericht](ISSUE35_SCHNITT2_BEFUNDBERICHT.md) Abschnitte 5, 8.2) | fachliche Erkennungsdauer, Rolle des Sensorzyklus, messgestützte Revision (Ü8); Beurteilung durch die Fachperson |
+| Request-Watchdog: Vertragsbewertung (V2) | Stand: [Befundbericht](ISSUE35_SCHNITT2_BEFUNDBERICHT.md) Abschnitte 7, 8 und [V2-Plan](../tasks/issue-35-v2-contract-evidence-plan.md) | verbleibende Nachweislücken und die festgestellte Abweichung bei Anzeige/Ack/Nachvollziehbarkeit (8.3, 8.5); unabhängige Überwachung (W5) und ihre Eignung |
+| Firmwarefeste Zeitgrenzen (V1) | Existenz der Grenzen ist SSOT-Anforderung; im Code nur strukturelle Prüfung, eine feste Unter-/Obergrenze gibt es nicht ([Schnitt-3-Plan, Anlage A](../tasks/issue-35-schnitt3-v1-enforcement-plan.md)) | Grenzwerte (E1/OE1) für Schaltfenster, Mindest-Ein/-Aus, Totzeit (Felder 1–4) und Außenlüfter-Nachlauf (Feld 9); **Zuordnung offen und nicht entschieden:** Impulsgrenze (Feld 5) und Innenlüfter-Nachlauf (Feld 10), siehe Anlage A.1/A.2 |
+| Relationen der Aktorplaner-Werte (A2) | ohne Zahlen ([ACTUATOR_TIMING](../ACTUATOR_TIMING.md), „Beziehungen der offenen Werte“) | fachliche Beurteilung der gewählten Werte |
+| Aufbau- und Datenblattbeurteilung | – | Fachperson ([Gatepaket C1](R1_C1_GATE_PACKAGE.md) §4) |
+
+Bei einer Wertwahl in den Feldern 1–5 und 8–10 gilt zusätzlich: Ein später gemergtes Code-Delta (V1, V2) ändert das Image und erfordert für das neue Image eine neue
+Hash-Bindung und `G-T` ([V2-Plan §8](../tasks/issue-35-v2-contract-evidence-plan.md)); ein dann noch gespeicherter `planner set`-Satz außerhalb späterer Grenzen würde
+laut E2 = Option A strikt abgelehnt, daher ist `planner clear` samt `planner show` = `absent` am C1-Ende (Punkt 5 der Prüfliste) Voraussetzung für den Übergang.
+
 ## 6. Rückmeldeformular (vom Owner auszufüllen; Eintrag ins Parameterprotokoll durch den Agenten)
 
 ```text

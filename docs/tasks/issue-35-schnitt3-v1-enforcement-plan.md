@@ -88,8 +88,8 @@ Sicherheitsbegründung ausschließlich vom Owner). Die Spalte „Grenzart“ ben
 auf; der Schnitt-3-Plan nimmt das Schaltfenster **in den Umfang** auf, weil `ACTUATOR_TIMING.md` es ausdrücklich an firmwarefeste Grenzen bindet. Das ist
 eine Ergänzung der Inventur, keine Änderung einer Anforderung und keine Lockerung. Nicht in den Umfang fallen und als **verbleibender
 Vertragsbefund** geführt werden (Zuständigkeit: #35 für den Vertrag, #36 für den Safety-Anteil, Entscheid beim Owner): die Impulsgrenze
-`pulseAccumulatorCapMillis` (`ACTUATOR_TIMING.md` Zeile 89 nennt „eine feste Obergrenze“ des Akkumulators, Zeile 186/367 führen die Carry-Grenze
-als `TBD_COMMISSIONING`; ob das eine firmwarefeste Grenze im Sinne von V1 ist, ist nicht entschieden). Übrige Felder (Gegenrichtung: Quote und Dauer,
+`pulseAccumulatorCapMillis` (`ACTUATOR_TIMING.md` Zeile 89 nennt „eine feste Obergrenze“ des Akkumulators, Zeile 367 führt die konkrete Impulsakkumulatorgrenze
+als `TBD_COMMISSIONING`; Zeile 186 betrifft die davon getrennte Carry-Grenze des Integralanteils und gehört nicht dazu); ob das eine firmwarefeste Grenze im Sinne von V1 ist, ist nicht entschieden). Übrige Felder (Gegenrichtung: Quote und Dauer,
 Watchdog) tragen in der SSOT keine firmwarefeste Grenze und bleiben unverändert; der Watchdog ist V2.
 
 Die SSOT-Formulierung „nur verschärft“ (`SPECIFICATION_REVIEW.md` Zeile 128) bedeutet: Konfiguration darf nur innerhalb der Grenzen liegen, nie außerhalb.
@@ -204,3 +204,47 @@ Pro Schnitt ein Commit; kein Schnitt ändert eine Aktor-, Planner-Prioritäts- o
 | Impulsgrenze | `pulseAccumulatorCapMillis` (§3.1) | **Offen**, abgegrenzter Vertragsbefund. |
 
 `IMPLEMENTATION_GO=NOT_REQUESTED`, `ACTUATOR_RELEASE=NO` und alle offenen Hardwaregates (`G-P1`, `G-P2`, `G-T`, `G-C1`, `G-C2`) bleiben unverändert.
+
+## Anlage A – Entscheidungsgrundlage für E1/OE1 (Stand 2026-12-08, nicht normativ)
+
+Zweck: Dem Owner und einer qualifizierten erwachsenen Fachperson die fehlenden Eingaben für E1 kompakt benennen. Die Anlage ändert §1–§8 nicht, enthält
+**keine Zahl, keinen Vorschlag und keine Freigabe** und verweist nur auf bestehende Dokumente (keine neue Auditkampagne, kein neues Parameterdokument).
+Zahlen, Richtung der Grenzen und Sicherheitsbegründung liefert ausschließlich die Fachperson beziehungsweise der Owner.
+
+### A.1 Je Feld: Anker, vorhandene Nachweise, fehlende Nachweise, offene Zuordnung
+
+Abkürzungen: AT = `ACTUATOR_TIMING.md`, SS = `SETTINGS_AND_STORAGE.md`, TC = `TEMPERATURE_CONTROL.md`, SR = `SPECIFICATION_REVIEW.md`,
+AC = `ACCEPTANCE_TESTS.md`, OP = `OPEN_POINTS.md`, GP1 = `audits/R1_C1_GP1_DECISION_BASIS.md`. „Struktur“ meint `classifyActuatorPlannerParameters`.
+
+| Feld | Anker der Anforderung | Vorhandene Nachweise (digital) | Fehlende Nachweise | Offene Zuordnung (Owner) |
+|---|---|---|---|---|
+| `polarityDeadTimeMillis` | AT „Richtungswechsel“ („firmwarefeste Mindesttotzeit … niemals unterschritten“); SS „Firmwarefeste Grenzen“; TC; SR („nur verschärft“) | Struktur: `> 0` (`test_i2b_invalid_parameters_reject_immediately`); Durchsetzung gegen den **konfigurierten** Wert im Planner (Arming, `test_next_pulse_blocked_before_and_allowed_at_and_after_minimum_off_end`) | Zahl der Untergrenze und ihre Begründung; reale Totzeit-/Mindestauszeit-Messung (`HW-33-04` `NOT_RUN`); OP „Richtungswechselhysterese und Totzeit validieren“ offen | keine; Untergrenze ist verbindlich |
+| `minimumOnMillis`, `minimumOffMillis` | AT „Mindest-Ein- und Mindest-Auszeit“ („innerhalb firmwarefester Grenzen“) | Struktur: `> 0`, Mindest-Ein ≤ Schaltfenster, Kappe ≥ Mindest-Ein; Planner-Durchsetzung (Tests wie oben, `test_late_first_tick_matrix_never_undercuts_minimum_on`) | Zahlen; `HW-33-04` `NOT_RUN`; OP „Mindest-Ein- und Mindest-Auszeit festlegen“ offen | **Richtung** der Grenze (Untergrenze, Obergrenze oder beide): die SSOT nennt nur „firmwarefeste Grenzen“ |
+| `switchingWindowMillis` | AT „Gemeinsames zeitproportionales Schaltfenster“ (freigegebener Bereich; kein hochfrequentes Peltier-PWM) | Struktur: `> 0`, Relationen, Obergrenze nur die Arithmetikschranke 2^53 | Zahlen für Unter- **und** Obergrenze; OP „Schaltfenster und Verhalten kleiner Impulse festlegen“ offen; Beispiele in GP1 und R1-Plan sind ausdrücklich keine Werte | keine zur Existenz; Aufnahme in die Inventur ist in §3.1 vermerkt |
+| `outerFanPostRunMillis` | AT „Betrieb und Nachlauf“ (zwingend; „innerhalb firmwarefester Mindest- und Maximalgrenzen“; Abfuhr vorhandener Wärme) | Struktur: `> 0`; Planner-Verhalten (`test_outer_fan_postrun_starts_for_every_physical_deactivation_trigger`, `test_repulse_during_outer_fan_postrun_holds_fan_without_restart`, `test_force_stop_creates_and_honors_inner_fan_deadline` für die Fristlogik beider Lüfter); `HW-32-05` `PASS` belegt nur AUS→EIN→AUS des realen Außenlüfters | Zahlen für Mindest- und Maximalgrenze samt thermischer Begründung der Restwärmeabfuhr; Nachlauf auf realer Hardware (`HW-32-03` `NOT_RUN`; OP „Nachlaufverhalten auf realer Hardware prüfen“ offen) | keine; Unter- und Obergrenze sind verbindlich |
+| `innerFanPostRunMillis` | AT „Innenlüfter und Nachlauf“ („konfigurierbar“; „zulässiger Einstellbereich“ PIN-geschützt, `TBD_COMMISSIONING`); `SAFETY_AND_FAULTS.md` (Innenlüfter je Ursache weiterlaufen, nachlaufen oder aus; Matrix Phase 8B/8C) | Struktur: `0` (kein Nachlauf) ist zulässig; Fristlogik wie oben | Zahlen, falls eine Grenze besteht; fehlerursachenabhängiges Verhalten (Matrix Phase 8B/8C) nicht entschieden | **Ob** der „zulässige Einstellbereich“ eine firmwarefeste Grenze im Sinn von V1 ist und welche Richtung (Obergrenze; Zulässigkeit von `0`) er hat; die SSOT nennt ihn, beziffert ihn aber nicht und nennt ihn nicht „firmwarefest“. GP1 (K3) verlangt `> 0` nur für die Beobachtbarkeit des C1-Laufs, nicht als Grenze |
+| `pulseAccumulatorCapMillis` (nicht im Umfang, abgegrenzter Befund) | AT „Impulsakkumulator“ („feste Obergrenze, darf nicht unbegrenzt wachsen“); AT „Noch offen“ („konkrete Impulsakkumulatorgrenze“) | Struktur: Kappe ≥ Mindest-Ein (`test_i2b_…`); Deckelung im Planner (`creditAccumulator`); Verwerfen bei Fehler und Stop (`SAFETY_AND_FAULTS.md`); Verhalten bei gesperrtem Mindestimpuls (`test_accumulated_minimum_pulse_blocked_at_arming_gate_is_deferred_not_replayed`) | Zahl; Antwort auf die Zuordnungsfrage | siehe A.2 |
+
+### A.2 Offene Zuordnung der Impulsgrenze (Vertragsfrage, keine Empfehlung)
+
+Der Wortlaut „Der Akkumulator besitzt eine feste Obergrenze“ (AT) lässt mindestens drei Lesarten zu, die verschiedene Verträge ergeben:
+
+| Lesart | Folge für Vertrag und Umfang |
+|---|---|
+| L1 | Die Kappe ist selbst eine firmware**feste** Konstante; der Parameter `pulseAccumulatorCapMillis` wäre dann nicht Serviceeinstellung. Das änderte den Parameter- und Persistenzvertrag (Planner-Satz, Schema) und liegt außerhalb von Schnitt 3 und E2 = Option A. |
+| L2 | Die Kappe bleibt Serviceparameter, besitzt aber eine firmwarefeste Obergrenze (und gegebenenfalls Untergrenze) wie die anderen Felder; sie käme in die Tabelle §3.1. |
+| L3 | „fest“ meint nur „begrenzt“ im Sinn von „nicht unbegrenzt wachsend“; die vorhandene Relation Kappe ≥ Mindest-Ein und die Kappe selbst genügen, eine firmwarefeste Grenze im Sinn von V1 entsteht nicht. |
+
+Zuständigkeit: Vertrag #35, Safety-Anteil #36, Entscheid Owner (§3.1). Die Zahl ist in jeder Lesart nur durch die Fachperson festzulegen.
+
+### A.3 Was E1 konkret braucht (Eingabeformat, ohne Werte)
+
+Je Feld aus A.1, getrennt nach Untergrenze und Obergrenze: (1) ob die Grenze besteht (verbindlich oder Ownerfrage laut A.1); (2) der Wert in Millisekunden;
+(3) die Sicherheits- beziehungsweise Betriebsbegründung; (4) die beurteilende Fachperson und das Datum; (5) Verträglichkeit mit den bestehenden Relationen
+(Mindest-Ein ≤ Schaltfenster, Kappe ≥ Mindest-Ein, 2^53), sonst Rückgabe an den Owner (§3.2). Zusätzlich: Entscheid zu A.2 und zur Frage des Innenlüfter-Nachlaufs.
+
+### A.4 Übergreifend fehlend
+
+- Messgestützte Parameterrevision (#34, Klasse C3) und Hardwarenachweise (`HW-33-04`, `HW-32-03`, `HW-R1-C1` `NOT_RUN`); `G-P1`, `G-P2`, `G-T`, `G-C1`, `G-C2` `NOT_GRANTED`.
+- Sicherheitsbeurteilung und Festlegung der Zahlen: qualifizierte erwachsene Fachperson (nicht Agent).
+- Bis E1 und einer ausdrücklichen Umsetzungsfreigabe bleibt Schnitt 3 ungestartet; `IMPLEMENTATION_GO=NOT_REQUESTED`.
