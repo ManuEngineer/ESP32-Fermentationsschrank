@@ -41,7 +41,9 @@ struct PresentationState {
     [[nodiscard]] std::size_t presentedControlFaultCount() const noexcept {
         std::size_t count = 0U;
         for (const auto code : kPresentedControlFaults) {
-            if (controlFaultActive(code)) ++count;
+            if (controlFaultActive(code)) {
+                ++count;
+            }
         }
         return count;
     }
