@@ -69,10 +69,9 @@ Bereits belegte oder zu bewertende technische Punkte (Ergebnis in S2, nicht hier
 
 | Nr. | Gegenstand | Stand |
 |---|---|---|
-| D0-V2 | Freigabe der **exakten Plan-SHA** dieses Plans (Rev. 2). Sie schließt die Zulassung der Charakterisierungs- und Vertragstests auf Anwendungsebene (B2-F4) ein | **offen, nicht erteilt** |
+| D0-V2 | Freigabe der exakten Plan-SHA `d3fde64f5ee918b4ee752c7ae2dd80c60e3ac78c` (Rev. 2) für S0, S1, S2 und S4; schließt die Zulassung der Charakterisierungs- und Vertragstests auf Anwendungsebene (B2-F4) ein | **erteilt (Owner), ausgeführt**; keine C1-Freigabe, keine Umsetzungsfreigabe für S3, G2 oder V1 |
 | Delta-Freigabe | Jedes Softwaredelta (§6) benötigt eine eigene, begründete Freigabe; die Plan-SHA enthält keine | offen, nur bei Bedarf |
 | DV3 | Sensorzyklus und Erkennungsdauer (B2-F3): **fachlich offen**; keine angenommenen Zahlen, keine Lockerung | offen |
-| S0-Ort | Umsetzung des Ü3-Verweisblocks (§8) in #226 oder in der #32-Fortsetzung | eigene kurze Ownerfrage, **unabhängig von D0-V2** |
 | G2 | Aufnahme von V1 in #226 | nur bei erfüllten E1-Voraussetzungen und ausdrücklicher Scopefreigabe |
 
 Entfallen als Ownerfragen (laut Owner-Zustimmung): Geltung von W1/W2/W5 (sie gelten); die technische Vertragsbewertung des Ist-Pfads (Builder/Reviewer, §3); die digitale Bestandsaufnahme W5 (P6, ohne vorgelagerte Entscheidung); die Wahl der Integrationsgrenze
@@ -139,7 +138,7 @@ jeder Vertrags- oder Scope-Änderung; dann wird dem Owner vorgelegt und nichts e
 
 | Schnitt | Inhalt | Art |
 |---|---|---|
-| S0 | **Ü3-/#32-Pfad (Schnitt 4 des Abhängigkeitsplans), nicht Teil des V2-Nachweises:** kompakter Verweisblock in `docs/audits/R1_C1_GP1_DECISION_BASIS.md`, nur Verweise auf Vorhandenes, keine Werte. **Hängt weder von D0-V2 noch von V2-Ergebnissen ab**; ob S0 in #226 oder in der Fortsetzung von #32 umgesetzt wird, ist eine eigene kurze Ownerfrage (§11) | Dokumentation |
+| S0 | **Ü3-/#32-Pfad (Schnitt 4 des Abhängigkeitsplans), nicht Teil des V2-Nachweises:** kompakter Verweisblock in `docs/audits/R1_C1_GP1_DECISION_BASIS.md`, nur Verweise auf Vorhandenes, keine Werte. **Hängt nicht von V2-Ergebnissen ab**; vom Owner auf demselben PR #226 freigegeben und ausgeführt (§5a der Entscheidungsgrundlage) | Dokumentation |
 | S1 | P1–P7 als zusammenhängendes Arbeitspaket; gezielte lokale Läufe der betroffenen Testgruppen; Ergebnis je Aussage getrennt nach (i) Assertion und (ii) Beobachtung | Tests |
 | S2 | Technische Vertragsbewertung durch Builder/Reviewer im bestehenden Befundbericht (Ergebnisabschnitt): je Punkt Nachweislücke / festgestellte Vertragsabweichung / Verweis auf fachliche Beurteilung, begründet mit Vertrags- und Codeankern | Dokumentation |
 | S3 | Nur bei gesondert freigegebenem Delta (§6); sonst entfällt | Implementierung |
@@ -171,13 +170,13 @@ keine neue pauschale Abhängigkeit ein und leitet **aus der Abwesenheit einer Ab
    ablehnen, bis zur `ConfigurationIntegrityFailure` der gesamten Konfiguration (V1-Plan §4.1). Das bereits vorgesehene `planner clear` samt `planner show` = `absent` am C1-Ende (R1-Plan §6.2) wird damit zur **Bedingung für den Übergang zu V1**; die Folge ist als akzeptiert entschieden, nicht neu geöffnet.
 
 **Fehlender dokumentarischer Input für Ü3** (Vorhandenes wird referenziert, nicht neu erarbeitet):
-- *Dokumentarisch, vom Agenten lieferbar (S0, unabhängig von D0-V2):* Die G-P1-Entscheidungsgrundlage führt die laut Abhängigkeitsplan §4 „offen auszuweisenden fachlichen Voraussetzungen“ noch nicht: Verweis auf die Ableitungsregel des Watchdogs (B2(2a),
+- *Dokumentarisch, vom Agenten geliefert (S0, §5a der Entscheidungsgrundlage, unabhängig von den V2-Ergebnissen):* Die G-P1-Entscheidungsgrundlage führte die laut Abhängigkeitsplan §4 „offen auszuweisenden fachlichen Voraussetzungen“ nicht (Stand vor S0): Verweis auf die Ableitungsregel des Watchdogs (B2(2a),
   `ACTUATOR_TIMING.md`; heute steht in Feld 8 nur „eine feste Regeltakt-Konstante nicht gefunden“), auf den Status V1 (nicht erzwungen, Anlage A des V1-Plans) und V2 (Befundbericht Abschnitt 7, dieser Plan) sowie auf die Relationen aus A2. Das ist ein kompakter Verweisblock, keine Werte.
 - *Nicht dokumentarisch, nur Owner/Fachperson:* die Ownerwerte E1–E4 im Rückmeldeformular (§6 der Entscheidungsgrundlage), die Bestätigung des Aufbaus (K8), die Aufbau- und Datenblattbeurteilung.
 
 **Getrennter minimaler Entscheidungsbedarf** (in den vorhandenen Dokumenten und im Handover ausgewiesen):
 - *C1-Restumfang von #32 (Ü3/Ü4):* Ownerwerte E1–E4 und fachliche Qualifikation; externe Aufbaubestätigung und Evidenz durch die Fachperson; später die Reihenfolge gegenüber V1/V2-Deltas (Image-Hash, siehe oben). Der V2-Plan verlangt dafür nichts.
-- *V1/V2-Zweig:* D0-V2 (exakte Plan-SHA), gesonderte Delta-Freigabe nur bei Bedarf, DV3 fachlich, E1/OE1, Impulsgrenze und Innenlüfter-Nachlauf (V1-Plan, Anlage A); M3/M4 außerhalb.
+- *V1/V2-Zweig:* gesonderte Delta-Freigabe nur bei Bedarf, DV3 fachlich, E1/OE1, Impulsgrenze und Innenlüfter-Nachlauf (V1-Plan, Anlage A); M3/M4 außerhalb.
 
 ## 9. Integrationsgrenze von PR #226
 
@@ -204,12 +203,11 @@ Independent Review mit `OPEN_BLOCKERS=0`. Verhindert ein längerfristiger fachli
 
 | Nr. | Gegenstand | Wer | Stand |
 |---|---|---|---|
-| D0-V2 | Freigabe der exakten Plan-SHA dieser Revision | Owner | **nicht erteilt** |
+| D0-V2 | Freigabe der exakten Plan-SHA `d3fde64` für S0/S1/S2/S4 | Owner | **erteilt, ausgeführt** |
 | Delta-Freigabe | M2 oder anderes Delta, nur bei Bedarf und mit eigener Begründung | Owner | offen, bedingt |
 | DV3 | Sensorzyklus und Erkennungsdauer | Owner, Fachperson | fachlich offen |
 | V1 | E1/OE1, Impulsgrenze, Innenlüfter-Nachlauf, Umsetzungsfreigabe Schnitt 3 (E2 = Option A, F1 entschieden) | Owner, Fachperson | offen |
-| S0-Ort | Ü3-Verweisblock in #226 oder in der #32-Fortsetzung | Owner | offen, unabhängig von D0-V2 |
 | G2 | Aufnahme von V1 in #226 | Owner | nur bei erfüllten Voraussetzungen und ausdrücklicher Scopefreigabe |
 | Ü3/Ü4 | Ownerwerte E1–E4, K8, externe Evidenz | Owner, Fachperson | offen, eigener Scope (#32) |
 
-Nach dem Plan-Commit werden Planpfad, exakte Plan-SHA, verbleibende Entscheidungen, geplanter Nachweisumfang, Integrationsgrenze und die kritische-Pfad-Einordnung im Draft-PR ausgewiesen; danach hält der Agent an. Keine Freigabe wird als erfolgt dargestellt.
+**Offene Folgearbeit (keine Umsetzungsfreigabe daraus):** M3 (Anzeige/Ack/Weitergabe der FaultCodes, Befundbericht 8.3) und M4 (unabhängige Überwachung, W5) als eigene Entscheide mit Fachperson; B4 (produktiver Rücksetzpfad, #35/#36); V1 (E1/OE1, Impulsgrenze, Innenlüfter-Nachlauf, Umsetzungsfreigabe Schnitt 3); verbleibende V2-Nachweislücken (Befundbericht 8.5): integrierte Feedback-/Basisprüfung F2, integrierter Ack-Nachweis, integrierter Neustartnachweis, Akkumulator integriert, Integralsperre im Watchdog-Fall, Latenzgröße (C3), Effektivkonfiguration je Profil aus einem an den HEAD gebundenen Build; DV3 fachlich.
