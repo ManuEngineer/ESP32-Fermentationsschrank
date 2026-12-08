@@ -373,3 +373,54 @@ Leistungsfreigabe gesetzt.
 - Erkennung eines ausgefallenen oder blockierten Luefters
 - sichere H-Bruecken-Sequenz fuer die bestaetigte Hardware
 - Verhalten bei Versorgungseinbruch waehrend einer Schaltsequenz
+
+## Beziehungen der offenen Werte (ohne Zahlen)
+
+Eigentum, Parameterstaende und die Beziehungen fuer Sensorqualitaet und
+Thermalschutz stehen in `SENSOR_TUNING_COMMISSIONING.md`
+(„Eigentum, Parameterstände und Beziehungen der #35-Werte“). Fuer die
+Aktorplaner-Werte gelten:
+
+| Beziehung | Quelle |
+|---|---|
+| Der Aktualisierungs-Watchdog wird aus Reglerzyklus, Sensorzyklus und maximaler Softwarelatenz abgeleitet; verlangt ist ein begruendeter Ableitungsnachweis des Werts, nicht automatisch eine zusaetzliche dynamische Relation im Planer | Abschnitt „Aktualisierungs-Watchdog fuer Regelanforderungen“, `SENSOR_TUNING_COMMISSIONING.md` („Messzyklus“); Wirkung im Code-Stand: „Ableitungsregel des Aktualisierungs-Watchdogs“ unten |
+| Mindest-Auszeit und Polaritaetswechsel-Totzeit muessen vor einer neuen Richtung beide erfuellt sein; firmwarefeste Untergrenzen duerfen durch Konfiguration nur verschaerft werden | Akzeptierte Entscheidungen aus Phase 7B, `SPECIFICATION_REVIEW.md` |
+| Mindest-Einschaltzeit ≤ Schaltfenster; Impulsgrenze ≥ Mindest-Einschaltzeit; Quote der Gegenanforderung in (0, 1]; alle Zeiten > 0, ausser dem Innenluefter-Nachlauf (0 = kein Nachlauf ist zulaessig); das Schaltfenster liegt hoechstens im exakt darstellbaren Ganzzahlbereich von `double` | `classifyActuatorPlannerParameters` (strukturelle Gueltigkeit) |
+| Die Nachlaufzeit des Aussenluefters liegt innerhalb firmwarefester Mindest- und Maximalgrenzen und dient der Abfuhr vorhandener Waerme; der Innenluefter-Nachlauf ist konfigurierbar | „Betrieb und Nachlauf“, „Innenluefter und Nachlauf“ |
+
+Konkrete Werte bleiben `TBD_COMMISSIONING`. Die firmwarefesten Grenzen sind
+verbindliche Anforderung; ihre Zahlen legt der Owner fest (Eigentum #35).
+
+### Ableitungsregel des Aktualisierungs-Watchdogs (ohne Zahl)
+
+Die Regel fuehrt die drei Groessen der SSOT (siehe Tabelle oben) und nennt,
+wie jede im Code-Stand wirkt; Stellen und Tests stehen in
+`audits/ISSUE35_SCHNITT2_BEFUNDBERICHT.md`. Sie enthaelt keinen Wert und keine
+neue Anforderung. Der Wert bleibt `TBD_COMMISSIONING`. Nur die **endgueltige,
+messgestuetzte Parameterrevision** folgt nach der Messung von Periode und
+Latenz und wird vom Owner gesetzt (Klasse C3, Endstand Ue8); fruehere Staende
+(`G-P1`, `G-P2`) setzen keine Messung voraus, ihre fachlich begruendeten
+Voraussetzungen bleiben als offen ausgewiesen.
+
+| Groesse (SSOT) | Wirkung im Code-Stand | Beziehung zum Wert |
+|---|---|---|
+| Reglerzyklus | Der Regler hat keinen eigenen Takt; jede Auswertung folgt einer Publikation der Hauptschleife, die wiederum je Schleifendurchlauf erfolgt | Der Wert ist an den Abstand angenommener Auswertungen gebunden (laufende Zeitbasis) |
+| Maximale Softwarelatenz | Zeit zwischen Auswertezeitpunkt und Ankunft im Planer (Ankunftszeitbasis) | Der Wert ist an diese Latenz gebunden; sonst entsteht `StaleOnArrivalWatchdog` im Normalbetrieb |
+| Sensorzyklus | nominal ungefaehr 2 Sekunden (`SENSOR_TUNING_COMMISSIONING.md`); wirkt im Code-Stand ueber das maximale Probenalter der Sensorqualitaet, nicht ueber den Watchdog | Ob er zusaetzlich in die Ableitung eingeht, ist dem Owner vorgelegt und nicht entschieden |
+
+Eine fachliche Obergrenze fuer die Erkennungsdauer ist in der SSOT nicht
+festgelegt; sie ist beim Owner offen (Befundbericht, Abschnitt 5). Der Planer
+prueft weiter nur `> 0` (keine zusaetzliche dynamische Relation).
+
+Einordnung im integrierten Verhalten (Code-Stand, nicht durch einen
+Integrationstest belegt; Befundbericht B2-F2a): Das externe Safety-Gate steht
+in der Prioritaetsordnung des Planers vor dem laufenden Watchdog. Fehlt die
+Publikation, ist das Gate nicht `Allowed` und der Planer weist auf Idle ab,
+ohne dass dabei ein Watchdog-Latch entsteht; der laufende Watchdog loest im
+integrierten Betrieb nur bei nicht angenommenen Auswertungen aus. Fehlende
+Publikation und ausbleibende Hauptschleifenausfuehrung sind verschiedene
+Faelle; eine von der Hauptschleife unabhaengige Ueberwachung ist nicht
+nachgewiesen, der integrierte Watchdog-Fehlernachweis ist nicht erbracht. Ob
+das dem Vertragstext genuegt, ist eine offene fachliche Vertragsbewertung
+(OE2, Owner). Reale Periode und Latenz sind Messgroessen und noch nicht
+erhoben.

@@ -292,6 +292,104 @@ Für Luft/Produkt und Heizen/Kühlen:
 
 Die Messprotokolle werden den Issues #34 und #35 zugeordnet.
 
+## Eigentum, Parameterstände und Beziehungen der #35-Werte
+
+Dieser Abschnitt enthält keine Zahlen und keine Freigabe. Er fasst Zuständigkeiten
+und Beziehungen zusammen; Werte, Grenzen und Status stehen in den jeweiligen
+Fachdokumenten, im Live-Issue beziehungsweise in `ROADMAP.md`.
+
+### Eigentum
+
+- **#35** ist Eigentümer der fachlichen Werte und Grenzen (PI-Sätze, Luft- und
+  Sicherheitsgrenzen, Aktorplaner-Zeiten, Watchdog, Sensorqualität).
+- **#34** führt die Messprotokolle (Offsets, thermische Reihen, Sprungantworten);
+  #35 konsumiert sie und erhebt sie nicht erneut.
+- **#106** besitzt den Producer-/Schema-/Snapshotmechanismus für Aktorplaner-
+  Parameter und legt selbst keine Werte fest. `ServiceConfiguration` ist der
+  kanonische Ort der Planner-Parameter (Issue #106); es gibt keine zweite
+  dauerhafte Parameterquelle. Das compile-time-Trial-Profil sowie `planner set`
+  und `thermal set` sind Übergangswege ohne eigene Wahrheit. Für die
+  Planner-Parameter endet der Übergang mit dem produktiven Producer aus #106
+  und den durch #35 freigegebenen Werten. Ob und wie PI-, Sensorqualitäts- und
+  Thermalschutzwerte einen produktiven Producer erhalten, ist eine offene
+  Integrationsfrage von #106/#35 und hier nicht entschieden.
+- Die Hardware-Kampagnen liegen in #32 (C1) und #33 (C2), Fehlerinjektion und
+  Abnahme in #36/#37. Je Kriterium gibt es genau eine Kampagne mit mehreren
+  Konsumenten.
+
+### Parameterstände
+
+„G-P1-Stand“, „G-P2-Stand“ und „Endstand“ sind Etiketten der bestehenden Gates
+`G-P1` (technisch gültiger Satz für C1 bei stromlosem Leistungspfad), `G-P2`
+(am realen Aufbau begründeter Rahmen für C2) und der Definition of Done von #35
+(messgestützt qualifiziert). Es gibt keine zusätzliche Kampagne und keine
+zusätzliche Freigabestufe; ein Parameterstand ist keine Aktor- oder
+Sicherheitsfreigabe. Frühere Stände setzen keine Messung voraus, ihre fachlich
+begründeten Voraussetzungen bleiben offen ausgewiesen. Erst die endgültige
+Parameterrevision ist messgestützt.
+
+### Beziehungen für Sensorqualität und Thermalschutz (ohne Zahlen)
+
+| Beziehung | Quelle |
+|---|---|
+| Je Luft und Kühlkörper gilt streng: untere Notgrenze < untere Eingriffsgrenze < obere Eingriffsgrenze < obere Notgrenze, alle im Messbereich des Sensors | `validateThermalSafetyLimits` |
+| Trendfenster, Probenalter und Latch-Dauer liegen innerhalb firmwarefester Aussengrenzen; die Latch-Dauer ist nicht kürzer als das maximale Probenalter; die Anstiegsrate des Kühlkörpers ist positiv und innerhalb einer firmwarefesten Aussengrenze | `validateThermalSafetyLimits`, `thermal_safety_supervisor.hpp` |
+| Eingriffs- und Notgrenze werden getrennt begründet und getrennt nachgewiesen | Abschnitt „7. Grenzwerte“, Akzeptanzkriterien #35 |
+
+Prüfpunkte der Parameterbegründung für die Ownerentscheidung (keine Anforderung
+und keine Festlegung): das Probenalter des Thermalschutzes gegenüber der realen
+Evidenzperiode (nominal siehe „Messzyklus“); frühe Luftbegrenzung,
+Sicherheits-Eingriffsgrenze und Plausibilitätsgrenzen der Sensorrollen
+zusammen.
+
+### Evidence-Eigentum je Kriterium
+
+Eine Kampagne je Kriterium, mehrere Konsumenten:
+
+| Kriterium | Eigentümer der Kampagne | Konsumenten |
+|---|---|---|
+| `HW-R1-C1` (Lüfter, Nachlauf, Fail-closed, Leistungspfad stromlos) | #32 | #35 (Bestätigung des G-P1-Stands), #36 |
+| `HW-R1-C2` (begrenzter Peltier-/Leistungspfad, Schutzebene) | #33 | #34, #35 (G-P2-Stand) |
+| thermische Messreihen, Offsets, Sensorpositionen, Referenzmessung | #34 (Messprotokolle) | #35, #36 |
+| Sprungantwort, Sollwerthalten, Überschwingen, Notgrenze | #34 führt die Messprotokolle, #35 konsumiert und verantwortet die Akzeptanz | #36, #37 |
+
+Die Beziehungen der Aktorplaner-Zeiten stehen in `ACTUATOR_TIMING.md`.
+
+## Maschinenanforderungen an die Genauigkeit (Vorschlag)
+
+Die folgenden Entwicklungsziele sind ein **Vorschlag** und keine bestandenen
+Akzeptanzgrenzen. Sie gelten fuer die Maschine und werden aus der Rezeptmatrix in
+`PROGRAMS.md` nur referenziert, nicht pro Rezept dupliziert; offen bleibt unter
+anderem die thermische Produktlast (Eigenerwärmung, z. B. Tempeh) bei der Bewertung
+der Anforderungen. `OPEN_POINTS.md` und `ACCEPTANCE_TESTS.md` fuehren bisher nur die
+Messung von Sensorpositionen und Temperaturverteilung ohne numerisches Ziel; eine
+Abweichung zu einem bestehenden Vertrag wird dem Owner vorgelegt.
+
+| Ziel | Vorschlag | Offen |
+|---|---|---|
+| absolute Produkttemperaturabweichung | höchstens ±1 °C | Messdefinition und Referenz |
+| zeitliche Abweichung im eingeschwungenen Zustand | höchstens ±0,5 °C | Messdefinition festzulegen (Bezugsgrösse, Auswertefenster, Referenz); nicht mit dem Spitze-Spitze-Wert zu verwechseln |
+| Sensorvergleich bei gleicher Referenztemperatur nach Kalibrierung | maximale Differenz 0,3 °C als Ziel | Nachweis nach Kalibrierung je ROM durch #34 |
+| räumliche Temperaturdifferenz im Schrank | möglichst höchstens 2 °C | Sensorpositionen und Messverfahren (#34) |
+
+Die Ziele sind eigene Engineering-Ziele, keine aus der DS18B20-Herstellerangabe
+garantierten Werte und keine lebensmitteltechnischen Schutzgrenzen. #34 liefert die
+Messnachweise, #35 konsumiert sie; es gibt keine separate Messkampagne.
+
+Die Herstellerangabe ist von weiteren Anteilen zu unterscheiden. Geprüft gegen das
+archivierte Datenblatt `references/datasheets/ds18b20.pdf` (Maxim Integrated,
+19-7487, Rev 6, 7/19; die Produktseite war am 2026-12-07 nicht erreichbar, die
+Gleichheit des Stands ist nicht geprüft). Fundstellen: „Electrical Characteristics“,
+Zeile „Thermometer Error t_ERR“: ±0,5 °C im Bereich −10 bis +85 °C, ±1 °C im
+Bereich −30 bis +100 °C und ±2 °C im Bereich −55 bis +125 °C, laut Fussnote als
+3-Sigma-Werte; „General Description“ und Abschnitt zur Temperaturmessung: Auflösung
+9 bis 12 Bit einstellbar (Schritte 0,5 / 0,25 / 0,125 / 0,0625 °C), 12 Bit
+voreingestellt; „Absolute Maximum Ratings“: Betriebsbereich −55 bis +125 °C; der
+Power-on-Wert des Temperaturregisters ist +85 °C. Auflösung ist keine Genauigkeit.
+Systemmessunsicherheit (Einbau, thermischer Kontakt, Leitung), Einbaufehler und die
+Unsicherheit der Referenz stehen nicht im Datenblatt und sind durch Kalibrierung und
+Messung (#34) zu bestimmen.
+
 ## Kaskadenregelung und PID
 
 Release 1 implementiert keine aktive Kaskadenregelung und kein PID-Autotuning.
