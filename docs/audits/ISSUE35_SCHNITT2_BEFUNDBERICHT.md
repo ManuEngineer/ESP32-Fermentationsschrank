@@ -98,7 +98,7 @@ den Satz (Test `test_factory_reset_removes_the_stored_parameters`).
 | Z4 | **Zeitbasis 1 (Ankunft):** Der Planner prüft `jetzt − createdAt ≥ requestWatchdogMillis` ⇒ `StaleOnArrivalWatchdog`. Nach Z2/Z3 misst sie die Latenz zwischen Auswertung und Ankunft im Planner, nicht das Probenalter. | `actuator_planner.cpp:1027–1029`; `temperature_control.cpp:373–374, 579–580` |
 | Z5 | **Zeitbasis 2 (laufend):** `runningWatchdogTripped` vergleicht `jetzt` mit `lastNewRequestAcceptedAtMonotonicMillis` (ersatzweise Episodenstart) nur in der temperaturgeregelten Phase. Die Referenz wird bei **jeder angenommenen neuen Auswertung** auf die Tickzeit gesetzt, **einschließlich der lebenden, aber requestlosen Auswertung** (`NoValidRequest`). | `actuator_planner.cpp:932–944` (Prüfung), `:987–988` und `:1058` (Referenz); Episodenanker `:1232–1236` |
 | Z6 | Der Planner wird je Anwendungstick einmal gerufen (auch ohne neue Auswertung); neue Auswertungen entstehen nur bei frischer Publikation. | `fermentation_application.cpp:2836`, `:2909–2910`; `temperature_control_orchestrator.cpp:417` |
-| Z7 | Die Sensorevidenz des Interlocks ist nur im Tick mit frischer Publikation gültig (`sensorEvidenceValidated = freshPublication`). Eine Freigabe (`Allowed`) setzt in jedem Fall frische Sensorevidenz voraus; ohne sie bleibt die Erlaubnis `Unresolved` (bei laufender Aktivierung zusätzlich `SafetySensorUnavailable`). | `fermentation_application.cpp:2892`; `actuation_interlock.cpp:61–68, 199–209, 429–431`; Standard `actuation_interlock.hpp:76` |
+| Z7 | Die Sensorevidenz des Interlocks ist nur im Tick mit frischer Publikation gültig (`sensorEvidenceValidated = freshPublication`). Eine Freigabe (`Allowed`) setzt in jedem Fall frische Sensorevidenz voraus; ohne sie bleibt die Erlaubnis `Unresolved` (bei laufgebundener Aktivierungsevidenz zusätzlich `SafetySensorUnavailable` im Interlock-Ergebnis; Auswertung in Abschnitt 7.2). | `fermentation_application.cpp:2892`; `actuation_interlock.cpp:61–68, 199–209, 429–431`; Standard `actuation_interlock.hpp:76` |
 | Z10 | **Prioritätsordnung des Planners (#23-Vertrag):** Phase B prüft nacheinander I-1 (Struktur), I-2 (Parameter), **I-3 (externes Safety-Gate: `Unresolved` und `ImmediateStop` weisen auf Idle ab)**, I-4 (gelatchter Watchdog), **I-5 (laufender Watchdog)**, I-6 ff. Das Gate steht **vor** dem laufenden Watchdog; Phase A (Zulassung, setzt die Referenz der laufenden Basis) läuft vor Phase B. | `actuator_planner.cpp:1076–1135`; Tick-Reihenfolge `:1229–1243` |
 | Z11 | Im Repo gibt es keinen Aufruf von `esp_task_wdt_*` in `main/` oder `lib/`. Die lokal erzeugte, nicht versionierte `sdkconfig` enthält `CONFIG_ESP_TASK_WDT_EN=y`, Zeitlimit 5 s, Idle-Task-Prüfung beider Kerne, `PANIC` nicht gesetzt; `sdkconfig.defaults*` setzen nichts davon. Ob und wie diese Konfiguration eine blockierte Hauptschleife erkennt oder beantwortet, ist hier nicht untersucht. | Suche in `main/`, `lib/`; `sdkconfig` (lokal) |
 | Z8 | Der Regler hat **keinen eigenen Zyklus und unterdrückt keine Auswertung**: Jede Auswertung mit gültigen Eingaben erzeugt eine neue `ControlRequest` mit fortlaufender Sequenz (`nextRequestSequence_` wird bei jedem Request erhöht, auch bei Idle/Aus); die Zeitstempel kommen aus der Publikation. Eine zweite Auswertung vor dem Verbrauch durch den Planner wird als ungültig abgewiesen; im Anwendungstick folgt auf jede Auswertung derselbe Tick des Planners. | `temperature_control.cpp:373–384, 579–596`; `temperature_control_orchestrator.cpp:322–331, 391–417`; `fermentation_application.cpp:2836–2839, 2909–2910` |
@@ -240,45 +240,57 @@ vorhandenen Codes, nicht ihre Eignung für den bestromten Betrieb.
 - Keine neue `ACCEPTANCE_TESTS`-Zeile: Neue IDs entstehen erst nach
   Festlegung (V1) beziehungsweise Befund (V2) (Plan B3).
 
-## 7. Eingrenzung OE2/V2 (Nachtrag 2026-12-08, Dokumentations- und Code-Leseebene)
+## 7. Eingrenzung OE2/V2 (Nachtrag 2026-12-08, Korrektur nach Review von `59d5144`; Dokumentations- und Code-Leseebene)
 
 Der Nachtrag grenzt die offene Vertragsbewertung ein. Er führt **keine neuen Tests** aus, wiederholt keine bereits ausgeführten Tests (Abschnitt 4),
-nimmt **keine Schutzarchitektur** vorweg und schlägt weder ein Softwaredelta noch eine Zahl vor. Die Sicherheitsbewertung liegt bei einer qualifizierten
-erwachsenen Fachperson.
+nimmt **keine Schutzarchitektur** vorweg und schlägt weder ein Softwaredelta noch einen neuen Fehlerpfad noch eine Zahl vor. Er lockert keinen Vertrag und
+keinen Scope. Die fachliche Sicherheitsbewertung liegt bei einer qualifizierten erwachsenen Fachperson.
 
-### 7.1 Bestehende Anforderungen (Quelle: `ACTUATOR_TIMING.md`, „Aktualisierungs-Watchdog fuer Regelanforderungen“; `SYSTEM_SAFETY_AND_RECOVERY.md`, „Software-Watchdogs“)
+### 7.1 Bestehende Anforderungen (verbindlich geführt)
 
 | Nr. | Anforderung | Quelle |
 |---|---|---|
-| W1 | Bleibt innerhalb des Watchdog-Zeitraums eine neue gültige Regelanforderung aus: Peltier sicher aus, Brücke deaktivieren, Außenlüfter-Nachlauf, Innenlüfter nach Fehlerstrategie, Akkumulator verwerfen, Integralanteil sperren, **Fehler erzeugen und protokollieren** | AT |
-| W2 | Die letzte Anforderung ist keine dauerhafte Ersatzanforderung; kein automatischer Neustart als erste Reaktion; eine neue Anforderung löscht den Fehler nicht still (nur expliziter #23-Reset mit frischer Evidenz) | AT; `SAFETY_AND_FAULTS.md` (`ActuatorRequestWatchdog` → `BlockedImmediateStop`) |
-| W3 | Der Watchdog wird in einer von der PI-Berechnung getrennten Aktorlogik ausgewertet; ein blockierter Webserver oder fehlendes WLAN löst ihn nicht aus, solange die lokale Regelaufgabe arbeitet | AT |
-| W4 | Der Zeitraum wird aus Reglerzyklus, Sensorzyklus und maximaler Softwarelatenz abgeleitet | AT; Ableitungsregel (ohne Zahl) dort |
-| W5 | Getrennt überwacht werden mindestens Sensorerfassung, Regelaufgabe, Sicherheits-/Fehleraufgabe, **Aktoranforderungs-Watchdog**, Persistenzaufgabe und **Hauptsystem beziehungsweise Task-Watchdog** | `SYSTEM_SAFETY_AND_RECOVERY.md` |
-| W6 | „Konkrete Watchdog-Zeiten und Neustartzählergrenzen für spätere Hardware-/Betriebsverträge“ sind als E5/Future geführt, **nicht #24-R1** | `SYSTEM_SAFETY_AND_RECOVERY.md`, Liste „Noch offen“ |
+| W1 | Bleibt innerhalb des Watchdog-Zeitraums eine neue gültige Regelanforderung aus: Peltier sicher aus, Brücke deaktivieren, Außenlüfter-Nachlauf, Innenlüfter nach Fehlerstrategie, Akkumulator verwerfen, Integralanteil sperren, **Fehler erzeugen und protokollieren** | `ACTUATOR_TIMING.md`, „Aktualisierungs-Watchdog fuer Regelanforderungen“ |
+| W2 | Die letzte Anforderung ist keine dauerhafte Ersatzanforderung; kein automatischer Neustart als erste Reaktion; eine neue Anforderung löscht den Fehler nicht still (nur expliziter #23-Reset mit frischer Evidenz). Diagnose und Reset: `ActuatorRequestWatchdog` → `BlockedImmediateStop`, Ack löscht nicht, Reboot verliert nur den RAM-Latch; aktive Ursachen bleiben in der endlichen FaultCode-Maske nachvollziehbar; persistentes Journal ist Future und kein Gate | `ACTUATOR_TIMING.md` (ebd.); `SAFETY_AND_FAULTS.md` („Verbindliche R1-FaultCode- und Lifecycle-Matrix“ und Eingangsabschnitt) |
+| W3 | Der Watchdog wird in einer von der PI-Berechnung getrennten Aktorlogik ausgewertet; ein blockierter Webserver oder fehlendes WLAN löst ihn nicht aus, solange die lokale Regelaufgabe arbeitet | `ACTUATOR_TIMING.md` (ebd.) |
+| W4 | Der Zeitraum wird aus Reglerzyklus, Sensorzyklus und maximaler Softwarelatenz abgeleitet | `ACTUATOR_TIMING.md` (ebd.), Ableitungsregel (ohne Zahl) dort |
+| W5 | **Verbindlich:** Mindestens getrennt überwacht werden Sensorerfassung, Regelaufgabe, Sicherheits-/Fehleraufgabe, Aktoranforderungs-Watchdog, Persistenzaufgabe (soweit lauf-kritisch) und Hauptsystem beziehungsweise Task-Watchdog | `SYSTEM_SAFETY_AND_RECOVERY.md`, Abschnitt „Software-Watchdogs und kein automatischer Neustart in #24-R1“, „Getrennte Ueberwachung“ |
+| W6 | Der Future-Eintrag E5 betrifft **konkrete Watchdog-Zeiten und Neustartzählergrenzen** für spätere Hardware-/Betriebsverträge, nicht die Überwachung selbst und nicht automatisch deren Pflicht oder Nachweis | `SYSTEM_SAFETY_AND_RECOVERY.md`, Liste „Noch offen“ |
 
-### 7.2 Nachgewiesene Softwareeigenschaften (aus Abschnitt 3 und vorhandenen Tests, nicht neu ausgeführt)
+W5 bleibt damit eine bestehende, verbindliche Anforderung. W6 nimmt sie weder aus Release 1 noch lockert sie; Umsetzung und Nachweis der Überwachung sind offen (7.3).
 
-- Planner-Ebene: Watchdog-Latch (`ImmediateStop`), explizit zu löschen, Heartbeat nur bei angenommenen Auswertungen (B2-F1, B2-F2). Latch/`ImmediateStop` (W2: kein stilles Löschen) sind auf Planner- und Interlock-Ebene durch Tests belegt (B2-F4); die einzelnen Teilschritte von W1 (Nachlauf, Akkumulator, Integralanteil) wurden hier nicht einzeln gegen die Watchdog-Auslösung geprüft.
-- Integriert, aus der Code-Reihenfolge gelesen (B2-F2a): Fehlende Publikation führt über das Gate zu Idle ohne Watchdog-Latch. Bei verlangter Aktivierung ohne frische Sensorevidenz beobachtet der Interlock zusätzlich `SafetySensorUnavailable` (`actuation_interlock.cpp:199–209`); das ist ein **anderer** Fehlercode als `ActuatorRequestWatchdog`.
-- Ob dieser Fehler im Normalbetrieb **ohne** verlangte Aktivierung (laufender Lauf, Publikation fällt aus) ebenfalls entsteht, oder nur das Gate `Unresolved` bleibt, ist in Z7 als Bedingung `gateNeedsSensorEvidence` angelegt und hier nicht über einen Integrationstest belegt.
+### 7.2 Nachgewiesene Codeeigenschaften und nicht geprüfte Integrationsevidenz
+
+**Aus dem Code gelesen (`FermentationApplication::tickControlChain()`, `fermentation_application.cpp:2806–2909`, und `ActuationInterlock::evaluate`, `actuation_interlock.cpp:199–224`):**
+
+- `sensorEvidenceValidated` ist je Tick gleich „frische Publikation in diesem Tick“. Die Aktivierungsevidenz ist **nicht** eine einzelne Benutzeraktion, sondern **laufgebunden**: `explicitActivationRequested` ist `activationLive`, das heißt eine beim Fresh-Start-Handoff gesetzte Aktivierung (`:371–375`), die an die aktive Run-Id und einen temperaturgeregelten Prozesszustand gebunden ist und beim Verlassen dieses Zustands in jedem Tick zurückgesetzt wird (`:2828–2834`). Sie bleibt also während des gesamten laufenden Fresh-Start-Laufs wahr, nicht nur im Moment des Startbefehls.
+- Daraus folgt für einen laufenden Fresh-Start-Lauf ohne frische Publikation im Tick: `hasFreshSensorEvidence` ist falsch, der Interlock beobachtet `SafetySensorUnavailable`, und die Permission bleibt `Unresolved`; der Planner weist über das Gate auf Idle ab (B2-F2a, 1.). Für einen Lauf **ohne** laufgebundene Aktivierungsevidenz (zum Beispiel nach Recovery ohne neue Aktivierung) ist `gateNeedsSensorEvidence` falsch; `SafetySensorUnavailable` entsteht dort nur über `sensorPointerIsInvalid`, die Permission ist ohnehin nicht `Allowed`.
+- **Der Interlock-`faultCode` wird im Anwendungstick nicht weitergegeben:** `tickControlChain` übernimmt nur `evaluate(evidence).permission` (`:2908`). Weder `SafetySensorUnavailable` noch `ActuatorRequestWatchdog` aus dem Interlock-Ergebnis erreichen dort `requireService`/Präsentationszustand; dorthin führt in diesem Tick nur `TemperatureSafetyLimit` bei gelatchtem Thermalschutz (`:2900–2905`). Beobachtbar bleiben Gate-Permission, Planner-Status und Grund sowie `watchdogFaultActive` in der Diagnosebeobachtung (`recordActuationObservation`, `:2910–2932`) und der Latch im Planner (`latchedWatchdogFault`), den der Interlock bei der nächsten Auswertung als `ActuatorRequestWatchdog` beobachtet.
+- Planner-Ebene: Watchdog-Latch (`ImmediateStop`), explizit zu löschen, Heartbeat nur bei angenommenen Auswertungen (B2-F1, B2-F2). Latch und Reset sind auf Planner- und Interlock-Ebene durch vorhandene Tests belegt (B2-F4).
+
+**Nicht geprüft (keine Integrationsevidenz, keine zusätzliche Testkampagne):**
+
+- Die einzelnen Teilschritte von W1 (Nachlauf, Akkumulator, Integralanteil) gegen eine **Watchdog-Auslösung in der integrierten Kette**; kein Anwendungstest löst den Watchdog aus (B2-F4).
+- Ob der Fehler im integrierten Pfad **protokolliert** im Sinn von W1/W2 ist: Der Vertrag führt die FaultCode-Maske als nachvollziehbare Ursache und das Journal als Future (W2). Wie die Anwendung die Interlock-Maske sichtbar hält, ist hier nur insoweit gelesen, wie oben beschrieben; eine Bewertung gegen den Vertrag ist nicht vorgenommen.
+- Das Verhalten der Hauptschleife selbst bei Blockade und jede Task-Überwachung (Z11).
 
 ### 7.3 Anforderung gegen Evidenz
 
 | Nr. | Stand |
 |---|---|
-| W1 | Latch auf Planner-Ebene belegt, Teilschritte nicht einzeln geprüft; integrierte Kette für den Watchdog-Auslöser **nicht** belegt (B2-F4). Für den Ausfall der Publikation entsteht der Peltier-Aus-Zustand über Gate/Idle, nicht über den Watchdog; „Fehler erzeugen und **protokollieren**“ ist für diesen Pfad nicht untersucht |
-| W2 | Latch und Reset auf Planner-/Interlock-Ebene belegt |
-| W3 | Auswertung getrennt von der PI-Berechnung (Planner) belegt; Einfluss langsamer Schleifenarbeit (Anzeige, Netzwerk, Web) auf die Zeitbasen ist unbekannt (B2-F5, Messgröße C3) |
+| W1 | Latch auf Planner-Ebene belegt, Teilschritte nicht einzeln geprüft. Integrierte Kette für den Watchdog-Auslöser nicht belegt (B2-F4). Bei ausbleibender Publikation entsteht der Peltier-Aus-Zustand über Gate/Idle mit dem Interlock-Code `SafetySensorUnavailable` (Anwendungstick verwirft den Code, 7.2), nicht über den Watchdog |
+| W2 | Latch, Reset und kein stilles Löschen auf Planner-/Interlock-Ebene belegt; Weitergabe des Interlock-Codes im Anwendungstick siehe 7.2 |
+| W3 | Auswertung getrennt von der PI-Berechnung (Planner) belegt; Einfluss langsamer Schleifenarbeit (Anzeige, Netzwerk, Web) auf die Zeitbasen unbekannt (B2-F5, Messgröße C3) |
 | W4 | Ableitungsregel dokumentiert; Rolle des Sensorzyklus offen (B2-F3); fachliche Erkennungsdauer nicht festgelegt |
-| W5 | Aktoranforderungs-Watchdog vorhanden; für **Hauptsystem/Task-Watchdog** kein Aufruf im Repo (Z11), lokal erzeugte `sdkconfig` nicht versioniert und nicht untersucht |
-| W6 | Liegt im Vertragstext selbst als Future-Eintrag vor |
+| W5 | Aktoranforderungs-Watchdog vorhanden. Für Hauptsystem/Task-Watchdog im Repo kein Aufruf (Z11); lokal erzeugte `sdkconfig` nicht versioniert und nicht untersucht. **Umsetzung und Nachweis offen**, die Anforderung gilt |
+| W6 | Betrifft nur Zeiten und Zählergrenzen; keine Aussage zu W5 |
 
 ### 7.4 Verbleibender Entscheidungsbedarf (Owner, keine Empfehlung)
 
-1. **Erfüllungsmaßstab W1:** Genügt für den Ausfall der Publikation die Sperrung über Gate/Idle (mit `SafetySensorUnavailable` bei verlangter Aktivierung), oder verlangt der Vertragstext ausdrücklich den Watchdog-Fehler (`ActuatorRequestWatchdog`) auch in diesem Fall? Das entscheidet, ob B2(3) einen Befund begründet.
-2. **Reichweite W5/W6 für Release 1:** Ist die von der Hauptschleife unabhängige Überwachung (Task-Watchdog) eine Release-1-Anforderung, oder gilt sie nach W6 als Future/E5 und die heutige Lage als akzeptiert? Die Aussage in `SYSTEM_SAFETY_AND_RECOVERY.md` ist nicht eindeutig zwischen „getrennt zu überwachen“ (W5) und „konkrete Zeiten Future“ (W6).
+Die **Existenz** der Anforderungen W1, W2 und W5 steht nicht zur Entscheidung. Offen ist ihre **Erfüllung** durch den integrierten Pfad:
+
+1. **W1/W2 – Vertragserfüllung des integrierten Pfads:** Genügt der beschriebene Pfad (Gate/Idle mit `SafetySensorUnavailable` als Interlock-Code bei ausbleibender Publikation; `ActuatorRequestWatchdog` als Planner-Latch und Interlock-Code bei nicht angenommenen Auswertungen; Weitergabe nur von Permission und Beobachtung im Anwendungstick) den Verträgen „Fehler erzeugen und protokollieren“, FaultCode-Matrix, Ack/Reset und „Journal ist Future“? Welche Bedeutung der unterschiedliche Fehlercode im Vertrag hat, ist eine fachliche Vertragsbewertung (OE2). Eine Festlegung auf einen neuen Fehlerpfad oder eine Schutzarchitektur erfolgt hier nicht; eine Vertragsänderung wäre ein gesonderter, begründeter Ownerentscheid.
+2. **W5 – Umsetzung und Nachweis der unabhängigen Überwachung** (Hauptsystem/Task-Watchdog): Wann und in welchem Schnitt Umsetzung und Nachweis erfolgen, ist offen; die Anforderung gilt unverändert.
 3. **Erkennungsdauer, Rolle des Sensorzyklus, Anwendungstest:** unverändert Abschnitt 5, Punkte 1–3. Die Entscheidung F1 aus PR #225 nimmt keinen V2-Anwendungstest vorweg.
-4. **Protokollierung:** Ob und wo „Fehler erzeugen und protokollieren“ für die Gate-Sperrung gilt, ist offen und nicht untersucht.
 
 Verbleibende Nachweislücken (B2-F4, B2-F5, Z11) bleiben unverändert; V2 bleibt ein separater, offener Befund.
