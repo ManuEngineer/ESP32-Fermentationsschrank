@@ -403,9 +403,98 @@ erklärt die Werte. Die versionierten `sdkconfig.defaults` und
 
 Das ist eine digitale Bestandsaufnahme. Sie sagt nichts über Eignung oder Zielverhalten; die unabhängige Überwachung bleibt ein ausdrücklich offener Punkt (W5 gilt unverändert; Umsetzung und Nachweis offen).
 
-### 8.5 Verbleibend (kein Stopp, kein Delta beantragt)
+### 8.5 Verbleibend zum Abschluss von PR #226
+
+Dieser Abschnitt dokumentiert den damaligen Stand. Die digitale Umsetzung
+des Anzeige- und Ack-Befunds für beide Codes steht in §9.
 
 - **Nachweislücken / Restnachweise:** Akkumulator im integrierten Aufbau; Kette Planner-Feedback → Integralsperre im Watchdog-Fall; Feedback `Rejected` und unveränderte laufende Basis bei F2 in der Kette; Ack in der Anwendung (erst nach Umsetzung der Ack-Semantik prüfbar) und erneuter Boot nach Trip integriert; Nachvollziehbarkeit der Ursache im Anwendungspfad (F1 und F3); Latenzgröße R-a (C3); W5 (Task-Überwachung; profilgebundene Effektivkonfiguration für PR #226 in §8.4 referenziert).
 - **Festgestellte Vertragsabweichung:** eine, siehe 8.3 (Anzeige-, Ack- und Nachvollziehbarkeitssemantik der FaultCode-Matrix für `SafetySensorUnavailable` und `ActuatorRequestWatchdog` im Anwendungspfad nicht umgesetzt). Keine Abweichung bei Gate, Peltier AUS, Außenlüfter-Nachlauf und Latch/Reset-Verhalten im gezeigten Umfang. Eine Änderung eines Vertrags oder Fehlerpfads wäre ein gesonderter, begründeter Entscheid; es wird keiner vorweggenommen.
 - **Delta:** keines beantragt. Die im V2-Plan vorgesehene minimale Variante M2 (lesende Projektion des bereits berechneten Interlock-Codes in die vorhandene Diagnosebeobachtung) würde die Beobachtbarkeit schließen, bräuchte eine gesonderte Freigabe, änderte das Image (Hash, `G-T`) und gälte **nicht** als vollständige Vertragserfüllung (Anzeige/Ack bleiben offen). Anzeige und Ack sind M3, M4 die unabhängige Überwachung; beide sind ausgegrenzt und bleiben offene Klasse-A-Punkte.
 - **Fachperson:** Eignung der unabhängigen Überwachung, Sicherheitsangemessenheit der Reaktionen, Erkennungsdauer, Innenlüfter-Fehlerstrategie, reale Brückenwirkung.
+
+
+## 9. M3 – digitale FaultCode-Integration
+
+[Draft #227](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/pull/227),
+Ownerfreigabe des [Plans Rev. 2](../tasks/issue-35-r1-faultcode-presentation-plan.md)
+auf `0404c789c1c46f114deaaf977ebb9fc9a1a7c404`. Der Builder legt die Umsetzung
+zum Independent Review vor.
+
+- **Ursachen:** Der Interlock gibt seine bereits berechnete Maske an die
+  Anwendung weiter. Die Beobachtung ergänzt im Auslösetick das Watchdog-Bit
+  aus dem bereits gesetzten Planner-Latch. Das Gate-Feld bleibt das Urteil
+  vor dem Planner. Die lokale Statusseite zeigt beide aktiven Codes separat.
+  In der Diagnoseseite bleiben ihre Ursachen und Ack-Zustände nachvollziehbar.
+- **Quittierung:** Nur die aktive, am getroffenen Ziel erfolgreich
+  dargestellte Episode kann quittiert werden. Der bestehende Render-Key
+  bestätigt das Ziel. Die Anwendung prüft die Episode erneut unter dem
+  Serializer. Die Episoden und der Ack-Zustand werden in festen RAM-Feldern
+  geführt. Beobachteter Wegfall oder fehlende Beobachtung beenden die Episode,
+  auch zwischen zwei UI-Refreshs. Lifecycle, Gate, Planner-Latch und
+  Persistenz bleiben durch Ack unberührt.
+- **Trial-Diagnose des neuen Softwarestands:** `a` trägt das bisherige
+  Alter in Millisekunden, `f` ist die vierstellige Hex-Maske
+  (`0x0020` Sensor, `0x0040` Watchdog). Die beiden 256-B-Puffer nehmen
+  auch die Maximalzeilen mit NUL vollständig auf (Zustand 255 B und Detail
+  252 B ohne NUL). Das historische C1-Image und seine Zeilen behalten ihre
+  eigene Artefaktbindung und das damalige Format.
+
+### 9.1 Gezielte Nachweise
+
+Geprüfter Produkt- und Teststand `bcdaa46d98ca105766a0af47a5f26348b7814c22`.
+Die [Akzeptanzzeilen SIM-35-05 bis SIM-35-07](../ACCEPTANCE_TESTS.md)
+verknüpfen den Nachweis mit den produktiven Pfaden.
+
+- **Host, 509/509 Fälle in neun Suiten.** `pio test -e native` mit
+  den Filtern `test_actuation_interlock`, `test_r1_control_chain_integration`,
+  `test_fermentation_ui_models`, `test_local_touch_ui`,
+  `test_renderer_boundary`, `test_ui_steady_state_allocations`,
+  `test_r1_trial_profile_and_commands`, `test_web_application_routes`
+  und `test_press_dispatcher`. Die Host-Kette weist F1–F4,
+  gleichzeitige Ursachen, getrenntes Ack, unveränderte Persistenz- und
+  Sink-Aufrufe durch Ack sowie einen fail-closed Host-Neustart nach.
+  Im produktiven Touch-Pfad scheitert der Quittierungsversuch bei neuer
+  Episode im Snapshot bis zur erfolgreichen Darstellung und neuen
+  Druckkante. Zwei aktive Zeilen haben im stabilen UI-Schritt null
+  Allokationen und keinen Redraw.
+- **Layout:** Versioniertes Host-LVGL-Replay aus
+  [#222](issue222/EVIDENCE.md) mit dem erweiterten Textinventar:
+  1872 feste Texte, darunter die neuen Status- und Diagnosezeilen in
+  DE/EN/ES, sowie die bestehenden Raster-, Renderfehler- und
+  Steady-State-Prüfungen bestanden.
+
+### 9.2 Gezielter Ressourcenvergleich
+
+Lokale ESP-IDF-v6.1-Builds auf Produktstand `bcdaa46` mit
+`scripts/build_esp_idf_profiles.py release` und `scripts/build_r1_control_trial.py`.
+Vergleich mit dem #226-Release aus §8.4 und mit dem gebundenen
+[#224-Trial-Artefakt](R1_C1_GATE_PACKAGE.md#1-artefaktbindung-builder-nachweis-nicht-geflasht).
+Die effektive `sdkconfig` stimmt je Vergleichspaar bytegleich überein.
+Flash, DRAM und IRAM stammen aus `esp_idf_size --format json2` auf den Map-Dateien.
+Die neuen lokalen Builds dienen dem Ressourcenvergleich.
+
+| Größe in B | Release Basis → M3 | Trial Basis → M3 |
+|---|---:|---:|
+| App-Datei | 1 828 464 → 1 831 216 (+2 752) | 1 859 632 → 1 862 480 (+2 848) |
+| Flash gesamt | 1 828 340 → 1 831 096 (+2 756) | 1 859 508 → 1 862 360 (+2 852) |
+| DRAM statisch | 93 495 → 93 495 | 94 015 → 94 015 |
+| IRAM | 101 991 → 101 991 | 104 963 → 104 963 |
+
+DWARF-Zielgrößen beider Profile: `ActuationObservation` 120 → 120 B
+(Vertrag ≤ 192 B), `ControlChain::Diagnosis` 176 → 176 B und
+`ControlChain` 1216 → 1216 B (einmal je Kette im Heap).
+Die statischen Trial-Zeilenpuffer bleiben bei zweimal 256 B.
+`PresentationState` wächst von 6 auf 20 B. `FermentationApplication`
+wächst von 3680 auf 3728 B, `ScreenRenderKey` von 200 auf 208 B und
+`UiRenderGate` von 1168 auf 1200 B. Application und Render-Gate liegen
+im `app_main`-Stackrahmen.
+
+Die Xtensa-`entry`-Rahmen aus dem ELF ergeben für `app_main` 8992 → 9072 B
+(Release) und 9232 → 9312 B (Trial), für `processWorkspaceTouch` in
+beiden Profilen 2576 → 2592 B und für `updateProductUi` 848 → 848 B.
+Die Trial-Funktion `Harness::logStatus` wächst von 688 auf 704 B.
+Die Rahmenwerte sind Einzelgrößen, keine gemessene Stackreserve.
+Ressourcenverhalten am Gerät, C1 und Pre-Ready sind `NOT_RUN`.
+`ACTUATOR_RELEASE=NO`, `C2=BLOCKED`. M4, B4, V1 und die fachliche
+Eignungsbeurteilung bleiben offen.
