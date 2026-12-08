@@ -227,7 +227,7 @@ vorhandenen Codes, nicht ihre Eignung für den bestromten Betrieb.
 4. **Vertragsbewertung (OE2):** Genügt das integrierte Verhalten (fehlende
    Publikation ⇒ Gate/Idle ohne Watchdog-Latch; Hauptschleifenausfall ohne
    nachgewiesene unabhängige Überwachung) dem Vertragstext des
-   Aktualisierungs-Watchdogs? Offen geführt, ohne Softwaredelta vorwegzunehmen.
+   Aktualisierungs-Watchdogs? Offen geführt, ohne Softwaredelta vorwegzunehmen. Eingrenzung des Entscheidungsbedarfs: Abschnitt 7.
 5. **OE1/OE2 unverändert:** Zahlen der firmwarefesten Grenzen (V1) und ein
    etwaiges Softwaredelta (V2) nur durch den Owner.
 
@@ -239,3 +239,46 @@ vorhandenen Codes, nicht ihre Eignung für den bestromten Betrieb.
   B1-F2 und B1-F4 sind seine Eingaben.
 - Keine neue `ACCEPTANCE_TESTS`-Zeile: Neue IDs entstehen erst nach
   Festlegung (V1) beziehungsweise Befund (V2) (Plan B3).
+
+## 7. Eingrenzung OE2/V2 (Nachtrag 2026-12-08, Dokumentations- und Code-Leseebene)
+
+Der Nachtrag grenzt die offene Vertragsbewertung ein. Er führt **keine neuen Tests** aus, wiederholt keine bereits ausgeführten Tests (Abschnitt 4),
+nimmt **keine Schutzarchitektur** vorweg und schlägt weder ein Softwaredelta noch eine Zahl vor. Die Sicherheitsbewertung liegt bei einer qualifizierten
+erwachsenen Fachperson.
+
+### 7.1 Bestehende Anforderungen (Quelle: `ACTUATOR_TIMING.md`, „Aktualisierungs-Watchdog fuer Regelanforderungen“; `SYSTEM_SAFETY_AND_RECOVERY.md`, „Software-Watchdogs“)
+
+| Nr. | Anforderung | Quelle |
+|---|---|---|
+| W1 | Bleibt innerhalb des Watchdog-Zeitraums eine neue gültige Regelanforderung aus: Peltier sicher aus, Brücke deaktivieren, Außenlüfter-Nachlauf, Innenlüfter nach Fehlerstrategie, Akkumulator verwerfen, Integralanteil sperren, **Fehler erzeugen und protokollieren** | AT |
+| W2 | Die letzte Anforderung ist keine dauerhafte Ersatzanforderung; kein automatischer Neustart als erste Reaktion; eine neue Anforderung löscht den Fehler nicht still (nur expliziter #23-Reset mit frischer Evidenz) | AT; `SAFETY_AND_FAULTS.md` (`ActuatorRequestWatchdog` → `BlockedImmediateStop`) |
+| W3 | Der Watchdog wird in einer von der PI-Berechnung getrennten Aktorlogik ausgewertet; ein blockierter Webserver oder fehlendes WLAN löst ihn nicht aus, solange die lokale Regelaufgabe arbeitet | AT |
+| W4 | Der Zeitraum wird aus Reglerzyklus, Sensorzyklus und maximaler Softwarelatenz abgeleitet | AT; Ableitungsregel (ohne Zahl) dort |
+| W5 | Getrennt überwacht werden mindestens Sensorerfassung, Regelaufgabe, Sicherheits-/Fehleraufgabe, **Aktoranforderungs-Watchdog**, Persistenzaufgabe und **Hauptsystem beziehungsweise Task-Watchdog** | `SYSTEM_SAFETY_AND_RECOVERY.md` |
+| W6 | „Konkrete Watchdog-Zeiten und Neustartzählergrenzen für spätere Hardware-/Betriebsverträge“ sind als E5/Future geführt, **nicht #24-R1** | `SYSTEM_SAFETY_AND_RECOVERY.md`, Liste „Noch offen“ |
+
+### 7.2 Nachgewiesene Softwareeigenschaften (aus Abschnitt 3 und vorhandenen Tests, nicht neu ausgeführt)
+
+- Planner-Ebene: Watchdog-Latch (`ImmediateStop`), explizit zu löschen, Heartbeat nur bei angenommenen Auswertungen (B2-F1, B2-F2). Latch/`ImmediateStop` (W2: kein stilles Löschen) sind auf Planner- und Interlock-Ebene durch Tests belegt (B2-F4); die einzelnen Teilschritte von W1 (Nachlauf, Akkumulator, Integralanteil) wurden hier nicht einzeln gegen die Watchdog-Auslösung geprüft.
+- Integriert, aus der Code-Reihenfolge gelesen (B2-F2a): Fehlende Publikation führt über das Gate zu Idle ohne Watchdog-Latch. Bei verlangter Aktivierung ohne frische Sensorevidenz beobachtet der Interlock zusätzlich `SafetySensorUnavailable` (`actuation_interlock.cpp:199–209`); das ist ein **anderer** Fehlercode als `ActuatorRequestWatchdog`.
+- Ob dieser Fehler im Normalbetrieb **ohne** verlangte Aktivierung (laufender Lauf, Publikation fällt aus) ebenfalls entsteht, oder nur das Gate `Unresolved` bleibt, ist in Z7 als Bedingung `gateNeedsSensorEvidence` angelegt und hier nicht über einen Integrationstest belegt.
+
+### 7.3 Anforderung gegen Evidenz
+
+| Nr. | Stand |
+|---|---|
+| W1 | Latch auf Planner-Ebene belegt, Teilschritte nicht einzeln geprüft; integrierte Kette für den Watchdog-Auslöser **nicht** belegt (B2-F4). Für den Ausfall der Publikation entsteht der Peltier-Aus-Zustand über Gate/Idle, nicht über den Watchdog; „Fehler erzeugen und **protokollieren**“ ist für diesen Pfad nicht untersucht |
+| W2 | Latch und Reset auf Planner-/Interlock-Ebene belegt |
+| W3 | Auswertung getrennt von der PI-Berechnung (Planner) belegt; Einfluss langsamer Schleifenarbeit (Anzeige, Netzwerk, Web) auf die Zeitbasen ist unbekannt (B2-F5, Messgröße C3) |
+| W4 | Ableitungsregel dokumentiert; Rolle des Sensorzyklus offen (B2-F3); fachliche Erkennungsdauer nicht festgelegt |
+| W5 | Aktoranforderungs-Watchdog vorhanden; für **Hauptsystem/Task-Watchdog** kein Aufruf im Repo (Z11), lokal erzeugte `sdkconfig` nicht versioniert und nicht untersucht |
+| W6 | Liegt im Vertragstext selbst als Future-Eintrag vor |
+
+### 7.4 Verbleibender Entscheidungsbedarf (Owner, keine Empfehlung)
+
+1. **Erfüllungsmaßstab W1:** Genügt für den Ausfall der Publikation die Sperrung über Gate/Idle (mit `SafetySensorUnavailable` bei verlangter Aktivierung), oder verlangt der Vertragstext ausdrücklich den Watchdog-Fehler (`ActuatorRequestWatchdog`) auch in diesem Fall? Das entscheidet, ob B2(3) einen Befund begründet.
+2. **Reichweite W5/W6 für Release 1:** Ist die von der Hauptschleife unabhängige Überwachung (Task-Watchdog) eine Release-1-Anforderung, oder gilt sie nach W6 als Future/E5 und die heutige Lage als akzeptiert? Die Aussage in `SYSTEM_SAFETY_AND_RECOVERY.md` ist nicht eindeutig zwischen „getrennt zu überwachen“ (W5) und „konkrete Zeiten Future“ (W6).
+3. **Erkennungsdauer, Rolle des Sensorzyklus, Anwendungstest:** unverändert Abschnitt 5, Punkte 1–3. Die Entscheidung F1 aus PR #225 nimmt keinen V2-Anwendungstest vorweg.
+4. **Protokollierung:** Ob und wo „Fehler erzeugen und protokollieren“ für die Gate-Sperrung gilt, ist offen und nicht untersucht.
+
+Verbleibende Nachweislücken (B2-F4, B2-F5, Z11) bleiben unverändert; V2 bleibt ein separater, offener Befund.
