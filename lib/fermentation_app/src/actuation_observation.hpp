@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "actuation_interlock.hpp"
 #include "actuator_plan_types.hpp"
 #include "application_lifecycle.hpp"
 #include "temperature_control_types.hpp"
@@ -54,6 +55,8 @@ struct ActuationObservation {
         ApplicationLifecycleState::Initializing};
     ActuatorSafetyGateStatus interlockPermission{
         ActuatorSafetyGateStatus::Unresolved};
+    // Causes observed in this tick, including a latch first set by the plan.
+    ActuationFaultMask observedFaults{0U};
     ThermalSafetyStatus thermalStatus{ThermalSafetyStatus::Unconfigured};
 
     ActuatorPlanStatus planStatus{ActuatorPlanStatus::Unconfigured};
@@ -102,6 +105,7 @@ static_assert(sizeof(ActuationObservation) <= 192U,
     const ActuationObservation& right) noexcept {
     if (left.lifecycleAtTick != right.lifecycleAtTick ||
         left.interlockPermission != right.interlockPermission ||
+        left.observedFaults != right.observedFaults ||
         left.thermalStatus != right.thermalStatus ||
         left.planStatus != right.planStatus ||
         left.planReason != right.planReason ||

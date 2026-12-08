@@ -2397,6 +2397,56 @@ fermentation::main_ui::RepresentativeScreen diagnosticsScreenAt(
     return pageScreen(snapshot, workspace, locale);
 }
 
+void test_control_fault_rows_are_visible_and_have_distinct_touch_targets() {
+    using namespace fermentation;
+    using namespace fermentation::main_ui;
+    FermentationUiSnapshot snapshot;
+    auto& state = snapshot.status.presentation;
+    state.faultCode = FaultCode::TemperatureSafetyLimit;
+    state.resetCause = device_platform::ResetCause::PowerGlitch;
+    const auto sensor =
+        ActuationInterlock::faultBit(FaultCode::SafetySensorUnavailable);
+    const auto watchdog =
+        ActuationInterlock::faultBit(FaultCode::ActuatorRequestWatchdog);
+    state.observedControlFaults = sensor | watchdog;
+    state.controlFaultEpisodes = {11U, 12U};
+
+    for (const auto* locale : {"de", "en", "es"}) {
+        FermentationTouchWorkspace workspace;
+        workspace.setPage(FermentationUiPage::Status);
+        state.acknowledgedControlFaults = 0U;
+        const auto screen = pageScreen(snapshot, workspace, locale);
+        TEST_ASSERT_TRUE(
+            hasText(screen, localized(locale, "label-fault-code") + "0x0601"));
+        TEST_ASSERT_TRUE(hasText(screen, "0x0301"));
+        TEST_ASSERT_TRUE(hasText(screen, "0x0401"));
+        TEST_ASSERT_TRUE(
+            hasText(screen, localized(locale, "fault-acknowledge")));
+        for (std::uint8_t row = 0U; row < kPresentedControlFaults.size();
+             ++row) {
+            const auto y = static_cast<std::uint16_t>(150U + 32U * row);
+            TEST_ASSERT_FALSE(targetAt(screen, 215U, y).has_value());
+            const auto press = routePress(workspace, snapshot, screen, 216U, y);
+            TEST_ASSERT_TRUE(press.controlFaultAckRow.has_value());
+            TEST_ASSERT_EQUAL_UINT8(row, *press.controlFaultAckRow);
+        }
+
+        state.acknowledgedControlFaults = sensor;
+        const auto acked = pageScreen(snapshot, workspace, locale);
+        TEST_ASSERT_TRUE(
+            hasText(acked, localized(locale, "message-acknowledged")));
+        TEST_ASSERT_FALSE(targetAt(acked, 216U, 150U).has_value());
+        TEST_ASSERT_TRUE(targetAt(acked, 216U, 182U).has_value());
+        const auto diagnosis = diagnosticsScreenAt(
+            snapshot, kFermentationUiDiagnosticsRowCount, locale);
+        TEST_ASSERT_TRUE(hasText(diagnosis, "0x0301"));
+        TEST_ASSERT_TRUE(hasText(diagnosis, "0x0401"));
+        TEST_ASSERT_TRUE(
+            hasText(diagnosis, localized(locale, "message-acknowledged")));
+        TEST_ASSERT_TRUE(hasText(diagnosis, localized(locale, "fault-active")));
+    }
+}
+
 // Texts of the n-th visible diagnostics row (all draw commands on its line).
 std::vector<fermentation::main_ui::ScreenDrawCommand> diagnosticsRow(
     const fermentation::main_ui::RepresentativeScreen& screen,
@@ -3767,7 +3817,12 @@ class TextInventory {
                                      composedOfPackTexts(command.text, texts))
                         .first;
             }
-            if (classified->second) {
+            // The two new rows show a finite pair of codes. The older
+            // generic fault field still has to fit any 16-bit hex value.
+            const bool fixedControlCode =
+                shape == "12|59|18|0" &&
+                (command.text == "0x0301" || command.text == "0x0401");
+            if (classified->second || fixedControlCode) {
                 if (!worst) fixed_.insert(line);
                 continue;
             }
@@ -4204,6 +4259,32 @@ void sweepAllTexts(TextInventory& inventory) {
                 for (int v = 0; v < 24; ++v) visit(0, 0, v, 0);
                 for (int v = 0; v < 32; ++v) visit(0, 0, 0, v);
             }
+        }
+    }
+
+    // The fixed FaultCode rows across both local pages and each Ack state.
+    for (const auto page :
+         {FermentationUiPage::Status, FermentationUiPage::Diagnostics}) {
+        for (const bool acknowledged : {false, true}) {
+            fermentation::FermentationUiSnapshot snapshot;
+            snapshot.home.mode = FermentationHomeMode::Standby;
+            addTemperatures(
+                snapshot, device_platform::SensorQuality::Valid, 21.5,
+                fermentation::TemperatureValueBasis::Qualified, 1200U);
+            auto& state = snapshot.status.presentation;
+            for (const auto code : fermentation::kPresentedControlFaults) {
+                state.observedControlFaults |=
+                    fermentation::ActuationInterlock::faultBit(code);
+            }
+            state.controlFaultEpisodes = {1U, 2U};
+            if (acknowledged)
+                state.acknowledgedControlFaults = state.observedControlFaults;
+            fermentation::FermentationTouchWorkspace workspace;
+            workspace.setPage(page);
+            collectPagerWindows(
+                inventory, seitenName(static_cast<int>(page)).c_str(),
+                {&snapshot, &workspace, &catalog, std::nullopt, trustedClock},
+                false);
         }
     }
 
@@ -4935,6 +5016,8 @@ int main() {
         test_completion_page_shows_state_and_target_without_remaining_time);
     RUN_TEST(test_technical_page_shows_temperatures_with_quality_and_pages);
     RUN_TEST(test_status_page_shows_mode_readiness_and_fault_code);
+    RUN_TEST(
+        test_control_fault_rows_are_visible_and_have_distinct_touch_targets);
     RUN_TEST(test_recovery_page_names_mode_and_unavailable_time_correction);
     RUN_TEST(
         test_deferred_pages_show_the_hint_in_all_locales_and_keep_owner_reason);

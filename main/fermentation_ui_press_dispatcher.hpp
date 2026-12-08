@@ -11,6 +11,8 @@
 
 namespace fermentation::main_ui {
 
+class UiRenderGate;
+
 enum class WorkspacePressDispatchOutcome : std::uint8_t {
     // The press carried no typed command payload at all (pure navigation,
     // pager movement, or a slot with no typed result). Nothing to
@@ -56,7 +58,8 @@ struct WorkspacePressDispatchResult {
 [[nodiscard]] WorkspacePressDispatchResult dispatchWorkspacePress(
     FermentationApplication& application,
     const FermentationUiSnapshot& snapshot,
-    const FermentationUiWorkspacePress& press, std::uint64_t monotonicMillis);
+    const FermentationUiWorkspacePress& press, std::uint64_t monotonicMillis,
+    const UiRenderGate* renderGate = nullptr);
 
 // What the UI loop must do with the touch sample of this iteration. This is
 // the single decision point shared by the firmware loop and its host tests:
@@ -109,7 +112,8 @@ struct WorkspaceTouchTickResult {
     device_platform::DeviceUiNetworkStatus networkStatus,
     device_platform::ClockViewInput clock, bool contactHeld,
     std::uint16_t touchX, std::uint16_t touchY, bool freshPressEdge,
-    std::uint64_t monotonicMillis, bool factoryResetHoldAllowed = true);
+    std::uint64_t monotonicMillis, bool factoryResetHoldAllowed = true,
+    const UiRenderGate* renderGate = nullptr);
 
 // The UI loop's allocation-free steady-state gate (R1 RAM plan, S4). It is the
 // part of updateProductUi() that precedes the renderer and is shared by the
@@ -174,6 +178,15 @@ class UiRenderGate {
     //    previously confirmed view (including A -> failed B -> A).
     void markRendered() { renderedKey_ = pendingKey_; }
     void markRenderFailed() { renderedKey_.reset(); }
+
+    [[nodiscard]] std::uint32_t renderedControlFaultAckTarget(
+        std::uint8_t row) const noexcept {
+        if (!renderedKey_.has_value() ||
+            row >= renderedKey_->controlFaultAckTargets.size()) {
+            return 0U;
+        }
+        return renderedKey_->controlFaultAckTargets[row];
+    }
 
     [[nodiscard]] const FermentationUiSnapshot& snapshot() const noexcept {
         return snapshot_;

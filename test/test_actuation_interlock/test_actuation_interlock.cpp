@@ -580,15 +580,34 @@ void test_multiple_faults_keep_each_clear_contract() {
         ConfigurationSafetyProducer::ConfigurationUnavailable;
     sensor.quality = device_platform::SensorQuality::Stale;
 
+    ActuatorPlanner planner(watchdogTestParameters());
+    tripWatchdog(planner);
+    input.actuatorPlanner = &planner;
     const auto combined = ActuationInterlock::evaluate(input);
     TEST_ASSERT_TRUE(combined.faultCode == FaultCode::ConfigurationUnavailable);
+    TEST_ASSERT_TRUE(combined.permission ==
+                     ActuatorSafetyGateStatus::Unresolved);
+    for (const auto code : {FaultCode::SafetySensorUnavailable,
+                            FaultCode::ActuatorRequestWatchdog,
+                            FaultCode::ConfigurationUnavailable}) {
+        TEST_ASSERT_TRUE(
+            ActuationInterlock::hasFault(combined.observedFaults, code));
+    }
 
     sensor.quality = device_platform::SensorQuality::Valid;
     const auto configStillActive = ActuationInterlock::evaluate(input);
     TEST_ASSERT_TRUE(configStillActive.faultCode ==
                      FaultCode::ConfigurationUnavailable);
 
+    TEST_ASSERT_FALSE(ActuationInterlock::hasFault(
+        configStillActive.observedFaults, FaultCode::SafetySensorUnavailable));
     input.configurationProducer.reset();
+    const auto onlyLatch = ActuationInterlock::evaluate(input);
+    TEST_ASSERT_TRUE(onlyLatch.faultCode == FaultCode::ActuatorRequestWatchdog);
+    TEST_ASSERT_EQUAL_UINT16(
+        ActuationInterlock::faultBit(FaultCode::ActuatorRequestWatchdog),
+        onlyLatch.observedFaults);
+    input.actuatorPlanner = nullptr;
     const auto cleared = ActuationInterlock::evaluate(input);
     TEST_ASSERT_TRUE(cleared.faultCode == FaultCode::None);
     TEST_ASSERT_TRUE(cleared.permission == ActuatorSafetyGateStatus::Allowed);

@@ -107,6 +107,10 @@ namespace fermentation {
 
 class FermentationApplicationTestAccess {
    public:
+    static void recordFaults(FermentationApplication& application,
+                             ActuationFaultMask mask) {
+        application.recordControlFaults(mask);
+    }
     static RunCommandState& runtimeState(FermentationApplication& application) {
         return *application.runtimeRunState_;
     }
@@ -1243,6 +1247,40 @@ void test_pin_and_released_service_pages_steady_state_allocate_nothing() {
     quiet();
 }
 
+void test_active_fault_rows_are_allocation_free_between_changes() {
+    AppFixture fixture;
+    fixture.workspace.setPage(FermentationUiPage::Status);
+    const auto mask =
+        ActuationInterlock::faultBit(FaultCode::SafetySensorUnavailable) |
+        ActuationInterlock::faultBit(FaultCode::ActuatorRequestWatchdog);
+    const auto publish = [&](ActuationFaultMask faults) {
+        FermentationApplicationTestAccess::recordFaults(fixture.application,
+                                                        faults);
+    };
+    publish(mask);
+    fixture.settle();
+    const auto previous = fixture.gate.renderedControlFaultAckTarget(0U);
+    TEST_ASSERT_NOT_EQUAL(0U, previous);
+    startCounting();
+    bool redrew = false;
+    for (int i = 0; i < 20; ++i) {
+        publish(mask);
+        redrew |= fixture.step();
+    }
+    const auto allocations = stopCounting();
+    TEST_ASSERT_FALSE(redrew);
+    TEST_ASSERT_EQUAL_UINT32(0U, allocations);
+    // The page looks identical after a complete episode between UI snapshots.
+    publish(0U);
+    publish(mask);
+    TEST_ASSERT_TRUE(fixture.step());
+    TEST_ASSERT_EQUAL_UINT32(previous,
+                             fixture.gate.renderedControlFaultAckTarget(0U));
+    fixture.gate.markRendered();
+    TEST_ASSERT_NOT_EQUAL(previous,
+                          fixture.gate.renderedControlFaultAckTarget(0U));
+}
+
 void test_low_memory_skip_keeps_cache_and_resume_redraws_current_state() {
     AppFixture fixture;
     fixture.settle();
@@ -1276,6 +1314,7 @@ void test_low_memory_skip_keeps_cache_and_resume_redraws_current_state() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_low_memory_skip_keeps_cache_and_resume_redraws_current_state);
+    RUN_TEST(test_active_fault_rows_are_allocation_free_between_changes);
     RUN_TEST(test_control_counter_detects_allocations_of_the_former_pipeline);
     RUN_TEST(test_unchanged_state_builds_no_render_and_allocates_nothing);
     RUN_TEST(test_invisible_sensor_updates_do_not_project_or_allocate);

@@ -249,7 +249,7 @@ void test_t32_chain_lines_content_counts_and_age() {
                                                      12000U, previous));
     // 4294967295 -> 2 across the wrap is 3 ticks and 2 transitions.
     TEST_ASSERT_TRUE(has(state, " e=3 t=2 dt=3 dx=2"));
-    TEST_ASSERT_TRUE(has(state, " age=3000 "));
+    TEST_ASSERT_TRUE(has(state, " a=3000 "));
     TEST_ASSERT_TRUE(has(state, " gate=Allowed"));
     TEST_ASSERT_TRUE(has(state, " pdir=Heating"));
     TEST_ASSERT_TRUE(has(state, " o=1 i=0 drv=unconfirmed"));
@@ -266,13 +266,14 @@ void test_t32_chain_lines_content_counts_and_age() {
     // An age that is not in the past is 0, never a wrapped huge value.
     static_cast<void>(r1_trial::formatChainStateLine(state, sizeof(state), o,
                                                      1000U, previous));
-    TEST_ASSERT_TRUE(has(state, " age=0 "));
+    TEST_ASSERT_TRUE(has(state, " a=0 "));
 }
 
 // T32-05: the maximum combined field length of both lines fits the contract
 // bound without cutting any mandatory field; a too small buffer is detected.
 void test_t32_chain_lines_fit_the_buffer_at_the_maximum_combined_length() {
-    const auto o = maximalObservation();
+    auto o = maximalObservation();
+    o.observedFaults = std::numeric_limits<ActuationFaultMask>::max();
     char state[r1_trial::kChainLineCapacity];
     char detail[r1_trial::kChainLineCapacity];
     r1_trial::ChainLogMemory fresh;
@@ -288,8 +289,8 @@ void test_t32_chain_lines_fit_the_buffer_at_the_maximum_combined_length() {
     // Every mandatory field is present, none cut.
     for (const char* key :
          {" e=4294967295", " t=4294967295", " dt=4294967295", " dx=4294967295",
-          " age=9999999999+", " lc=", " gate=", " th=", " pl=", " why=",
-          " pdir=", " adm=", " o=1 i=1 drv=unconfirmed"}) {
+          " a=9999999999+", " f=FFFF ", " lc=", " gate=", " th=", " pl=",
+          " why=", " pdir=", " adm=", " o=1 i=1 drv=unconfirmed"}) {
         TEST_ASSERT_TRUE_MESSAGE(has(state, key), key);
     }
     for (const char* key :
@@ -376,6 +377,10 @@ void test_t32_semantic_state_ignores_time_and_reacts_to_state() {
     }));
     TEST_ASSERT_TRUE(differs([](auto& c) {
         c.interlockPermission = ActuatorSafetyGateStatus::Allowed;
+    }));
+    TEST_ASSERT_TRUE(differs([](auto& c) {
+        c.observedFaults =
+            ActuationInterlock::faultBit(FaultCode::SafetySensorUnavailable);
     }));
     TEST_ASSERT_TRUE(differs(
         [](auto& c) { c.thermalStatus = ThermalSafetyStatus::Tripped; }));

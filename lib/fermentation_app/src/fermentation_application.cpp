@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <limits>
 #include <new>
 #include <type_traits>
 #include <utility>
@@ -315,6 +316,7 @@ bool FermentationApplication::controlReadyForStart() {
 
 bool FermentationApplication::buildControlChain() {
     controlChain_.reset();
+    recordControlFaults(0U);
     freshStartActivation_ = FreshStartActivation{};
     if (!controlPorts_.complete() || runPersistenceCoordinator_ == nullptr) {
         return true;
@@ -343,6 +345,7 @@ bool FermentationApplication::replaceRunPersistenceCoordinator(
 }
 
 void FermentationApplication::teardownControlChain() noexcept {
+    recordControlFaults(0U);
     freshStartActivation_ = FreshStartActivation{};
     if (controlChain_ == nullptr) {
         return;
@@ -2811,6 +2814,7 @@ void FermentationApplication::tickControlChain() {
         if (controlChain_ != nullptr) {
             controlChain_->diagnosis.observation.reset();
         }
+        recordControlFaults(0U);
         return;
     }
     ControlChain& chain = *controlChain_;
@@ -2904,23 +2908,29 @@ void FermentationApplication::tickControlChain() {
         requireService(FaultCode::TemperatureSafetyLimit);
     }
 
+    const auto interlock = ActuationInterlock::evaluate(evidence);
     ActuatorSafetyGateInput gate;
-    gate.status = ActuationInterlock::evaluate(evidence).permission;
+    gate.status = interlock.permission;
     const ActuatorPlanTickResult plan =
         chain.orchestrator.tickActuatorPlan(run, now, gate);
-    recordActuationObservation(chain, now, gate.status, thermal.status, plan);
+    recordActuationObservation(chain, now, interlock, thermal.status, plan);
 }
 
 void FermentationApplication::recordActuationObservation(
     ControlChain& chain, std::uint64_t nowMonotonicMillis,
-    ActuatorSafetyGateStatus interlockPermission,
-    ThermalSafetyStatus thermalStatus, const ActuatorPlanTickResult& plan) {
+    const ActuationEvaluation& interlock, ThermalSafetyStatus thermalStatus,
+    const ActuatorPlanTickResult& plan) {
     ActuationObservation value;
     value.chainEpoch = controlChainEpoch_;
     value.tickSequence = ++chain.diagnosis.tickSequence;
     value.observedAtMonotonicMillis = nowMonotonicMillis;
     value.lifecycleAtTick = lifecycleState_;
-    value.interlockPermission = interlockPermission;
+    value.interlockPermission = interlock.permission;
+    value.observedFaults = interlock.observedFaults;
+    if (plan.watchdogFaultActive) {
+        value.observedFaults |=
+            ActuationInterlock::faultBit(FaultCode::ActuatorRequestWatchdog);
+    }
     value.thermalStatus = thermalStatus;
     value.planStatus = plan.status;
     value.planReason = plan.reason;
@@ -2962,6 +2972,39 @@ void FermentationApplication::recordActuationObservation(
     }
     value.transitionCount = chain.diagnosis.transitionCount;
     chain.diagnosis.observation = value;
+    recordControlFaults(value.observedFaults);
+}
+
+void FermentationApplication::recordControlFaults(
+    ActuationFaultMask observed) noexcept {
+    for (std::size_t row = 0; row < kPresentedControlFaults.size(); ++row) {
+        const FaultCode code = kPresentedControlFaults[row];
+        const auto bit = ActuationInterlock::faultBit(code);
+        auto& episode = presentationState_.controlFaultEpisodes[row];
+        if ((observed & bit) == 0U) {
+            episode = 0U;
+            presentationState_.acknowledgedControlFaults &=
+                static_cast<ActuationFaultMask>(~bit);
+        } else if (!presentationState_.controlFaultActive(code) &&
+                   lastControlFaultEpisode_ <
+                       std::numeric_limits<std::uint32_t>::max()) {
+            episode = ++lastControlFaultEpisode_;
+        }
+    }
+    presentationState_.observedControlFaults = observed;
+}
+
+bool FermentationApplication::acknowledgeControlFault(ControlFaultAck ack) {
+    const auto guard = applicationCallSerializer_.enter();
+    for (std::size_t row = 0; row < kPresentedControlFaults.size(); ++row) {
+        if (kPresentedControlFaults[row] == ack.code && ack.episode != 0U &&
+            presentationState_.controlFaultEpisodes[row] == ack.episode) {
+            presentationState_.acknowledgedControlFaults |=
+                ActuationInterlock::faultBit(ack.code);
+            return true;
+        }
+    }
+    return false;
 }
 
 std::optional<ActuationObservation>

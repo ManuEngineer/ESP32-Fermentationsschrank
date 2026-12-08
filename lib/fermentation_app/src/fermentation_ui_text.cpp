@@ -242,7 +242,7 @@ namespace {
 
 // Immutable firmware texts: constexpr tables of string-literal views, so they
 // stay in read-only flash and are never copied into the heap.
-constexpr std::size_t kTextCount = 231U;
+constexpr std::size_t kTextCount = 235U;
 using device_platform::TextTranslation;
 
 constexpr std::array<TextTranslation, kTextCount> kEnglishTexts{{
@@ -332,6 +332,10 @@ constexpr std::array<TextTranslation, kTextCount> kEnglishTexts{{
     {"message-class-decision-required", "Decision required"},
     {"message-class-safety-fault", "Safety fault"},
     {"message-acknowledged", "Acknowledged"},
+    {"fault-acknowledge", "Acknowledge"},
+    {"fault-active", "Active"},
+    {"fault-safety-sensor", "Safety sensor missing"},
+    {"fault-request-watchdog", "Request watchdog"},
     {"message-muted", "Muted"},
     {"language-de", "Deutsch"},
     {"language-en", "English"},
@@ -569,6 +573,10 @@ constexpr std::array<TextTranslation, kTextCount> kGermanTexts{{
     {"message-class-decision-required", "Entscheidung noetig"},
     {"message-class-safety-fault", "Sicherheitsfehler"},
     {"message-acknowledged", "Quittiert"},
+    {"fault-acknowledge", "Quittieren"},
+    {"fault-active", "Aktiv"},
+    {"fault-safety-sensor", "Sicherheitssensor fehlt"},
+    {"fault-request-watchdog", "Aktor-Watchdog"},
     {"message-muted", "Stumm"},
     {"language-de", "Deutsch"},
     {"language-en", "English"},
@@ -807,6 +815,10 @@ constexpr std::array<TextTranslation, kTextCount> kSpanishTexts{{
     {"message-class-decision-required", "Decision necesaria"},
     {"message-class-safety-fault", "Fallo de seguridad"},
     {"message-acknowledged", "Confirmado"},
+    {"fault-acknowledge", "Confirmar"},
+    {"fault-active", "Activo"},
+    {"fault-safety-sensor", "Sensor no disponible"},
+    {"fault-request-watchdog", "Watchdog de control"},
     {"message-muted", "Silenciado"},
     {"language-de", "Deutsch"},
     {"language-en", "English"},

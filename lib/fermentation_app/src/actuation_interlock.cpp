@@ -86,9 +86,9 @@ constexpr std::array<FaultCode, ActuationInterlock::kFaultCount>
 ActuationEvaluation ActuationInterlock::evaluate(
     const ActuationEvidence& evidence) {
     ActuationEvaluation result;
-    FaultMask observedFaults = 0U;
+    ActuationFaultMask observedFaults = 0U;
     const auto observe = [&observedFaults](FaultCode code) {
-        observedFaults = static_cast<FaultMask>(
+        observedFaults = static_cast<ActuationFaultMask>(
             observedFaults | ActuationInterlock::faultBit(code));
     };
 
@@ -218,6 +218,7 @@ ActuationEvaluation ActuationInterlock::evaluate(
         evidence.actuatorPlanner->state().latchedWatchdogFault.has_value())
         observe(FaultCode::ActuatorRequestWatchdog);
 
+    result.observedFaults = observedFaults;
     const FaultCode primary = primaryFault(observedFaults);
     if (primary != FaultCode::None) {
         result.faultCode = primary;
@@ -381,8 +382,7 @@ bool ActuationInterlock::isKnown(
     return false;
 }
 
-ActuationInterlock::FaultMask ActuationInterlock::faultBit(
-    FaultCode code) noexcept {
+ActuationFaultMask ActuationInterlock::faultBit(FaultCode code) noexcept {
     switch (code) {
         case FaultCode::ConfigurationRuntimeFailure:
             return 1U << 0U;
@@ -408,12 +408,13 @@ ActuationInterlock::FaultMask ActuationInterlock::faultBit(
     return 0U;
 }
 
-bool ActuationInterlock::hasFault(FaultMask mask, FaultCode code) noexcept {
+bool ActuationInterlock::hasFault(ActuationFaultMask mask,
+                                  FaultCode code) noexcept {
     const auto bit = faultBit(code);
     return bit != 0U && (mask & bit) != 0U;
 }
 
-FaultCode ActuationInterlock::primaryFault(FaultMask mask) noexcept {
+FaultCode ActuationInterlock::primaryFault(ActuationFaultMask mask) noexcept {
     for (const auto code : kFaultPriority) {
         if (hasFault(mask, code)) return code;
     }

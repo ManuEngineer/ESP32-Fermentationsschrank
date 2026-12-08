@@ -194,6 +194,7 @@ struct ScreenRenderKey {
     std::int16_t timeZoneOffsetMinutes{0};
     std::uint64_t accessPointRevision{0U};
     std::size_t temperatureCount{0U};
+    ControlFaultEpisodes controlFaultAckTargets{};
     std::array<TemperatureRowRenderKey, kFermentationUiListVisibleRows>
         temperatureRows{};
 
@@ -214,6 +215,7 @@ struct ScreenRenderKey {
                left.timeZoneDst == right.timeZoneDst &&
                left.timeZoneOffsetMinutes == right.timeZoneOffsetMinutes &&
                left.accessPointRevision == right.accessPointRevision &&
+               left.controlFaultAckTargets == right.controlFaultAckTargets &&
                left.temperatureCount == right.temperatureCount &&
                left.temperatureRows == right.temperatureRows;
     }

@@ -24,6 +24,9 @@
 #include "temperature_source.hpp"
 #include "virtual_time_source.hpp"
 
+#include "../../main/fermentation_ui_press_dispatcher.cpp"
+#include "../../main/fermentation_ui_renderer.cpp"
+
 // Issue #218 (SIM-218-*): the R1 control chain exercised through the real
 // FermentationApplication, the real ControlSensorEvidenceProducer and the
 // real ActuationInterlock evidence builder. All numeric values below are
@@ -175,9 +178,31 @@ device_platform::SensorQualityConfig testQualityConfig() {
         .config.value();
 }
 
+class CountingStateStore final : public device_platform::IStateStore {
+   public:
+    device_platform::StateStoreWriteStatus write(
+        const device_platform::StateStoreKey& key,
+        const std::string& bytes) override {
+        ++writes;
+        return storage_.write(key, bytes);
+    }
+    device_platform::StateStoreReadResult read(
+        const device_platform::StateStoreKey& key,
+        std::size_t maximum) const override {
+        ++reads;
+        return storage_.read(key, maximum);
+    }
+
+    std::size_t writes{0U};
+    mutable std::size_t reads{0U};
+
+   private:
+    device_platform_test_support::SimulatedPersistentStateStore storage_;
+};
+
 struct Chain {
     device_platform::DevicePlatform platform;
-    device_platform_test_support::SimulatedPersistentStateStore store;
+    CountingStateStore store;
     device_platform_test_support::MockTimeZoneResolver timeZoneResolver;
     device_platform::VirtualTimeSource time;
     MockBidirectionalActuatorSink peltier;
@@ -1262,6 +1287,9 @@ void test_t32_03_the_query_is_read_only() {
 void test_t32_04_transitions_ignore_time_and_count_real_changes() {
     Chain chain(testChainParameters());
     chain.warmUpSensors();
+    // Enter the long-interval observation regime before taking the baseline:
+    // the first long interval can change the observed sensor-fault mask.
+    chain.step(60'000U);
     const auto base = chain.application.actuationObservation();
     TEST_ASSERT_TRUE(base.has_value());
     // Many ticks over a long time at the same state: no transition.
@@ -1386,6 +1414,11 @@ void test_v2_p2_f2_arrival_rejection_with_closed_gate_sets_no_latch() {
                      ActuatorPlanReason::SafetyGateUnresolved);
     TEST_ASSERT_FALSE(value->watchdogFaultActive);
     TEST_ASSERT_FALSE(v2LatchPresent(chain));
+    TEST_ASSERT_FALSE(ActuationInterlock::hasFault(
+        value->observedFaults, FaultCode::ActuatorRequestWatchdog));
+    TEST_ASSERT_FALSE(
+        chain.application.uiSnapshot().status.presentation.controlFaultActive(
+            FaultCode::ActuatorRequestWatchdog));
     TEST_ASSERT_FALSE(chain.peltierOn());
     for (int i = 0; i < 12; ++i) {
         chain.step();
@@ -1418,6 +1451,10 @@ void test_v2_p3_f3_running_watchdog_trip_through_the_chain_and_f4_latch_persists
                      ActuatorPlanReason::StaleRequestWatchdog);
     TEST_ASSERT_TRUE(tripped->watchdogFaultActive);
     TEST_ASSERT_TRUE(v2LatchPresent(chain));
+    TEST_ASSERT_TRUE(tripped->interlockPermission ==
+                     ActuatorSafetyGateStatus::Allowed);
+    TEST_ASSERT_TRUE(ActuationInterlock::hasFault(
+        tripped->observedFaults, FaultCode::ActuatorRequestWatchdog));
     TEST_ASSERT_FALSE(chain.peltierOn());
     // "Der Nachlauf gilt auch nach ... veralteter Regelanforderung"
     // (ACTUATOR_TIMING.md): the outer fan runs on, then ends.
@@ -1442,6 +1479,218 @@ void test_v2_p3_f3_running_watchdog_trip_through_the_chain_and_f4_latch_persists
         TEST_ASSERT_FALSE(chain.peltierOn());
         TEST_ASSERT_TRUE(v2LatchPresent(chain));
     }
+}
+
+// M3: real application ticks between UI refreshes and the exact production
+// render gate, hit test, workspace and dispatch. A successful host render
+// acknowledgement stands in for the display return value.
+void test_m3_touch_ack_binds_the_successfully_rendered_episode() {
+    using namespace fermentation::main_ui;
+    constexpr auto fault = FaultCode::SafetySensorUnavailable;
+    Chain chain(testChainParameters());
+    v2EstablishHeating(chain);
+    FermentationTouchWorkspace workspace;
+    workspace.setPage(FermentationUiPage::Status);
+    UiRenderGate gate;
+    UiMemoryGate memory(100U, 20U);
+    UiResetHoldContactGate contact;
+    const auto packs = makeFermentationUiTextPacks();
+    const auto begin = [&] {
+        TEST_ASSERT_TRUE(beginProductUiStep(
+            memory, contact, [] { return 120U; }, chain.time.monotonicMillis(),
+            chain.application, gate, workspace));
+    };
+    const auto renderRequired = [&] {
+        return gate.renderRequired(
+            chain.application, workspace, std::nullopt,
+            device_platform::DeviceUiNetworkStatus::Unavailable, std::nullopt);
+    };
+    const auto touch = [&](bool edge) {
+        return processWorkspaceTouch(
+                   chain.application, workspace, gate.snapshot(), packs,
+                   device_platform::LocaleId{"en"}, nullptr,
+                   device_platform::DeviceUiNetworkStatus::Unavailable,
+                   {std::nullopt, gate.presentation().canonicalTimeZoneId(),
+                    gate.presentation().timeZoneRule()},
+                   true, 248U, 150U, edge, chain.time.monotonicMillis(), true,
+                   &gate)
+            .dispatch.outcome;
+    };
+    const auto current = [&] {
+        return chain.application.uiSnapshot().status.presentation;
+    };
+    const auto dropPublication = [&] {
+        chain.publishEvidence = false;
+        chain.step();
+        TEST_ASSERT_TRUE(current().controlFaultActive(fault));
+        TEST_ASSERT_TRUE(chain.application.actuationObservation().has_value());
+        TEST_ASSERT_TRUE(ActuationInterlock::hasFault(
+            chain.application.actuationObservation()->observedFaults, fault));
+    };
+    const auto recoverPublication = [&] {
+        chain.publishEvidence = true;
+        for (int i = 0; i < 12 && current().controlFaultActive(fault); ++i) {
+            chain.step();
+        }
+        TEST_ASSERT_FALSE(current().controlFaultActive(fault));
+    };
+
+    dropPublication();
+    begin();
+    const auto episodeA = current().controlFaultEpisodes[0U];
+    TEST_ASSERT_NOT_EQUAL(0U, episodeA);
+    TEST_ASSERT_TRUE(touch(true) ==
+                     WorkspacePressDispatchOutcome::DecisionOnly);
+    TEST_ASSERT_TRUE(renderRequired());
+    gate.markRendered();
+    recoverPublication();
+    dropPublication();
+    begin();
+    const auto episodeB = current().controlFaultEpisodes[0U];
+    TEST_ASSERT_NOT_EQUAL(episodeA, episodeB);
+    TEST_ASSERT_FALSE(
+        chain.application.acknowledgeControlFault({fault, episodeA}));
+    TEST_ASSERT_TRUE(touch(true) ==
+                     WorkspacePressDispatchOutcome::DecisionOnly);
+    TEST_ASSERT_FALSE(current().controlFaultAcknowledged(fault));
+    TEST_ASSERT_TRUE(renderRequired());
+    gate.markRenderFailed();
+    TEST_ASSERT_TRUE(touch(true) ==
+                     WorkspacePressDispatchOutcome::DecisionOnly);
+    TEST_ASSERT_TRUE(renderRequired());
+    gate.markRendered();
+    TEST_ASSERT_TRUE(touch(false) ==
+                     WorkspacePressDispatchOutcome::NoTypedPayload);
+    TEST_ASSERT_FALSE(current().controlFaultAcknowledged(fault));
+    TEST_ASSERT_TRUE(touch(true) ==
+                     WorkspacePressDispatchOutcome::OwningOutcome);
+    TEST_ASSERT_TRUE(current().controlFaultAcknowledged(fault));
+
+    recoverPublication();
+    dropPublication();
+    begin();
+    TEST_ASSERT_FALSE(current().controlFaultAcknowledged(fault));
+    workspace.setPage(FermentationUiPage::Diagnostics);
+    TEST_ASSERT_TRUE(renderRequired());
+    gate.markRendered();
+    workspace.setPage(FermentationUiPage::Status);
+    TEST_ASSERT_TRUE(touch(true) ==
+                     WorkspacePressDispatchOutcome::DecisionOnly);
+    TEST_ASSERT_TRUE(renderRequired());
+    gate.markRendered();
+    const auto episodeC = current().controlFaultEpisodes[0U];
+    FermentationApplicationTestAccess::dropRuntimeRunState(chain.application);
+    chain.application.update();
+    TEST_ASSERT_FALSE(
+        chain.application.acknowledgeControlFault({fault, episodeC}));
+    begin();
+    TEST_ASSERT_FALSE(current().controlFaultActive(fault));
+    TEST_ASSERT_TRUE(touch(true) ==
+                     WorkspacePressDispatchOutcome::NoTypedPayload);
+    TEST_ASSERT_TRUE(chain.application.begin(
+        chain.platform, chain.store, chain.timeZoneResolver, chain.time));
+    TEST_ASSERT_FALSE(
+        chain.application.acknowledgeControlFault({fault, episodeC}));
+    TEST_ASSERT_FALSE(current().controlFaultActive(fault));
+}
+
+void test_m3_ack_is_independent_and_watchdog_survives_until_rebuild() {
+    constexpr auto sensor = FaultCode::SafetySensorUnavailable;
+    constexpr auto watchdog = FaultCode::ActuatorRequestWatchdog;
+    const auto run = [&](bool ack) {
+        Chain chain(testChainParameters());
+        v2EstablishHeating(chain);
+        chain.stepWithLatency(1'000U, 3'000U);
+        TEST_ASSERT_TRUE(v2LatchPresent(chain));
+        chain.publishEvidence = false;
+        FermentationApplicationTestAccess::setLoadStatus(
+            chain.application, RunPersistenceLoadStatus::FallbackRecovered);
+        chain.step();
+        const auto before = chain.application.actuationObservation().value();
+        const auto presentation =
+            chain.application.uiSnapshot().status.presentation;
+        TEST_ASSERT_TRUE(presentation.controlFaultActive(sensor));
+        TEST_ASSERT_TRUE(presentation.controlFaultActive(watchdog));
+        TEST_ASSERT_TRUE(ActuationInterlock::hasFault(
+            before.observedFaults, FaultCode::RunPersistenceUntrusted));
+        const auto reads = chain.store.reads;
+        const auto writes = chain.store.writes;
+        const auto peltierCount = chain.peltier.commandJournal().size();
+        const auto outerCount = chain.outerFan.commandJournal().size();
+        const auto innerCount = chain.innerFan.commandJournal().size();
+        const auto runtime = chain.application.publishedProcessState().value();
+        const auto lifecycle = chain.application.lifecycleState();
+        if (ack) {
+            const ControlFaultAck watchdogAck{
+                watchdog, presentation.controlFaultEpisodes[1U]};
+            TEST_ASSERT_TRUE(
+                chain.application.acknowledgeControlFault(watchdogAck));
+            TEST_ASSERT_TRUE(
+                chain.application.acknowledgeControlFault(watchdogAck));
+            const auto after =
+                chain.application.uiSnapshot().status.presentation;
+            TEST_ASSERT_TRUE(after.controlFaultAcknowledged(watchdog));
+            TEST_ASSERT_FALSE(after.controlFaultAcknowledged(sensor));
+            TEST_ASSERT_EQUAL_UINT16(before.observedFaults,
+                                     after.observedControlFaults);
+            TEST_ASSERT_TRUE(chain.application.acknowledgeControlFault(
+                {sensor, presentation.controlFaultEpisodes[0U]}));
+            TEST_ASSERT_TRUE(
+                chain.application.uiSnapshot()
+                    .status.presentation.controlFaultAcknowledged(sensor));
+        }
+        TEST_ASSERT_EQUAL_UINT64(reads, chain.store.reads);
+        TEST_ASSERT_EQUAL_UINT64(writes, chain.store.writes);
+        TEST_ASSERT_EQUAL_UINT64(peltierCount,
+                                 chain.peltier.commandJournal().size());
+        TEST_ASSERT_EQUAL_UINT64(outerCount,
+                                 chain.outerFan.commandJournal().size());
+        TEST_ASSERT_EQUAL_UINT64(innerCount,
+                                 chain.innerFan.commandJournal().size());
+        TEST_ASSERT_TRUE(runtime.state ==
+                         chain.application.publishedProcessState()->state);
+        TEST_ASSERT_TRUE(lifecycle == chain.application.lifecycleState());
+        TEST_ASSERT_TRUE(sameSemanticState(
+            before, chain.application.actuationObservation().value()));
+
+        FermentationApplicationTestAccess::setLoadStatus(
+            chain.application, RunPersistenceLoadStatus::Current);
+        chain.publishEvidence = true;
+        for (int i = 0; i < 6; ++i) chain.step();
+        chain.stopRun();
+        chain.step();
+        TEST_ASSERT_TRUE(v2LatchPresent(chain));
+        TEST_ASSERT_FALSE(chain.peltierOn());
+        const auto afterStop = chain.application.actuationObservation().value();
+        TEST_ASSERT_TRUE(
+            chain.application.uiSnapshot()
+                .status.presentation.controlFaultAcknowledged(watchdog) == ack);
+
+        MockBidirectionalActuatorSink bootPeltier;
+        MockBinaryOutputSink bootOuter;
+        MockBinaryOutputSink bootInner;
+        FermentationApplication reboot;
+        TEST_ASSERT_TRUE(reboot.attachActuationPorts(
+            {&bootPeltier, &bootOuter, &bootInner}, testChainParameters()));
+        TEST_ASSERT_TRUE(reboot.begin(chain.platform, chain.store,
+                                      chain.timeZoneResolver, chain.time));
+        reboot.update();
+        TEST_ASSERT_FALSE(FermentationApplicationTestAccess::planner(reboot)
+                              .state()
+                              .latchedWatchdogFault.has_value());
+        TEST_ASSERT_FALSE(
+            reboot.uiSnapshot().status.presentation.controlFaultActive(
+                watchdog));
+        TEST_ASSERT_FALSE(
+            reboot.uiSnapshot().status.presentation.controlFaultAcknowledged(
+                watchdog));
+        TEST_ASSERT_TRUE(reboot.actuationObservation()->interlockPermission !=
+                         ActuatorSafetyGateStatus::Allowed);
+        TEST_ASSERT_FALSE(bootPeltier.forward());
+        TEST_ASSERT_FALSE(bootPeltier.reverse());
+        return afterStop;
+    };
+    TEST_ASSERT_TRUE(sameSemanticState(run(false), run(true)));
 }
 
 // (ii) F1 observation, NOT a contract assertion: lifecycle state, inner fan
@@ -1547,6 +1796,8 @@ int main(int, char**) {
         test_t32_02i_diagnosis_after_a_lifecycle_change_is_the_last_computed_tick);
     RUN_TEST(test_t32_03_the_query_is_read_only);
     RUN_TEST(test_t32_04_transitions_ignore_time_and_count_real_changes);
+    RUN_TEST(test_m3_touch_ack_binds_the_successfully_rendered_episode);
+    RUN_TEST(test_m3_ack_is_independent_and_watchdog_survives_until_rebuild);
     RUN_TEST(test_v2_p1_f1_publication_outage_gates_without_latch_and_reopens);
     RUN_TEST(test_v2_p2_f2_arrival_rejection_with_closed_gate_sets_no_latch);
     RUN_TEST(

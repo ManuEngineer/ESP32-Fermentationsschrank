@@ -49,6 +49,19 @@ constexpr std::uint16_t kContentRowWidth = 304U;
 // exactly at the bottom controls (y=200).
 constexpr std::uint16_t kListReasonTop = 182U;
 
+constexpr std::uint16_t kStatusFaultTop = 136U;
+constexpr std::uint16_t kStatusFaultHeight = 32U;
+static_assert(kStatusFaultTop +
+                  kPresentedControlFaults.size() * kStatusFaultHeight <=
+              kControlTop);
+
+constexpr device_platform::DisplayRect faultAckRect(std::size_t row) noexcept {
+    return {
+        216U,
+        static_cast<std::uint16_t>(kStatusFaultTop + row * kStatusFaultHeight),
+        96U, kStatusFaultHeight};
+}
+
 // Pages whose content is a row list over the workspace pager. The pager item
 // count is the number of listed entries (programs, messages or languages).
 bool isContentListPage(FermentationUiPage page) noexcept {
@@ -507,6 +520,44 @@ struct HomeSensorProjection {
     return result;
 }
 
+void addControlFaultRow(
+    std::vector<ScreenDrawCommand>& commands,
+    const std::vector<device_platform::TextPackManifest>& packs,
+    const device_platform::LocaleId& locale, const PresentationState& state,
+    std::size_t row, std::uint16_t top, bool actionable) {
+    using device_platform::ThemeToken;
+    const auto code = kPresentedControlFaults[row];
+    constexpr auto kLine = RepresentativeScreen::kTextLineHeight;
+    const auto textTop =
+        static_cast<std::uint16_t>(top + (kStatusFaultHeight - kLine) / 2U);
+    constexpr auto background = ThemeToken::Surface;
+    addFill(commands, {8U, top, 304U, kStatusFaultHeight}, background);
+    char hex[7];
+    std::snprintf(hex, sizeof(hex), "0x%04X", static_cast<unsigned>(code));
+    addRawText(commands, {12U, textTop, 59U, kLine}, hex,
+               ThemeToken::StatusError, background);
+    addFittedText(commands, packs, locale,
+                  fermentationTextKey(code == FaultCode::SafetySensorUnavailable
+                                          ? "fault-safety-sensor"
+                                          : "fault-request-watchdog"),
+                  {72U, textTop, 140U, kLine}, ThemeToken::TextPrimary,
+                  background);
+    if (actionable) {
+        addFill(commands, faultAckRect(row), ThemeToken::PrimaryAction);
+        addFittedText(commands, packs, locale,
+                      fermentationTextKey("fault-acknowledge"),
+                      {219U, textTop, 90U, kLine}, ThemeToken::OnPrimaryAction,
+                      ThemeToken::PrimaryAction);
+    } else {
+        addFittedText(commands, packs, locale,
+                      fermentationTextKey(state.controlFaultAcknowledged(code)
+                                              ? "message-acknowledged"
+                                              : "fault-active"),
+                      {219U, textTop, 90U, kLine}, ThemeToken::TextSecondary,
+                      background);
+    }
+}
+
 // One visible diagnostics row (absolute row index in [0, row count)). Rows 0-2
 // are label/value rows; every sensor value row (second row per role) carries
 // its short role and its quality text itself, because the pager moves by one
@@ -517,6 +568,24 @@ void addDiagnosticsRow(
     const device_platform::LocaleId& locale,
     const FermentationUiSnapshot& snapshot, std::size_t row,
     std::uint16_t top) {
+    if (row >= kFermentationUiDiagnosticsRowCount) {
+        const auto& presentation = snapshot.status.presentation;
+        auto remaining = row - kFermentationUiDiagnosticsRowCount;
+        for (std::size_t index = 0; index < kPresentedControlFaults.size();
+             ++index) {
+            if (!presentation.controlFaultActive(
+                    kPresentedControlFaults[index])) {
+                continue;
+            }
+            if (remaining == 0U) {
+                addControlFaultRow(commands, packs, locale, presentation, index,
+                                   top, false);
+                return;
+            }
+            --remaining;
+        }
+        return;
+    }
     using device_platform::ThemeToken;
     constexpr auto kLine = RepresentativeScreen::kTextLineHeight;
     const auto textTop =
@@ -1676,6 +1745,17 @@ RepresentativeScreen makeRepresentativeScreen(
                                    RepresentativeScreen::kTextLineHeight},
                                   device_platform::ThemeToken::StatusError);
             }
+            const auto& presentation = snapshot.status.presentation;
+            for (std::size_t row = 0; row < kPresentedControlFaults.size();
+                 ++row) {
+                if (presentation.controlFaultActive(
+                        kPresentedControlFaults[row])) {
+                    addControlFaultRow(
+                        commands, textPacks, locale, presentation, row,
+                        faultAckRect(row).top,
+                        screen.workspace.controlFaultAckTargets[row] != 0U);
+                }
+            }
         } else if (screen.workspace.factoryReset.has_value()) {
             // Local factory reset flow (Issue #19): up to three static lines
             // per stage and, while holding, a progress bar. Stage and outcome
@@ -1781,7 +1861,7 @@ RepresentativeScreen makeRepresentativeScreen(
             // geometry as the Technical page (no touch target per row).
             const auto first = screen.workspace.pager.currentIndex;
             const auto rowCount =
-                visibleRowCount(kFermentationUiDiagnosticsRowCount, first);
+                visibleRowCount(screen.workspace.pager.itemCount, first);
             for (std::size_t index = 0U; index < rowCount; ++index) {
                 addDiagnosticsRow(
                     commands, textPacks, locale, snapshot, first + index,
@@ -1875,9 +1955,15 @@ RepresentativeScreen makeRepresentativeScreen(
         pressedTarget->kind ==
             device_platform::DeviceUiTargetKind::ContentCell) {
         std::optional<device_platform::DisplayRect> pressedRect;
-        if (isContentListPage(screen.workspace.page) &&
+        if (screen.workspace.page == FermentationUiPage::Status &&
             pressedTarget->column == 0U &&
-            pressedTarget->row < kFermentationUiListVisibleRows) {
+            pressedTarget->row <
+                screen.workspace.controlFaultAckTargets.size() &&
+            screen.workspace.controlFaultAckTargets[pressedTarget->row] != 0U) {
+            pressedRect = faultAckRect(pressedTarget->row);
+        } else if (isContentListPage(screen.workspace.page) &&
+                   pressedTarget->column == 0U &&
+                   pressedTarget->row < kFermentationUiListVisibleRows) {
             pressedRect = device_platform::DisplayRect{
                 kContentRowLeft,
                 static_cast<std::uint16_t>(
@@ -1982,6 +2068,10 @@ void fillTemperatureRenderKey(ScreenRenderKey& key,
                               const FermentationUiSnapshot& snapshot,
                               std::size_t first) noexcept {
     if (key.page == FermentationUiPage::Diagnostics) {
+        const auto diagnosticRows =
+            kFermentationUiDiagnosticsRowCount +
+            snapshot.status.presentation.presentedControlFaultCount();
+        first = std::min(first, diagnosticRows - 1U);
         const auto count =
             visibleRowCount(kFermentationUiDiagnosticsRowCount, first);
         for (std::size_t index = 0U; index < count; ++index) {
@@ -2053,6 +2143,10 @@ ScreenRenderKey makeScreenRenderKey(
     key.refreshRevision = snapshot.refreshRevision;
     key.workspaceRevision = workspace.renderRevision();
     key.page = workspace.page();
+    if (key.page == FermentationUiPage::Status) {
+        key.controlFaultAckTargets =
+            snapshot.status.presentation.controlFaultAckTargets();
+    }
     key.catalogRevision = presentation.adoptedProgramCatalogRevision();
     key.localeFingerprint = localeFingerprint(locale);
     if (pressedTarget.has_value()) {
@@ -2219,6 +2313,19 @@ std::optional<device_platform::DeviceUiTarget> targetAt(
                 device_platform::DeviceUiTargetKind::ContentCell, 0U, row, 0U};
         }
         return std::nullopt;
+    }
+    if (screen.workspace.page == FermentationUiPage::Status) {
+        for (std::uint8_t row = 0; row < kPresentedControlFaults.size();
+             ++row) {
+            const auto rect = faultAckRect(row);
+            if (screen.workspace.controlFaultAckTargets[row] != 0U &&
+                x >= rect.left && x < rect.left + rect.width && y >= rect.top &&
+                y < rect.top + rect.height) {
+                return device_platform::DeviceUiTarget{
+                    device_platform::DeviceUiTargetKind::ContentCell, 0U, row,
+                    0U};
+            }
+        }
     }
     if (y < kControlTop || y >= kControlTop + kControlHeight) {
         return std::nullopt;

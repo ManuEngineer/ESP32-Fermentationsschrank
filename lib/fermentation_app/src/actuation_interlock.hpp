@@ -72,9 +72,12 @@ struct ActuationEvidence {
     const ActuatorPlanner* actuatorPlanner{nullptr};
 };
 
+using ActuationFaultMask = std::uint16_t;
+
 struct ActuationEvaluation {
     ActuatorSafetyGateStatus permission{ActuatorSafetyGateStatus::Unresolved};
     FaultCode faultCode{FaultCode::None};
+    ActuationFaultMask observedFaults{0U};
 };
 
 class ActuationInterlock final {
@@ -92,9 +95,11 @@ class ActuationInterlock final {
         return static_cast<std::uint16_t>(code);
     }
 
-   private:
-    using FaultMask = std::uint16_t;
+    [[nodiscard]] static ActuationFaultMask faultBit(FaultCode code) noexcept;
+    [[nodiscard]] static bool hasFault(ActuationFaultMask mask,
+                                       FaultCode code) noexcept;
 
+   private:
     [[nodiscard]] static bool isKnown(
         ConfigurationRecoveryStatus status) noexcept;
     [[nodiscard]] static bool isKnown(
@@ -106,9 +111,8 @@ class ActuationInterlock final {
     [[nodiscard]] static bool isKnown(
         RunPersistenceCoordinatorState state) noexcept;
 
-    [[nodiscard]] static FaultMask faultBit(FaultCode code) noexcept;
-    [[nodiscard]] static bool hasFault(FaultMask mask, FaultCode code) noexcept;
-    [[nodiscard]] static FaultCode primaryFault(FaultMask mask) noexcept;
+    [[nodiscard]] static FaultCode primaryFault(
+        ActuationFaultMask mask) noexcept;
     [[nodiscard]] static bool activationEvidenceComplete(
         const ActuationEvidence& evidence, SafetyActivationKind expectedKind,
         RunLoadDisposition loadDisposition) noexcept;
