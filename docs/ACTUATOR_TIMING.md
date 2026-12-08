@@ -383,10 +383,33 @@ Aktorplaner-Werte gelten:
 
 | Beziehung | Quelle |
 |---|---|
-| Der Aktualisierungs-Watchdog wird aus Reglerzyklus, Sensorzyklus und maximaler Softwarelatenz abgeleitet; verlangt ist ein begruendeter Ableitungsnachweis des Werts, nicht automatisch eine zusaetzliche dynamische Relation im Planer | Abschnitt „Aktualisierungs-Watchdog fuer Regelanforderungen“, `SENSOR_TUNING_COMMISSIONING.md` („Messzyklus“) |
+| Der Aktualisierungs-Watchdog wird aus Reglerzyklus, Sensorzyklus und maximaler Softwarelatenz abgeleitet; verlangt ist ein begruendeter Ableitungsnachweis des Werts, nicht automatisch eine zusaetzliche dynamische Relation im Planer | Abschnitt „Aktualisierungs-Watchdog fuer Regelanforderungen“, `SENSOR_TUNING_COMMISSIONING.md` („Messzyklus“); Wirkung im Code-Stand: „Ableitungsregel des Aktualisierungs-Watchdogs“ unten |
 | Mindest-Auszeit und Polaritaetswechsel-Totzeit muessen vor einer neuen Richtung beide erfuellt sein; firmwarefeste Untergrenzen duerfen durch Konfiguration nur verschaerft werden | Akzeptierte Entscheidungen aus Phase 7B, `SPECIFICATION_REVIEW.md` |
 | Mindest-Einschaltzeit ≤ Schaltfenster; Impulsgrenze ≥ Mindest-Einschaltzeit; Quote der Gegenanforderung in (0, 1]; alle Zeiten > 0, ausser dem Innenluefter-Nachlauf (0 = kein Nachlauf ist zulaessig); das Schaltfenster liegt hoechstens im exakt darstellbaren Ganzzahlbereich von `double` | `classifyActuatorPlannerParameters` (strukturelle Gueltigkeit) |
 | Die Nachlaufzeit des Aussenluefters liegt innerhalb firmwarefester Mindest- und Maximalgrenzen und dient der Abfuhr vorhandener Waerme; der Innenluefter-Nachlauf ist konfigurierbar | „Betrieb und Nachlauf“, „Innenluefter und Nachlauf“ |
 
 Konkrete Werte bleiben `TBD_COMMISSIONING`. Die firmwarefesten Grenzen sind
 verbindliche Anforderung; ihre Zahlen legt der Owner fest (Eigentum #35).
+
+### Ableitungsregel des Aktualisierungs-Watchdogs (ohne Zahl)
+
+Die Regel fuehrt die drei Groessen der SSOT (siehe Tabelle oben) und nennt,
+wie jede im Code-Stand wirkt; Stellen und Tests stehen in
+`audits/ISSUE35_SCHNITT2_BEFUNDBERICHT.md`. Sie enthaelt keinen Wert und keine
+neue Anforderung. Der Wert bleibt `TBD_COMMISSIONING` und wird erst nach der
+Messung von Periode und Latenz vom Owner gesetzt (Klasse C3); fruehere Staende
+(`G-P1`, `G-P2`) setzen keine Messung voraus, ihre fachlich begruendeten
+Voraussetzungen bleiben als offen ausgewiesen.
+
+| Groesse (SSOT) | Wirkung im Code-Stand | Beziehung zum Wert |
+|---|---|---|
+| Reglerzyklus | Der Regler hat keinen eigenen Takt; jede Auswertung folgt einer Publikation der Hauptschleife, die wiederum je Schleifendurchlauf erfolgt | Der Wert ist an den Abstand angenommener Auswertungen gebunden (laufende Zeitbasis) |
+| Maximale Softwarelatenz | Zeit zwischen Auswertezeitpunkt und Ankunft im Planer (Ankunftszeitbasis) | Der Wert ist an diese Latenz gebunden; sonst entsteht `StaleOnArrivalWatchdog` im Normalbetrieb |
+| Sensorzyklus | nominal ungefaehr 2 Sekunden (`SENSOR_TUNING_COMMISSIONING.md`); wirkt im Code-Stand ueber das maximale Probenalter der Sensorqualitaet, nicht ueber den Watchdog | Ob er zusaetzlich in die Ableitung eingeht, ist dem Owner vorgelegt und nicht entschieden |
+
+Eine fachliche Obergrenze fuer die Erkennungsdauer ist in der SSOT nicht
+festgelegt; sie ist beim Owner offen (Befundbericht, Abschnitt 5). Der Planer
+prueft weiter nur `> 0` (keine zusaetzliche dynamische Relation). Ungueltige
+Sensoren fuehren nicht zum Watchdog, sondern ueber Sensorqualitaet und
+Interlock zu `NoValidRequest` und Idle. Reale Periode und Latenz sind
+Messgroessen und noch nicht erhoben.
