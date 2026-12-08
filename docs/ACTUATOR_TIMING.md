@@ -412,15 +412,22 @@ Eine fachliche Obergrenze fuer die Erkennungsdauer ist in der SSOT nicht
 festgelegt; sie ist beim Owner offen (Befundbericht, Abschnitt 5). Der Planer
 prueft weiter nur `> 0` (keine zusaetzliche dynamische Relation).
 
-Einordnung im integrierten Verhalten (Code-Stand, nicht durch einen
-Integrationstest belegt; Befundbericht B2-F2a): Das externe Safety-Gate steht
-in der Prioritaetsordnung des Planers vor dem laufenden Watchdog. Fehlt die
-Publikation, ist das Gate nicht `Allowed` und der Planer weist auf Idle ab,
-ohne dass dabei ein Watchdog-Latch entsteht; der laufende Watchdog loest im
-integrierten Betrieb nur bei nicht angenommenen Auswertungen aus. Fehlende
-Publikation und ausbleibende Hauptschleifenausfuehrung sind verschiedene
-Faelle; eine von der Hauptschleife unabhaengige Ueberwachung ist nicht
-nachgewiesen, der integrierte Watchdog-Fehlernachweis ist nicht erbracht. Ob
-das dem Vertragstext genuegt, ist eine offene fachliche Vertragsbewertung
-(OE2, Owner). Reale Periode und Latenz sind Messgroessen und noch nicht
-erhoben.
+Einordnung im integrierten Verhalten (Code-Stand; Host-Nachweise und Bewertung:
+Befundbericht, Abschnitt 8): Das externe Safety-Gate steht in der
+Prioritaetsordnung des Planers vor dem laufenden Watchdog. Fehlt die
+Publikation, ist das Gate nicht `Allowed`, der Planer weist auf Idle ab und es
+entsteht kein Watchdog-Latch (integriert gezeigt). Der laufende Watchdog loest im
+integrierten Betrieb nur aus, wenn das Gate offen ist und die Auswertung
+verspaetet ankommt (Verzoegerung zwischen Publikation und Planer-Tick); im
+Host ist diese Route als Mechanismus gezeigt, ihre Groesse im Produkt ist eine
+unbekannte Messgroesse. Ob eine Verzoegerung als Latch (Gate offen) oder als
+geschlossenes Gate ohne Latch endet, haengt von der Relation zwischen dem
+Watchdog-Zeitraum und dem Probenalter des Thermalschutzes ab; beide Werte bleiben
+`TBD_COMMISSIONING`. Fehlende Publikation und ausbleibende
+Hauptschleifenausfuehrung sind verschiedene Faelle; eine von der Hauptschleife
+unabhaengige Ueberwachung ist nicht nachgewiesen (ESP-IDF-Voreinstellung ohne
+angemeldete Anwendungstask), ihre Eignung ist eine fachliche Beurteilung. Ob die
+Nachvollziehbarkeit der Fehlerursache im Anwendungspfad dem Vertragstext genuegt,
+ist technisch bewertet (Befundbericht 8.3: Nachweisluecke, keine festgestellte
+Abweichung) und bleibt fuer die fachliche Sicherheitsbeurteilung offen. Reale
+Periode und Latenz sind Messgroessen und noch nicht erhoben.

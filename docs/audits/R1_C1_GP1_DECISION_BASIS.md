@@ -110,6 +110,24 @@ nicht zu.
    G4 verweigert sonst. Jeder gesetzte Wert gehört ins Parameterprotokoll
    ([Gatepaket §5.4](R1_C1_GATE_PACKAGE.md)) mit Freigabe und Zeitpunkt.
 
+## 5a. Offen ausgewiesene fachliche Voraussetzungen (nur Verweise, Stand 2026-12-08)
+
+Der Abhängigkeitsplan Rev. 3 ([§4](../tasks/issue-35-dependency-resolution-plan.md)) verlangt, dass die fachlichen Voraussetzungen des G-P1-Stands bei der
+Gate-Entscheidung als **offen** ausgewiesen werden. Dieser Abschnitt verweist nur auf Vorhandenes; er enthält keine Werte, keine Bewertung der Eignung
+und keine Freigabe. **Keine dieser Voraussetzungen ist erfüllt**; keine blockiert den C1-Teilumfang laut Abhängigkeitsplan (§4: Ü5 ist Vorgänger von Ü6, nicht von Ü3/Ü4).
+
+| Voraussetzung | Stand | Verweis |
+|---|---|---|
+| Request-Watchdog (Feld 8): Ableitung | Ableitungsregel ohne Zahl dokumentiert (Reglerzyklus = Rhythmus der Hauptschleife, maximale Softwarelatenz, Sensorzyklus über das Probenalter); fachliche Erkennungsdauer und Messrevision offen | [ACTUATOR_TIMING](../ACTUATOR_TIMING.md) „Ableitungsregel des Aktualisierungs-Watchdogs“; [Befundbericht](ISSUE35_SCHNITT2_BEFUNDBERICHT.md) Abschnitte 5, 7, 8 |
+| Request-Watchdog: Vertragsbewertung (V2) | digitale Nachweise und technische Bewertung liegen vor, fachliche Beurteilung und unabhängige Überwachung offen | [Befundbericht](ISSUE35_SCHNITT2_BEFUNDBERICHT.md) Abschnitte 7, 8; [V2-Plan](../tasks/issue-35-v2-contract-evidence-plan.md) |
+| Firmwarefeste Zeitgrenzen (V1): Felder 1–5, 9, 10 | **nicht erzwungen**: die Werte werden nur strukturell geprüft (siehe §2), eine feste Unter-/Obergrenze gibt es im Code nicht; Grenzwerte (E1/OE1) offen | [Schnitt-3-Plan, Anlage A](../tasks/issue-35-schnitt3-v1-enforcement-plan.md) |
+| Relationen der Aktorplaner-Werte (A2) | ohne Zahlen dokumentiert | [ACTUATOR_TIMING](../ACTUATOR_TIMING.md) „Beziehungen der offenen Werte“ |
+| Aufbau- und Datenblattbeurteilung | Fachperson | [Gatepaket C1](R1_C1_GATE_PACKAGE.md) §4 |
+
+Bei einer Wertwahl in den Feldern 1–5, 8–10 gilt zusätzlich: Ein später gemergtes Code-Delta (V1, V2) ändert das Image und erfordert für das neue Image eine neue
+Hash-Bindung und `G-T` ([V2-Plan §8](../tasks/issue-35-v2-contract-evidence-plan.md)); ein dann noch gespeicherter `planner set`-Satz außerhalb späterer Grenzen würde
+laut E2 = Option A strikt abgelehnt, daher ist `planner clear` samt `planner show` = `absent` am C1-Ende (Punkt 5 der Prüfliste) Voraussetzung für den Übergang.
+
 ## 6. Rückmeldeformular (vom Owner auszufüllen; Eintrag ins Parameterprotokoll durch den Agenten)
 
 ```text

@@ -38,7 +38,7 @@ Quelle: `docs/audits/ISSUE35_SCHNITT2_BEFUNDBERICHT.md`, Abschnitt 7 und B2-F1 b
 | **F1** Publikationsausfall / Sensorfehler | Im Tick liegt keine frische Publikation vor beziehungsweise die Sensorevidenz ist ungültig; das Gate ist nicht `Allowed` | `tickControlChain()` (`sensorEvidenceValidated = freshPublication`); Interlock liefert `Unresolved`; Planner I-3 → `rejectToIdle`, Grund `SafetyGateUnresolved`; **kein** Latch | `SafetySensorUnavailable`: Clear durch frische gültige Sensor-/Auswahlevidenz, „kein Sensor-Latch“ (`SAFETY_AND_FAULTS.md`). **Sticky wird für F1 nicht vorausgesetzt** |
 | **F2** Ankunftsablehnung | Eine neue Auswertung kommt zu alt (`StaleOnArrivalWatchdog`) oder mit abweichendem Kontext an und wird in Phase A abgewiesen | `actuator_planner.cpp` Phase A (Ankunftsprüfung): Admission-Ergebnis, Feedback `Rejected`, laufende Basis wird **nicht** zurückgesetzt; **setzt allein keinen Latch** | #23-Vertrag (zwei Zeitbasen, Befundbericht B2-F1) |
 | **F3** Laufender Watchdog-Trip | Phase B, I-5: Die laufende Basis ist abgelaufen, das Gate ist `Allowed` | `runningWatchdogTripped` → `latchedWatchdogFault`, Grund `StaleRequestWatchdog`, `rejectToIdle` | `ACTUATOR_TIMING.md`, Watchdog-Abschnitt (W1) |
-| **F4** Bestehender Latch | Nach F3 in jedem Folgetick | I-4 `RequestWatchdogFaultLatched`; Interlock beobachtet `ActuatorRequestWatchdog` | Clear „nur expliziter #23-Reset mit frischer Evidenz und aktivem Latch“, „Ack/Request löschen nicht; Reboot verliert nur den RAM-Latch“ (W2) |
+| **F4** Bestehender Latch | Nach F3 bleibt der Latch im Planner-Zustand und in `watchdogFaultActive` sichtbar; der Planner-Grund I-4 `RequestWatchdogFaultLatched` erscheint nur, wenn I-3 (Gate) nicht vorher greift | Interlock beobachtet `ActuatorRequestWatchdog` und schließt das Gate | Clear „nur expliziter #23-Reset mit frischer Evidenz und aktivem Latch“, „Ack/Request löschen nicht; Reboot verliert nur den RAM-Latch“ (W2) |
 
 Ein laufender Watchdog-Trip (F3) wird **nicht** aus einer Ankunftsablehnung (F2) abgeleitet: F2 allein lässt die Basis unverändert; ein Trip entsteht erst, wenn zusätzlich bei offenem Gate die laufende Basis abgelaufen ist.
 
@@ -154,7 +154,7 @@ Der Abhängigkeitsplan Rev. 3 (§4/§5) bleibt unverändert: **Ü3** (G-P1-Stand
 (für V1), **nicht** von Ü3/Ü4. Ü6 setzt Ü4 und Ü5 (für V1) voraus, Ü8 konsumiert die Evidenz aus Ü7. Fehlende finale Messdaten aus #34 bleiben Eingabe von Ü8, keine Voraussetzung der früheren dokumentarischen Vorbereitung. Dieser Plan führt
 keine neue pauschale Abhängigkeit ein und leitet **aus der Abwesenheit einer Abhängigkeit keine Freigabe ab**.
 
-**Prüfung, ob ein konkreter offener V1/V2-Befund Ü3 oder Ü4 tatsächlich blockiert:** Nein, unter vier Bedingungen und mit folgenden Ankern.
+**Prüfung, ob ein konkreter offener V1/V2-Befund Ü3 oder Ü4 tatsächlich blockiert:** Nein, unter drei Bedingungen und mit folgenden Ankern.
 
 | Befund | Anforderung | Wirkung auf Ü3/Ü4 |
 |---|---|---|

@@ -294,3 +294,88 @@ Die **Existenz** der Anforderungen W1, W2 und W5 steht nicht zur Entscheidung. O
 3. **Erkennungsdauer, Rolle des Sensorzyklus, Anwendungstest:** unverändert Abschnitt 5, Punkte 1–3. Die Entscheidung F1 aus PR #225 nimmt keinen V2-Anwendungstest vorweg.
 
 Verbleibende Nachweislücken (B2-F4, B2-F5, Z11) bleiben unverändert; V2 bleibt ein separater, offener Befund.
+
+## 8. Ergebnis der digitalen Nachweise und technische Vertragsbewertung (S1/S2 des V2-Plans, Stand 2026-12-08)
+
+Grundlage: [V2-Plan Rev. 2](../tasks/issue-35-v2-contract-evidence-plan.md) (Plan-SHA `d3fde64f5ee918b4ee752c7ae2dd80c60e3ac78c`, vom Owner für S1/S2/S4 freigegeben). Es wurden **nur Tests und Dokumente**
+geändert; Produktcode, Schutzfunktion, Betriebs- und Schutzwerte und Geräte sind unberührt. Alle Zahlen in den Tests sind **Testeingaben, keine Vorschläge**. Die Schlussfolgerungen sind die
+technische Bewertung durch den Builder; sie sind **nicht** die fachliche Sicherheitsbeurteilung (qualifizierte erwachsene Fachperson) und lockern keinen Vertrag.
+
+### 8.1 Ausgeführte Nachweise
+
+Ausgeführt am 2026-12-08 mit `pio test -e native` auf den Test-Commits `beea8c8` und `d48eef9`; das ist ein gezielter Host-Lauf, **kein** Pre-Ready-Lauf und kein Gate-Nachweis.
+Der Builder-Self-Check (`scripts/run_pre_ready_gates.sh self-check`, esp-clang 21) ergab `CLANG_FORMAT=PASS`, `CLANG_TIDY=NOT_REQUIRED`, `BUILDER_STATIC_ANALYSIS_SELF_CHECK=PASS`.
+
+| Gruppe | Ergebnis |
+|---|---|
+| `test_r1_control_chain_integration` | 38 von 38 bestanden (5 neu) |
+| `test_actuator_planner` | 48 von 48 bestanden (2 neu) |
+| `test_actuation_interlock` | 46 von 46 bestanden (unverändert, Konsument) |
+
+| Test (neu) | Fall | Art | Aussage |
+|---|---|---|---|
+| `test_v2_p1_f1_publication_outage_gates_without_latch_and_reopens` | F1 | (i) | Peltier AUS, Planner-Grund `SafetyGateUnresolved`, kein Latch; Außenlüfter-Nachlauf nach veralteter Anforderung läuft und endet („Der Nachlauf gilt auch nach … veralteter Regelanforderung“); Gate öffnet bei frischer Evidenz wieder, kein Sticky |
+| `test_v2_p2_f2_arrival_rejection_with_closed_gate_sets_no_latch` | F2 | (i) | Ankunftsablehnung (`StaleOnArrivalWatchdog`) bei geschlossenem Gate: kein Latch |
+| `test_v2_p3_f3_running_watchdog_trip_through_the_chain_and_f4_latch_persists` | F3, F4 | (i), Mechanismustest | bei offenem Gate und abgelaufener Basis: Latch, `StaleRequestWatchdog`, Idle, Peltier AUS, Außenlüfter-Nachlauf; frische Publikationen und Stop löschen den Latch nicht (W2) |
+| `test_v2_obs_f1_lifecycle_inner_fan_and_recovery_are_unchanged_by_the_outage` | F1 | (ii) | Lifecycle unverändert, Innenlüfter bleibt an, Peltier kehrt nach Wiedereröffnung zurück |
+| `test_v2_obs_f3_verdict_lifecycle_and_latch_across_run_end` | F3 | (ii) | Interlock-Urteil des Auslösetick noch `Allowed` (vor dem Latch), danach `Unresolved`; Lifecycle unverändert; Latch überdauert das Laufende |
+| `test_v2_w1_unresolved_gate_discards_the_accumulated_request_without_latch` | F1, Planner | (i) | „… ungültigem Sensorzustand … wird die angesammelte Anforderung verworfen“ (nicht leer: Vorbedingung `accumulatedMillis > 0` geprüft) |
+| `test_v2_w1_running_watchdog_trip_discards_the_accumulated_request` | F3, Planner | (i) | dieselbe Regel beim laufenden Trip |
+
+Art (i): Assertion eines Vertragssatzes; (ii): nur festgehalten, **kein** Erfüllungsnachweis; die (ii)-Werte sind gepinnt, damit eine Änderung sichtbar wird.
+
+### 8.2 Auslöserouten im Produktpfad (Code-Lesen)
+
+| Route | Befund |
+|---|---|
+| R-a Ankunftslatenz | **Strukturell erreichbar.** Der Zeitstempel entsteht in `ControlSensorEvidenceProducer::sample()` (`control_sensor_evidence.cpp:44`); danach folgen zwei Eintritte in den Anwendungs-Serializer (`publishOwningRuntimeEvidence`, `update()`) und in `update()` der Netzwerk-Poll sowie `reevaluateWaitingForTrustedTime()` vor `tickControlChain()` (`fermentation_application.cpp:2792–2803`). Wartezeit auf den Serializer (zum Beispiel durch Web-Zugriffe anderer Tasks) und diese Arbeit gehen als Latenz in die Ankunftsprüfung ein. **Größe unbekannt** (Messgröße C3), keine Zahl |
+| R-b Kontextabweichung | Kein Produktpfad gefunden: `evaluateTemperatureControl` hat in `lib/` genau einen Aufrufer (`tickControlChain`), Auswertung und Planner-Tick verwenden im selben Aufruf denselben `RunCommandState`. Nicht über einen Test belegt |
+| R-c Gate offen, kein Kandidat | löst nicht aus: Phase A nimmt auch eine `NoValidRequest`-Auswertung an und setzt die Basis (`actuator_planner.cpp`, Phase A); ohne frische Publikation ist das Gate geschlossen (F1) |
+
+Folge für die Auslegung: Ausbleibende Anforderungen laufen im Produkt über F1 (Gate), nicht über den Watchdog. Der laufende Watchdog (F3) entsteht nur über R-a. Ob eine Verzögerung dort als **Latch (F3)** oder als **geschlossenes Gate ohne Latch (F2)**
+endet, entscheidet die Relation zwischen dem Watchdog-Zeitraum und dem Probenalter des Thermalschutzes (in den Tests Watchdog kleiner als Probenalter: Verzögerung dazwischen ergibt F3, eine längere F2). Beide Werte sind `TBD_COMMISSIONING`; die
+Relation ist Teil der Ableitungsregel und der fachlichen Festlegung (DV3), nicht von diesem Bericht entschieden.
+
+### 8.3 Technische Vertragsbewertung
+
+Spalten: **L** = Nachweislücke, **A** = festgestellte Vertragsabweichung, **F** = fachliche Beurteilung (Fachperson). Ein Eintrag „belegt“ gilt nur für den genannten Umfang (Host, Sink-Mock, keine reale Hardware).
+
+| Vertragssatz / Punkt | Befund | L / A / F |
+|---|---|---|
+| W1 Peltier sicher AUS | F1 (`test_sim_218_03`, `test_v2_p1`) und F3 (`test_v2_p3`) im integrierten Aufbau belegt | belegt; reale Wirkung: F |
+| W1 H-Brücke deaktivieren | über den Sink-Mock belegt (beide Richtungen AUS, nie gleichzeitig); reale Brücke nicht | belegt (Mock); reale Wirkung: F |
+| W1 Außenlüfter-Nachlauf | F1 und F3 integriert belegt (`test_v2_p1`, `test_v2_p3`) | belegt; Eignung der Dauer: F |
+| W1 Innenlüfter „nach Fehlerstrategie“ | Fehlerstrategie nicht festgelegt (Phase 8B/8C); beobachtet: Innenlüfter bleibt in F1 an (ii) | keine prüfbare Erwartung; F |
+| W1 Akkumulator verwerfen | Planner-Ebene für Gate und Trip belegt; im integrierten Aufbau nicht prüfbar (Vorbedingung im Fixture nicht erreicht) | belegt (Planner), **L** (integriert) |
+| W1 Integralanteil sperren | Reglerebene belegt (`test_feedback_disposition_freezes_integrator_and_missing_feedback_is_safe`); Kette Planner-Feedback → Regler im Watchdog-Fall nicht belegt | **L** (Restnachweis) |
+| W1 Fehler erzeugen und protokollieren | „erzeugen“: Latch im Planner, `watchdogFaultActive` in der Beobachtung (F3 belegt). „protokollieren“: der R1-Vertrag nennt kein Journal (Journal ist Future und kein Gate), die FaultCode-Maske wird im Interlock gebildet, `tickControlChain()` übernimmt nur `permission`, der Interlock-Code (`SafetySensorUnavailable`, `ActuatorRequestWatchdog`) ist in der Anwendung nicht festgehalten; in F1 ist die Ursache nur indirekt (Grund `SafetyGateUnresolved`, Permission) sichtbar; Lifecycle bleibt unverändert (ii) | **L** (Nachvollziehbarkeit der Ursache im Anwendungspfad). **A** nicht festgestellt: Kein Vertragssatz verlangt ausdrücklich die Weitergabe des Interlock-Codes an die Anwendung oder einen bestimmten Eintrag; ob „protokollieren“ im R1-Umfang mehr als den Planner-Latch und die Diagnosebeobachtung verlangt, ist aus den Quellen nicht entscheidbar (Vertragsunschärfe, keine Vertragsänderung) |
+| W2 Latch bleibt, kein stilles Löschen, Ack löscht nicht | F4 integriert belegt (`test_v2_p3`, auch nach Laufende (ii)); Interlock-Ebene `test_watchdog_fault_is_sticky_until_explicit_reset`, `test_acknowledgement_is_presentation_only` | belegt |
+| W2 Reset nur explizit | Planner-/Interlock-Ebene belegt; **kein produktiver Aufrufer**; der Vertrag sagt „darf“, nicht „muss“ | Beobachtung; produktiver Rücksetzpfad bleibt B4 (#35/#36); **kein** Konformitätsnachweis aus dem isolierten Test |
+| Clear-Regel `SafetySensorUnavailable` (F1) | frische Evidenz öffnet das Gate wieder, kein Sticky, kein Latch | belegt |
+| Disposition `BlockedImmediateStop` ↔ Gate-Status (T2) | `evaluate()` liefert für jeden Fehlercode `Unresolved`; der Planner behandelt `Unresolved` und `ImmediateStop` gleich (`rejectToIdle`), nur der Grund unterscheidet sich. Das Verhalten (Idle, Peltier AUS) entspricht der Disposition; die Bezeichnung des Gate-Status nicht | **keine Abweichung im Verhalten**; Abbildung der Benennung dokumentiert |
+| W3 getrennte Aktorlogik, Web/WLAN | Auswertung getrennt von der PI-Berechnung (Planner); Einfluss von Web-Zugriffen auf die Latenz über den Serializer (R-a) strukturell möglich, Größe unbekannt | **L** (Messgröße C3); F |
+| W4 Ableitung | Regel dokumentiert, Rolle des Sensorzyklus (B2-F3) und fachliche Erkennungsdauer offen; Relation Watchdog zu Thermal-Probenalter (8.2) bestimmt F2/F3 | DV3, F |
+
+### 8.4 W5 digital (P6, read-only)
+
+Effektivkonfiguration der Release-Profile: `sdkconfig.defaults` und `sdkconfig.defaults.release` (die einzigen Profildateien des Release-Builds) enthalten **keine** Watchdog-Option; es gelten die Kconfig-Voreinstellungen von ESP-IDF 6.1
+(`components/esp_system/Kconfig`). Die lokal erzeugte, nicht versionierte `sdkconfig` stimmt damit überein: Task-Watchdog aktiv (`CONFIG_ESP_TASK_WDT_INIT=y`), Zeitlimit 5 s, beide Idle-Tasks überwacht, **kein Panic** (`CONFIG_ESP_TASK_WDT_PANIC` nicht gesetzt);
+Interrupt-Watchdog aktiv (300 ms, beide Kerne); Bootloader-Watchdog aktiv. Im Repo gibt es **keinen** Aufruf von `esp_task_wdt_add` oder `esp_task_wdt_reset`, damit ist keine Anwendungstask am Task-Watchdog angemeldet.
+
+| W5-Objekt | Vorhandener Mechanismus (Repo, digital) | Stand |
+|---|---|---|
+| Sensorerfassung (DS18B20-Task) | eigene Task (`ds18b20_sampler_task.cpp`); Frische über das Probenalter der Sensorqualität und des Thermalschutzes; kein Task-Watchdog-Eintrag | Frische belegt, Task-Überwachung nicht nachgewiesen |
+| Regelaufgabe (Hauptschleife `app_main`) | läuft in der Hauptschleife; kein Task-Watchdog-Eintrag; der Request-Watchdog erkennt nur bei laufender Schleife (Befundbericht B2-F2a, 3.) | unabhängige Überwachung nicht nachgewiesen |
+| Sicherheits-/Fehleraufgabe | keine eigene Task; läuft im Anwendungsaufruf (Interlock, Thermalschutz) | unabhängige Überwachung nicht nachgewiesen |
+| Aktoranforderungs-Watchdog | Planner (F3/F4 belegt, 8.1) | vorhanden |
+| Persistenzaufgabe (soweit lauf-kritisch) | keine eigene Task; Coordinator-Zustände im Anwendungsaufruf | Task-Überwachung nicht nachgewiesen |
+| Hauptsystem / Task-Watchdog | nur ESP-IDF-Voreinstellung (Idle-Tasks, kein Panic), versionsseitig nicht konfiguriert | **Abdeckung von W5 nicht nachgewiesen**; ob die Voreinstellung eine blockierte oder festhängende Hauptschleife erkennt und wie das Ausgangsverhalten ist: nicht untersucht, `NOT_RUN`, **F** |
+
+Das ist eine digitale Bestandsaufnahme. Sie sagt nichts über Eignung oder Zielverhalten; die unabhängige Überwachung bleibt ein ausdrücklich offener Punkt (W5 gilt unverändert; Umsetzung und Nachweis offen).
+
+### 8.5 Verbleibend (kein Stopp, kein Delta beantragt)
+
+- **Nachweislücken / Restnachweise:** Akkumulator im integrierten Aufbau; Kette Planner-Feedback → Integralsperre im Watchdog-Fall; Nachvollziehbarkeit der Ursache im Anwendungspfad (F1 und F3); Latenzgröße R-a (C3); W5 (Task-Überwachung).
+- **Festgestellte Vertragsabweichung:** keine; die Vertragsunschärfe zu „protokollieren“ ist ausgewiesen. Eine Änderung eines Vertrags oder eines Fehlerpfads wäre ein gesonderter, begründeter Entscheid.
+- **Delta:** keines beantragt. Falls die Nachvollziehbarkeit der Ursache geschlossen werden soll, wäre die einzige im V2-Plan vorgesehene minimale Variante M2 (lesende Projektion des bereits berechneten Interlock-Codes in die vorhandene Diagnosebeobachtung); sie bräuchte eine gesonderte Freigabe, würde das Image ändern (Hash, `G-T`) und gälte nicht als vollständige Vertragserfüllung. M3/M4 sind ausgegrenzt.
+- **Fachperson:** Eignung der unabhängigen Überwachung, Sicherheitsangemessenheit der Reaktionen, Erkennungsdauer, Innenlüfter-Fehlerstrategie, reale Brückenwirkung.
