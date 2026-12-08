@@ -348,7 +348,8 @@ class ChainLineWriter {
     return nowMs > then ? nowMs - then : 0U;
 }
 
-// Line 1: identity, change counters, age, the computed verdicts and plan.
+// Line 1: identity, change counters, age (a), verdicts and plan.
+// f is the fixed 16-bit mask of causes observed in this tick, printed in hex.
 // `pl`, `why` and `pdir` are the COMPUTED plan output of the tick (plan
 // status, reason and direction); the controller evaluation and the request it
 // made are on line 2 (`ctl`, `cdir`, `rq`).
@@ -372,7 +373,8 @@ class ChainLineWriter {
         sameEpoch ? o.tickSequence - previous.tickSequence : o.tickSequence,
         sameEpoch ? o.transitionCount - previous.transitionCount
                   : o.transitionCount);
-    writer.millis("age", chainAge(nowMs, o.observedAtMonotonicMillis));
+    writer.millis("a", chainAge(nowMs, o.observedAtMonotonicMillis));
+    writer.put(" f=%04X", static_cast<unsigned>(o.observedFaults));
     writer.name("lc", o.lifecycleAtTick);
     writer.name("gate", o.interlockPermission);
     {

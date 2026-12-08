@@ -75,6 +75,9 @@ bool equalPresentation(const PresentationState& left,
     return left.faultCode == right.faultCode &&
            left.acknowledged == right.acknowledged &&
            left.resetCause == right.resetCause &&
+           left.observedControlFaults == right.observedControlFaults &&
+           left.acknowledgedControlFaults == right.acknowledgedControlFaults &&
+           left.controlFaultEpisodes == right.controlFaultEpisodes &&
            left.applicationAllocationFailure ==
                right.applicationAllocationFailure;
 }

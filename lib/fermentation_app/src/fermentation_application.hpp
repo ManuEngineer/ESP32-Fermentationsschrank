@@ -429,6 +429,8 @@ class FermentationApplication {
     [[nodiscard]] bool attachActuationPorts(
         const ActuatorPlanSinkPorts& ports,
         const ControlChainParameters& parameters);
+    // Local presentation acknowledgement for a single displayed episode.
+    [[nodiscard]] bool acknowledgeControlFault(ControlFaultAck ack);
     [[nodiscard]] FermentationUiSnapshot uiSnapshot() const;
     // Same snapshot into an existing object (recycled buffers): allocation-free
     // once the buffers have reached their capacity; used by the steady-state
@@ -782,6 +784,7 @@ class FermentationApplication {
     ApplicationLifecycleState lifecycleState_{
         ApplicationLifecycleState::Initializing};
     PresentationState presentationState_;
+    std::uint32_t lastControlFaultEpisode_{0U};
     FactoryResetFlow factoryResetFlow_;
     // Evaluated once at boot (never per UI tick): the recovery core admitted
     // `ResetEligibleNoRuntime` AND the bootstrap has no open handoff.
@@ -824,10 +827,12 @@ class FermentationApplication {
                              RunPersistenceResult& persisted,
                              bool recoveryBoundary, bool explicitFreshStart);
     void tickControlChain();
-    void recordActuationObservation(
-        ControlChain& chain, std::uint64_t nowMonotonicMillis,
-        ActuatorSafetyGateStatus interlockPermission,
-        ThermalSafetyStatus thermalStatus, const ActuatorPlanTickResult& plan);
+    void recordControlFaults(ActuationFaultMask observed) noexcept;
+    void recordActuationObservation(ControlChain& chain,
+                                    std::uint64_t nowMonotonicMillis,
+                                    const ActuationEvaluation& interlock,
+                                    ThermalSafetyStatus thermalStatus,
+                                    const ActuatorPlanTickResult& plan);
     ApplicationCallSerializer applicationCallSerializer_;
 };
 

@@ -1248,6 +1248,9 @@ void test_mutation_codec_rejects_invalid_bodies_without_partial_dto() {
     auto rawNul = valid;
     rawNul.push_back('\0');
     rejectsWithoutMutation(rawNul);
+    rejectsWithoutMutation(
+        "{\"v\":1,\"r\":{\"s\":7},\"i\":{\"t\":\"acknowledge-control-fault\","
+        "\"code\":769,\"episode\":1}}");
     rejectsWithoutMutation("{\"v\":1,\"r\":{},\"i\":{\"t\":\"reset-fault\"}}");
     rejectsWithoutMutation(
         "{\"v\":1,\"r\":{\"s\":7},\"extra\":true,"

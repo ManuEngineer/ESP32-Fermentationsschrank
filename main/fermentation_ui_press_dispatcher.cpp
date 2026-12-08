@@ -5,7 +5,25 @@ namespace fermentation::main_ui {
 WorkspacePressDispatchResult dispatchWorkspacePress(
     FermentationApplication& application,
     const FermentationUiSnapshot& snapshot,
-    const FermentationUiWorkspacePress& press, std::uint64_t monotonicMillis) {
+    const FermentationUiWorkspacePress& press, std::uint64_t monotonicMillis,
+    const UiRenderGate* renderGate) {
+    if (press.controlFaultAckRow.has_value()) {
+        const auto row = *press.controlFaultAckRow;
+        const auto rendered =
+            renderGate == nullptr
+                ? 0U
+                : renderGate->renderedControlFaultAckTarget(row);
+        WorkspacePressDispatchResult result;
+        result.outcome = WorkspacePressDispatchOutcome::DecisionOnly;
+        if (rendered != 0U &&
+            rendered ==
+                snapshot.status.presentation.controlFaultAckTarget(row) &&
+            application.acknowledgeControlFault(
+                {kPresentedControlFaults[row], rendered})) {
+            result.outcome = WorkspacePressDispatchOutcome::OwningOutcome;
+        }
+        return result;
+    }
     if (press.action.has_value()) {
         FermentationUiCommandContext context;
         context.surface = device_platform::UiSurface::LocalDisplay;
@@ -178,7 +196,8 @@ WorkspaceTouchTickResult processWorkspaceTouch(
     device_platform::DeviceUiNetworkStatus networkStatus,
     device_platform::ClockViewInput clock, bool contactHeld,
     std::uint16_t touchX, std::uint16_t touchY, bool freshPressEdge,
-    std::uint64_t monotonicMillis, bool factoryResetHoldAllowed) {
+    std::uint64_t monotonicMillis, bool factoryResetHoldAllowed,
+    const UiRenderGate* renderGate) {
     WorkspaceTouchTickResult result;
     if (!contactHeld) {
         // Releasing the hold target resets the long press (Issue #19).
@@ -189,11 +208,9 @@ WorkspaceTouchTickResult processWorkspaceTouch(
         return result;
     }
     // The screen is built once here and reused for both targetAt() and
-    // routePress() (when a fresh press fires), so they use the same header and
-    // bottom-slot geometry the user was actually looking at. This is
-    // deliberately the same set of inputs render() itself uses to rebuild its
-    // own screen for drawing, with pressedTarget left unset: this screen
-    // represents the state as displayed *before* this press is routed.
+    // routePress() (when a fresh press fires), both from the current input.
+    // Fault acknowledgement also requires a matching target in the last
+    // successfully rendered key, since the snapshot can be newer.
     // Destroy its vector/string storage before a typed press can mutate owners.
     FermentationUiWorkspacePress press;
     const auto screenPageBefore = workspace.page();
@@ -241,7 +258,7 @@ WorkspaceTouchTickResult processWorkspaceTouch(
     }
     if (shouldDispatch) {
         result.dispatch = dispatchWorkspacePress(application, snapshot, press,
-                                                 monotonicMillis);
+                                                 monotonicMillis, renderGate);
         if (press.programEdit.has_value()) {
             // The editor is only clean after the owner accepted the request.
             workspace.noteProgramEditOutcome(

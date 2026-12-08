@@ -1672,6 +1672,8 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makePageView(
             break;
         case FermentationUiPage::Status:
             view.title = key("status");
+            view.controlFaultAckTargets =
+                snapshot.status.presentation.controlFaultAckTargets();
             setSlot(view, 1U, "messages",
                     FermentationUiWorkspaceSlotAction::NavigateMessages);
             setSlot(view, 2U, "diagnostics",
@@ -1681,8 +1683,11 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makePageView(
             break;
         case FermentationUiPage::Diagnostics:
             view.title = key("diagnostics");
-            view.pager.itemCount = kFermentationUiDiagnosticsRowCount;
-            view.pager.currentIndex = pager_.currentIndex;
+            view.pager.itemCount =
+                kFermentationUiDiagnosticsRowCount +
+                snapshot.status.presentation.presentedControlFaultCount();
+            view.pager.currentIndex =
+                std::min(pager_.currentIndex, view.pager.itemCount - 1U);
             setSlot(view, 1U, "up",
                     FermentationUiWorkspaceSlotAction::MovePagerUp,
                     view.pager.canMoveUp());
@@ -2531,8 +2536,12 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressImpl(
                device_platform::DeviceUiTargetKind::ContentCell) {
         // Only the visible window of the program list is hittable: row r is
         // entry currentIndex + r.
-        if (page_ != FermentationUiPage::ValueEdit &&
-            current.programSummary.has_value()) {
+        if (page_ == FermentationUiPage::Status) {
+            enabled = target.column == 0U &&
+                      target.row < current.controlFaultAckTargets.size() &&
+                      current.controlFaultAckTargets[target.row] != 0U;
+        } else if (page_ != FermentationUiPage::ValueEdit &&
+                   current.programSummary.has_value()) {
             // A field list (program summary or manual page): rows are the
             // visible window of the fields (column 0, only while editable,
             // after the page's first-row offset); column 1 holds the two
@@ -2653,6 +2662,10 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressImpl(
                 return pressed;
             }();
         case device_platform::DeviceUiTargetKind::ContentCell: {
+            if (page_ == FermentationUiPage::Status) {
+                result.controlFaultAckRow = target.row;
+                return result;
+            }
             if (page_ == FermentationUiPage::ValueEdit ||
                 current.programSummary.has_value()) {
                 auto pressed =

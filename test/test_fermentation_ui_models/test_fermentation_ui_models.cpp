@@ -165,6 +165,30 @@ void test_refresh_revision_changes_only_on_new_publication() {
                              readAfterMessage.refreshRevision->value);
 }
 
+void test_fault_mask_ack_and_episode_identity_refresh_the_snapshot() {
+    FermentationUiRefreshRevisionTracker tracker;
+    FermentationUiProjectionInput input;
+    input.refreshTracker = &tracker;
+    const auto project = [&] {
+        return FermentationUiProjector::project(input).refreshRevision->value;
+    };
+    const auto base = project();
+    auto& presentation = input.application.presentation;
+    const auto sensor =
+        ActuationInterlock::faultBit(FaultCode::SafetySensorUnavailable);
+    presentation.observedControlFaults = sensor;
+    presentation.controlFaultEpisodes[0U] = 1U;
+    const auto first = project();
+    TEST_ASSERT_TRUE(first > base);
+    TEST_ASSERT_EQUAL_UINT64(first, project());
+
+    presentation.controlFaultEpisodes[0U] = 2U;
+    const auto repeated = project();
+    TEST_ASSERT_TRUE(repeated > first);
+    presentation.acknowledgedControlFaults = sensor;
+    TEST_ASSERT_TRUE(project() > repeated);
+}
+
 void test_catalog_revision_only_change_publishes_new_snapshot() {
     RunCommandState state;
     FermentationUiRefreshRevisionTracker tracker;
@@ -287,6 +311,7 @@ int main(int, char**) {
     RUN_TEST(
         test_projector_maps_canonical_messages_temperatures_and_recovery_modes);
     RUN_TEST(test_refresh_revision_changes_only_on_new_publication);
+    RUN_TEST(test_fault_mask_ack_and_episode_identity_refresh_the_snapshot);
     RUN_TEST(test_catalog_revision_only_change_publishes_new_snapshot);
     RUN_TEST(test_web_access_state_is_projected_and_publishes_new_snapshot);
     RUN_TEST(test_projector_home_modes_follow_lifecycle_and_process_matrix);

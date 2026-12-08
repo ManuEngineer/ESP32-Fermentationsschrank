@@ -554,8 +554,8 @@ bool updateProductUi(
             application, uiWorkspace, loopSnapshot, uiTextPacks,
             touchDisplayLocale, touchProgramCatalog, loopNetworkStatus,
             loopClock, touchPoll.contactHeld, touchPoint.x, touchPoint.y,
-            touchPoll.freshPressEdge, timeSource.monotonicMillis(),
-            holdAllowed);
+            touchPoll.freshPressEdge, timeSource.monotonicMillis(), holdAllowed,
+            &renderGate);
     }
     if (sampleNetworkPagePress) {
         logResources("network_page_press_after", application.networkMode(),

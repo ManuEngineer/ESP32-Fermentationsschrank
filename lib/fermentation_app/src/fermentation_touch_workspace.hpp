@@ -446,6 +446,7 @@ struct FermentationUiWorkspaceView {
     // Canonical id of the explicitly selected message (MessageDetail); the
     // renderer looks the message up in the snapshot, nothing is copied.
     std::optional<std::uint32_t> selectedMessageId;
+    ControlFaultEpisodes controlFaultAckTargets{};
     std::optional<FermentationUiEnvelopePayload> action;
     std::optional<FermentationUiProductInsertedConfirmedIntent>
         transitionAction;
@@ -456,6 +457,7 @@ struct FermentationUiWorkspaceView {
 
 struct FermentationUiWorkspacePress {
     device_platform::DeviceUiInteractionResult interaction;
+    std::optional<std::uint8_t> controlFaultAckRow;
     bool navigated{false};
     std::optional<FermentationUiEnvelopePayload> action;
     std::optional<FermentationUiProductInsertedConfirmedIntent>
