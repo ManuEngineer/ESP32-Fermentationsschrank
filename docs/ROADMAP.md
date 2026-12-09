@@ -50,9 +50,10 @@ Pfad und hat Vorrang, sobald die externen fachlichen Voraussetzungen vorliegen.
 Bis dahin läuft hardwareunabhängig die Entscheidungsgrundlage zum
 Lizenz-/Distributionsgate #177 (siehe Tabelle); sie ist kein Vorgänger von C1.
 
-Gemeinsame Evidenzgrundlage #32/#33: Draft-PR #229 ([Plan](tasks/issue-32-33-joint-commissioning-evidence-plan.md), Revision 2, zur Pruefung
-vorgelegt, nicht freigegeben) ordnet die offenen Hardwarenachweise beider Issues im bestehenden Gatepaket C1 einander zu, fuehrt V1 als verbindlichen Vorgaenger von `G-P2`/C2
-und benennt #35 Schnitt 3 als naechsten Softwarekandidaten (eigener PR); rein dokumentarisch, keine Freigabe. `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`.
+Gemeinsame Evidenzgrundlage #32/#33: Draft-PR #229 ([Plan](tasks/issue-32-33-joint-commissioning-evidence-plan.md), Revision 2, freigegeben auf `949deef`;
+Schnitte S1–S3 umgesetzt, Review ausstehend) ordnet die offenen Hardwarenachweise beider Issues im bestehenden [Gatepaket C1 §9](audits/R1_C1_GATE_PACKAGE.md#9-gemeinsame-evidenzzuordnung-3233) einander zu;
+historische Artefaktbindung (§1) und ungebundene Zielbindung (§1a) sind getrennt. V1 ist Vorgaenger von `G-P2`/C2, nicht von C1; naechster Softwarekandidat ist #35 Schnitt 3
+(eigener PR); das ESP-IDF-Upgrade auf v6.1.1 folgt in einem separaten PR nach #229. Rein dokumentarisch, keine Freigabe. `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`.
 
 Es entsteht keine separate Wegwerf-Testsoftware und kein zweiter temporaerer
 Bedien- oder Diagnosevertrag. Schmale Low-Level-Nachweise bleiben zulaessig,
