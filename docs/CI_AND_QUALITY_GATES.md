@@ -14,8 +14,8 @@ Der Host-Gate-Pfad verwendet PlatformIO `6.1.19` und PyYAML `6.0.3` als direkte
 Python-Abhaengigkeiten; GitHub-CI provisioniert beide Pins mit Python 3.13.
 PyYAML wird fuer den Board-Profile-SSOT-Check benoetigt. Der reine
 Firmwarebuild liest nur den eingecheckten generierten Header und benoetigt
-PyYAML nicht. Die ESP32-Produktionsprofile verwenden ESP-IDF `v6.1` am Commit
-`fff9895c82d744c7237be8847347bdd1b07c6643`.
+PyYAML nicht. Die ESP32-Produktionsprofile verwenden die im
+[Upgradevertrag](ESP_IDF_UPGRADE_CONTRACT.md) fixierte ESP-IDF-Version.
 
 Der gemeinsame versionierte Gate-Owner ist
 `scripts/run_pre_ready_gates.sh`. Er verifiziert vor den Gates PlatformIO
@@ -118,7 +118,7 @@ Wrapper; der Wrapper installiert nichts (`D1`):
 - PlatformIO `6.1.19` sowie clang-format und clang-tidy der Major-Linie 21 sind
   fuer die `host`-Phase in der aufrufenden Umgebung verfuegbar (wie in
   GitHub-CI ueber das `bin`-Verzeichnis des gepinnten `esp-clang`);
-- `IDF_PATH` zeigt auf den ESP-IDF-6.1-Checkout, `IDF_TOOLS_PATH` auf ein
+- `IDF_PATH` zeigt auf den im Upgradevertrag fixierten ESP-IDF-Checkout, `IDF_TOOLS_PATH` auf ein
   vorhandenes Tools-Verzeichnis (Default-Installation `$HOME/.espressif`), und
   `esp-clang` ist installiert, z. B. einmalig
   `python3 "$IDF_PATH/tools/idf_tools.py" install esp-clang`;
@@ -404,7 +404,8 @@ dieser Reihenfolge aus:
 
 1. Checkout und Python;
 2. PlatformIO installieren;
-3. ESP-IDF `v6.1` am exakten Commit installieren und verifizieren; Checkout
+3. ESP-IDF in der vom Upgradevertrag fixierten Version am exakten Commit
+   installieren und verifizieren; Checkout
    und `IDF_TOOLS_PATH` werden dabei ueber `actions/cache` wiederverwendet
    (siehe „ESP-IDF-Checkout- und Tools-Caching" oben), die Provenienz-
    verifikation laeuft unveraendert bei jedem Lauf;
