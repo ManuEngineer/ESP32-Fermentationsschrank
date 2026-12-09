@@ -14,8 +14,8 @@ Der Host-Gate-Pfad verwendet PlatformIO `6.1.19` und PyYAML `6.0.3` als direkte
 Python-Abhaengigkeiten; GitHub-CI provisioniert beide Pins mit Python 3.13.
 PyYAML wird fuer den Board-Profile-SSOT-Check benoetigt. Der reine
 Firmwarebuild liest nur den eingecheckten generierten Header und benoetigt
-PyYAML nicht. Die ESP32-Produktionsprofile verwenden ESP-IDF `v6.1` am Commit
-`fff9895c82d744c7237be8847347bdd1b07c6643`.
+PyYAML nicht. Die ESP32-Produktionsprofile verwenden die im
+[Upgradevertrag](ESP_IDF_UPGRADE_CONTRACT.md) fixierte ESP-IDF-Version.
 
 Der gemeinsame versionierte Gate-Owner ist
 `scripts/run_pre_ready_gates.sh`. Er verifiziert vor den Gates PlatformIO
@@ -118,7 +118,7 @@ Wrapper; der Wrapper installiert nichts (`D1`):
 - PlatformIO `6.1.19` sowie clang-format und clang-tidy der Major-Linie 21 sind
   fuer die `host`-Phase in der aufrufenden Umgebung verfuegbar (wie in
   GitHub-CI ueber das `bin`-Verzeichnis des gepinnten `esp-clang`);
-- `IDF_PATH` zeigt auf den ESP-IDF-6.1-Checkout, `IDF_TOOLS_PATH` auf ein
+- `IDF_PATH` zeigt auf den im Upgradevertrag fixierten ESP-IDF-Checkout, `IDF_TOOLS_PATH` auf ein
   vorhandenes Tools-Verzeichnis (Default-Installation `$HOME/.espressif`), und
   `esp-clang` ist installiert, z. B. einmalig
   `python3 "$IDF_PATH/tools/idf_tools.py" install esp-clang`;
@@ -273,8 +273,8 @@ Teil dieses Caching-Mechanismus.
 | Profil | Werkzeug | Zweck |
 |---|---|---|
 | `native` | PlatformIO/Host-Compiler | Fachlogik, Simulation und native Tests |
-| `esp32_bringup` | ESP-IDF 6.1 | Produktionsbuild mit gesperrten Aktoren und unbestaetigter Hardware |
-| `esp32_release` | ESP-IDF 6.1 | Releaseprofil; keine automatische Hardwarefreigabe |
+| `esp32_bringup` | ESP-IDF (Version laut Upgradevertrag) | Produktionsbuild mit gesperrten Aktoren und unbestaetigter Hardware |
+| `esp32_release` | ESP-IDF (Version laut Upgradevertrag) | Releaseprofil; keine automatische Hardwarefreigabe |
 
 `src/main.cpp` ist der native Composition Root. `main/app_main.cpp` ist der
 ESP-IDF Composition Root.
@@ -331,7 +331,7 @@ Der Upgrade-, Herkunfts- und Hardware-Smoke-Vertrag steht in
 |---|---:|---|
 | clang-format | 21 | C/C++ unter `src/`, `include/`, `lib/`, `test/`, `main/` |
 | clang-tidy | 21 | hardwareunabhaengiger Produktionskern ueber die native Kompilierungsdatenbank |
-| esp-clang | zur ESP-IDF-6.1-Toolchain passend (`esp-21.1.3_20260408`) | beide ESP-IDF-Profile |
+| esp-clang | zur im Upgradevertrag fixierten ESP-IDF-Toolchain passend (`esp-21.1.3_20260408`) | beide ESP-IDF-Profile |
 
 Die vollständige Formatprüfung, die native Kompilierungsdatenbank und die
 kanonische clang-tidy-Dateiliste stehen ausschließlich im versionierten
@@ -404,7 +404,8 @@ dieser Reihenfolge aus:
 
 1. Checkout und Python;
 2. PlatformIO installieren;
-3. ESP-IDF `v6.1` am exakten Commit installieren und verifizieren; Checkout
+3. ESP-IDF in der vom Upgradevertrag fixierten Version am exakten Commit
+   installieren und verifizieren; Checkout
    und `IDF_TOOLS_PATH` werden dabei ueber `actions/cache` wiederverwendet
    (siehe „ESP-IDF-Checkout- und Tools-Caching" oben), die Provenienz-
    verifikation laeuft unveraendert bei jedem Lauf;
