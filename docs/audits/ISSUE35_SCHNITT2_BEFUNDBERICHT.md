@@ -416,10 +416,11 @@ des Anzeige- und Ack-Befunds für beide Codes steht in §9.
 
 ## 9. M3 – digitale FaultCode-Integration
 
-[Draft #227](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/pull/227),
+[PR #227](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/pull/227),
 Ownerfreigabe des [Plans Rev. 2](../tasks/issue-35-r1-faultcode-presentation-plan.md)
-auf `0404c789c1c46f114deaaf977ebb9fc9a1a7c404`. Der Builder legt die Umsetzung
-zum Independent Review vor.
+auf `0404c789c1c46f114deaaf977ebb9fc9a1a7c404`. Der Owner hat PR #227 am
+2026-12-08 auf `8f29a8bcd8e4d019d7468823e19456f7f7ce5923` gemergt. Den
+Stand nach dem Merge zeigt [§9.3](#93-stand-nach-merge-von-pr-227).
 
 - **Ursachen:** Der Interlock gibt seine bereits berechnete Maske an die
   Anwendung weiter. Die Beobachtung ergänzt im Auslösetick das Watchdog-Bit
@@ -498,3 +499,34 @@ Die Rahmenwerte sind Einzelgrößen, keine gemessene Stackreserve.
 Ressourcenverhalten am Gerät, C1 und Pre-Ready sind `NOT_RUN`.
 `ACTUATOR_RELEASE=NO`, `C2=BLOCKED`. M4, B4, V1 und die fachliche
 Eignungsbeurteilung bleiben offen.
+
+### 9.3 Stand nach Merge von PR #227
+
+Merge `8f29a8bcd8e4d019d7468823e19456f7f7ce5923`, geprüfter PR-HEAD
+`6b8f24aefb9e7e9f8cfe8ecb546cd218fdb53666`. Der Independent Full Review
+endete mit `OPEN_BLOCKERS=0`. Der kanonische Pre-Ready-Lauf auf diesem HEAD
+ergab `PRE_READY_HOST_GATES=PASS` (2.005/2.005 native Tests),
+`PRE_READY_ESP_GATES=PASS` (`esp32_bringup`, `esp32_release`) und
+`pre-ready/local=success`. GitHub-CI war für #227 nicht ausgelöst. Für diesen
+Nachtrag wurde kein neuer Build und keine Geräteprüfung ausgeführt.
+
+Abgleich mit den Restnachweisen aus [§8.5](#85-verbleibend-zum-abschluss-von-pr-226).
+§8.5 bleibt als damaliger Stand unverändert.
+
+| Punkt aus §8.5 | Stand nach #227 | Beleg |
+|---|---|---|
+| Festgestellte Vertragsabweichung: Anzeige-, Ack- und Nachvollziehbarkeitssemantik für `SafetySensorUnavailable` und `ActuatorRequestWatchdog` im Anwendungspfad | digital/Host geschlossen; Geräteprüfung `NOT_RUN` | §9, §9.1; `SIM-35-05` bis `SIM-35-07` |
+| Ack in der Anwendung | digital/Host geschlossen: Ack je Code nur für die erfolgreich dargestellte, aktive Episode; ohne Wirkung auf Gate, Lifecycle, Persistenz und Sink | `SIM-35-06` |
+| Erneuter Boot nach Trip, integriert | teilweise: Host-Neuaufbau der Anwendung nach Trip startet fail-closed (kein Watchdog-Latch, Watchdog-Code weder aktiv noch quittiert, Interlock nicht `Allowed`, Peltier aus); Boot am Gerät `NOT_RUN` | `SIM-35-06` (`test_m3_ack_is_independent_and_watchdog_survives_until_rebuild`) |
+| Nachvollziehbarkeit der Ursache im Anwendungspfad (F1, F3) | digital/Host geschlossen: F1 zeigt den Sensorfehler, F3 den Latch im Auslösetick; Maske in der periodischen Kettendiagnose | `SIM-35-05`, `SIM-35-07` |
+| Akkumulator im integrierten Aufbau | offen | – |
+| Kette Planner-Feedback → Integralsperre im Watchdog-Fall | offen | – |
+| Feedback `Rejected` und unveränderte laufende Basis bei F2 in der Kette | offen | – |
+| Latenzgröße R-a (C3) | offen | – |
+| W5 (Task-Überwachung) und M4 (unabhängige Überwachung) | offen | – |
+
+Weiter offen bleiben B4 (produktiver Rücksetzpfad), V1 (E1/OE1,
+Impulsgrenze, Innenlüfter-Nachlauf, Umsetzungsfreigabe Schnitt 3) und die
+fachliche Eignungsbeurteilung. Eine V2-Konformität insgesamt ist damit nicht
+belegt. `ACTUATOR_RELEASE=NO`, `C1=NOT_RUN`, `C2=BLOCKED`.
+Die C1-Basisdokumente und die gebundene C1-App-Datei bleiben unverändert.
