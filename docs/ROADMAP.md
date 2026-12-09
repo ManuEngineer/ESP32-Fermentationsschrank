@@ -39,8 +39,9 @@ PR #228 (`ff35fd6`, #177-Entscheidungsgrundlage) und PR #229 (`264f0a6`, gemeins
 [G-P1-Entscheidungsgrundlage](audits/R1_C1_GP1_DECISION_BASIS.md); weitere Systemqualifikation #36/#37 separat
 ([Plan-Nachtrag](tasks/r1-sensor-display-and-control-trial-plan.md#nachtrag-2026-12-05--ownerentscheid-zum-scopeabschluss-von-pr-221)).
 
-**Naechster Softwarearbeitsschritt:** ESP-IDF-Bugfix-Upgrade `v6.1` -> `v6.1.1` ([#230](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/230), Draft-PR mit Plan,
-Umsetzung erst nach Freigabe des exakten Plan-Commits). Danach #35 Schnitt 3 (V1) als Vorgaenger von `G-P2`/C2 (nicht von C1) und ein eigener W5/M4-Plan; beides eigene PRs.
+**Naechster Softwarearbeitsschritt:** ESP-IDF-Bugfix-Upgrade `v6.1` -> `v6.1.1` ([#230](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/230), Draft-PR #231;
+[Plan Rev. 2](tasks/issue-230-esp-idf-v6-1-1-upgrade-plan.md) freigegeben auf `fdebd77`, Schnitte U1–U6 umgesetzt, [Builder-Nachweise](audits/ISSUE230_ESP_IDF_6_1_1_UPGRADE_EVIDENCE.md); Independent Review ausstehend;
+Pre-Ready, GitHub-CI und Hardware-Smoke `NOT_RUN`). Danach #35 Schnitt 3 (V1) als Vorgaenger von `G-P2`/C2 (nicht von C1) und ein eigener W5/M4-Plan; beides eigene PRs.
 
 **Gemeinsame Evidenzgrundlage #32/#33 (PR #229, gemergt):** [Plan Rev. 2](tasks/issue-32-33-joint-commissioning-evidence-plan.md) und [Gatepaket C1 §9](audits/R1_C1_GATE_PACKAGE.md#9-gemeinsame-evidenzzuordnung-3233)
 ordnen die offenen Hardwarenachweise beider Issues kriterienspezifisch zu; Abschlussbewertung je Issue getrennt. Historische Artefaktbindung (§1, Image `6f4da64`) und Zielbindung

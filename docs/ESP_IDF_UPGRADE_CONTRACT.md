@@ -2,9 +2,11 @@
 
 ## Ziel und Geltung
 
-ESP-IDF `v6.1` mit Commit
-`fff9895c82d744c7237be8847347bdd1b07c6643` ist die fixierte
-ESP32-Produktionsgrundlage. Dieser Vertrag regelt Upgrades der Toolchain und
+ESP-IDF `v6.1.1` mit Commit
+`051e4c4eb20346e043cdd47bc388fde75ff8af63` ist die fixierte
+ESP32-Produktionsgrundlage (Bugfix-Upgrade von `v6.1`, Issue #230). Tag und
+Commit werden ausserhalb von Skripten und Workflow nur in diesem Dokument
+genannt; andere Dokumente verweisen hierher. Dieser Vertrag regelt Upgrades der Toolchain und
 gilt fuer die getrennten Profile `esp32_bringup` und `esp32_release`.
 PlatformIO bleibt ausschliesslich der native Hosttestpfad.
 
@@ -30,14 +32,11 @@ offiziellen `esp-clang`-Pfad ueber `scripts/run_esp_idf_static_analysis.py`.
 
 ## Komponenten- und Lockfilevertrag
 
-Der aktuelle Produktionsstand verwendet die fest versionierten
-Component-Manager-Abhaengigkeiten `esp-idf-lib/ds3231` `1.1.7`,
-`esp-idf-lib/i2cdev` `2.1.2`, `espressif/onewire_bus` `1.1.2` und
-`espressif/ds18b20` `0.4.0` (Issue #30; `sensor_hub` bleibt aus) aus
-`lib/device_platform_esp_idf/idf_component.yml`. Die transitive
-`esp-idf-lib/esp_idf_lib_helpers`-Abhaengigkeit und die IDF-Version sind in
-`dependencies.lock` enthalten. Dieser Bestand ist aktive Produktionsprovenienz
-und keine neue Issue-159-Funktion.
+Der Komponentenbestand wird in diesem Dokument nicht aufgelistet. Kanonische
+Quellen sind die Manifeste `lib/device_platform_esp_idf/idf_component.yml`,
+`lib/fermentation_app/idf_component.yml` und `main/idf_component.yml` sowie
+`dependencies.lock` (aufgeloeste Versionen, Hashes, Quellen, Abhaengigkeitsgraph
+und IDF-Version). Dieser Bestand ist aktive Produktionsprovenienz.
 
 Jede Abhaengigkeit bleibt auf eine feste Version gebunden. Direkte Git-
 Downloads, unfixierte Versionsbereiche und unbestimmte Quell-URLs sind
