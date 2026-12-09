@@ -167,7 +167,7 @@ Das reale NVS-Laufzeitverhalten am Gerät unter `v6.1.1` ist damit nicht belegt 
 
 `bash scripts/run_pre_ready_gates.sh self-check` auf dem Implementierungs-Head `e0ce6f904bc08d234c212d5e4ceb15b9a2e88cb7` (`PRE_READY_EXPECTED_HEAD` gesetzt, ESP-IDF-Umgebung `v6.1.1`, `esp-clang` `esp-21.1.3_20260408`):
 `BOARD_PROFILE_SINGLE_SOURCE=PASS`, `CLANG_FORMAT=PASS`, `CLANG_TIDY=NOT_REQUIRED`, `BUILDER_STATIC_ANALYSIS_SELF_CHECK=PASS`. Ein erster Lauf meldete `FAILED` wegen Formatierung des neuen Hosttests; nach `clang-format` korrigiert, der Hosttest danach erneut unter `v6.1.1` gebaut
-und ausgeführt (`PBKDF2_COMPATIBILITY=PASS`). Der Self-Check ersetzt weder den unabhängigen Review noch den Pre-Ready-Lauf.
+und ausgeführt (`PBKDF2_COMPATIBILITY=PASS`). Wiederholung nach dem freigegebenen NVS-Testdelta auf `8d0970cef5051187a926d05732172a00c3234f76`: dieselben Ergebnisse (`CLANG_FORMAT=PASS`, `BUILDER_STATIC_ANALYSIS_SELF_CHECK=PASS`); danach änderte sich nur dieser Evidence-Text. Der Self-Check ersetzt weder den unabhängigen Review noch den Pre-Ready-Lauf.
 
 ## 7. Nicht ausgeführt / offen
 
