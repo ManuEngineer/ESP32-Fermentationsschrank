@@ -1,6 +1,6 @@
 # Projekt-Roadmap
 
-Stand: 2026-12-09 ([PR #229](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/pull/229) durch den Owner gemergt; `main` `264f0a6`; C1-Funktionsnachweis offener Restumfang von #32; Zielbindung `UNBOUND_PENDING_SOFTWARE_WORK`)
+Stand: 2026-12-09 ([PR #231](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/pull/231) durch den Owner gemergt; `main` `5e286c2`; C1-Funktionsnachweis offener Restumfang von #32; Zielbindung `UNBOUND_PENDING_SOFTWARE_WORK`)
 
 Diese Datei ist die einzige aktuelle Status- und Taskuebersicht. Fachliche
 Anforderungen, vollstaendige Issue-Inhalte und historische Begruendungen werden
@@ -39,9 +39,14 @@ PR #228 (`ff35fd6`, #177-Entscheidungsgrundlage) und PR #229 (`264f0a6`, gemeins
 [G-P1-Entscheidungsgrundlage](audits/R1_C1_GP1_DECISION_BASIS.md); weitere Systemqualifikation #36/#37 separat
 ([Plan-Nachtrag](tasks/r1-sensor-display-and-control-trial-plan.md#nachtrag-2026-12-05--ownerentscheid-zum-scopeabschluss-von-pr-221)).
 
-**Naechster Softwarearbeitsschritt:** ESP-IDF-Bugfix-Upgrade `v6.1` -> `v6.1.1` ([#230](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/230), Draft-PR #231;
-[Plan Rev. 2](tasks/issue-230-esp-idf-v6-1-1-upgrade-plan.md) freigegeben auf `fdebd77`, Schnitte U1–U6 umgesetzt, [Builder-Nachweise](audits/ISSUE230_ESP_IDF_6_1_1_UPGRADE_EVIDENCE.md); Independent Review ausstehend;
-Pre-Ready, GitHub-CI und Hardware-Smoke `NOT_RUN`). Danach #35 Schnitt 3 (V1) als Vorgaenger von `G-P2`/C2 (nicht von C1) und ein eigener W5/M4-Plan; beides eigene PRs.
+**ESP-IDF-Bugfix-Upgrade `v6.1` -> `v6.1.1` ([#230](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/230), PR #231 gemergt, `5e286c2`):** softwareseitig umgesetzt
+([Plan Rev. 2](tasks/issue-230-esp-idf-v6-1-1-upgrade-plan.md), [Builder-Nachweise](audits/ISSUE230_ESP_IDF_6_1_1_UPGRADE_EVIDENCE.md)); `pre-ready/local=success` und GitHub-CI (Firmware-Job) `success` auf dem PR-HEAD `9c5e1c4`.
+**#230 bleibt `OPEN`** (Schliessen beim Owner). **Hardware-Smoke beider Profile: `NOT_RUN`**, separate Evidenz liegt nicht vor. Der [Upgradevertrag](ESP_IDF_UPGRADE_CONTRACT.md) verlangt die Smoke-Tests vor dem Merge;
+PR #231 wurde ohne sie gemergt – **ausdruecklich ausgewiesene Abweichung vom Vertrag** (Bugfix-Gate 5). Ein Erlass oder eine Nachqualifikation ist in den Repository-Unterlagen nicht dokumentiert; der Smoke ist weder bestanden noch erlassen und bleibt offen
+(externe Durchfuehrung durch eine qualifizierte erwachsene Fachperson; ebenso F-U1 bis F-U3 und die vollstaendige externe NVS-Qualifikation). Branch-Protection `main` (live gelesen): Required Check `pre-ready/local`, `strict`.
+
+**Naechste Schritte:** [#232](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/232) Governance-Konsolidierung G-1/G-3 (Plan, keine Gate-Aenderung); #35 Schnitt 3 (V1) als Vorgaenger von `G-P2`/C2 (nicht von C1) und ein eigener W5/M4-Plan;
+D-1 (`espressif/mdns ^1.2`) als eigener Ownerentscheid. Beides eigene PRs. Zielbindung C1/C2 bleibt `UNBOUND_PENDING_SOFTWARE_WORK`.
 
 **Gemeinsame Evidenzgrundlage #32/#33 (PR #229, gemergt):** [Plan Rev. 2](tasks/issue-32-33-joint-commissioning-evidence-plan.md) und [Gatepaket C1 §9](audits/R1_C1_GATE_PACKAGE.md#9-gemeinsame-evidenzzuordnung-3233)
 ordnen die offenen Hardwarenachweise beider Issues kriterienspezifisch zu; Abschlussbewertung je Issue getrennt. Historische Artefaktbindung (§1, Image `6f4da64`) und Zielbindung
