@@ -50,6 +50,10 @@ Pfad und hat Vorrang, sobald die externen fachlichen Voraussetzungen vorliegen.
 Bis dahin läuft hardwareunabhängig die Entscheidungsgrundlage zum
 Lizenz-/Distributionsgate #177 (siehe Tabelle); sie ist kein Vorgänger von C1.
 
+Gemeinsame Evidenzgrundlage #32/#33: Draft-PR (siehe [Plan](tasks/issue-32-33-joint-commissioning-evidence-plan.md), Revision 1, zur
+Pruefung vorgelegt, nicht freigegeben) ordnet die offenen Hardwarenachweise beider Issues einander zu und gleicht die Artefaktbindung gegen `main` ab;
+rein dokumentarisch, keine Freigabe. `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`.
+
 Es entsteht keine separate Wegwerf-Testsoftware und kein zweiter temporaerer
 Bedien- oder Diagnosevertrag. Schmale Low-Level-Nachweise bleiben zulaessig,
 wenn sie fuer Treiber, Pegel, Boot-/Reset-Sicherheit oder Fehlersuche
