@@ -273,8 +273,8 @@ Teil dieses Caching-Mechanismus.
 | Profil | Werkzeug | Zweck |
 |---|---|---|
 | `native` | PlatformIO/Host-Compiler | Fachlogik, Simulation und native Tests |
-| `esp32_bringup` | ESP-IDF 6.1 | Produktionsbuild mit gesperrten Aktoren und unbestaetigter Hardware |
-| `esp32_release` | ESP-IDF 6.1 | Releaseprofil; keine automatische Hardwarefreigabe |
+| `esp32_bringup` | ESP-IDF (Version laut Upgradevertrag) | Produktionsbuild mit gesperrten Aktoren und unbestaetigter Hardware |
+| `esp32_release` | ESP-IDF (Version laut Upgradevertrag) | Releaseprofil; keine automatische Hardwarefreigabe |
 
 `src/main.cpp` ist der native Composition Root. `main/app_main.cpp` ist der
 ESP-IDF Composition Root.
@@ -331,7 +331,7 @@ Der Upgrade-, Herkunfts- und Hardware-Smoke-Vertrag steht in
 |---|---:|---|
 | clang-format | 21 | C/C++ unter `src/`, `include/`, `lib/`, `test/`, `main/` |
 | clang-tidy | 21 | hardwareunabhaengiger Produktionskern ueber die native Kompilierungsdatenbank |
-| esp-clang | zur ESP-IDF-6.1-Toolchain passend (`esp-21.1.3_20260408`) | beide ESP-IDF-Profile |
+| esp-clang | zur im Upgradevertrag fixierten ESP-IDF-Toolchain passend (`esp-21.1.3_20260408`) | beide ESP-IDF-Profile |
 
 Die vollständige Formatprüfung, die native Kompilierungsdatenbank und die
 kanonische clang-tidy-Dateiliste stehen ausschließlich im versionierten

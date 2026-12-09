@@ -53,6 +53,15 @@ Keine Änderung an `component_hash`, `source`, Abhängigkeitsgraph, `direct_depe
 | Bootloader-Binary | 26 176 | 25 904 | −272 | 26 176 | 25 904 | −272 |
 | Partitionstabelle (SHA-256, 12 Zeichen) | `d7f180e4ea98` | `d7f180e4ea98` | gleich | `d7f180e4ea98` | `d7f180e4ea98` | gleich |
 
+**Statische Regionen und verbleibender statischer Platz** (aus den Map-Dateien der A/B-Builds, `esp_idf_size`; Region = Linker-Segment `iram0_0_seg` bzw. `dram0_0_seg`; „frei“ = Region − belegt, **kein** Heap-, Stack- oder Laufzeitwert, DRAM wird zur Laufzeit mit dem Heap geteilt):
+
+| Region | Grösse | A belegt / frei (beide Profile ähnlich) | B belegt / frei | Δ frei |
+|---|---:|---|---|---:|
+| IRAM, Bring-up | 131 072 | 101 991 / 29 081 | 102 535 / 28 537 | −544 |
+| IRAM, Release | 131 072 | 101 991 / 29 081 | 102 535 / 28 537 | −544 |
+| DRAM statisch, Bring-up | 180 736 | 93 503 / 87 233 | 93 747 / 86 989 | −244 |
+| DRAM statisch, Release | 180 736 | 93 495 / 87 241 | 93 739 / 86 997 | −244 |
+
 Es werden keine Byte-Schwellen bewertet (`TBD_IMPLEMENTATION_BUDGET` bleibt). Die IRAM-Zunahme von 544 B ist für die Review ausgewiesen; die Beurteilung der Reserve liegt beim Review/Owner.
 
 ### 3.2 Zuordnung der Differenzen (Release, Archive laut `esp_idf_size --archives`)
@@ -99,6 +108,18 @@ Neuer Test `test/esp_idf_authentication_kdf_host` (Testcode, keine Produktänder
 | `v6.1` (Baseline) | PASS | PASS | PASS | PASS | PASS | `PBKDF2_COMPATIBILITY=PASS` |
 | `v6.1.1` | PASS | PASS | PASS | PASS | PASS | `PBKDF2_COMPATIBILITY=PASS` |
 
+**Herkunft der fünf Referenzwerte** (Werte stehen im Testcode; hier Quelle und Methode):
+
+| Wert | Eingabe | Quelle / Methode |
+|---|---|---|
+| RFC 7914 §11, `c`=1, 64 B | Passwort `passwd`, Salt `salt` | veröffentlichter Beispielvektor in RFC 7914 §11 (Primärquelle); zusätzlich mit Python `hashlib.pbkdf2_hmac('sha256', …)` reproduziert |
+| `c`=1, 32 B | Passwort `password`, Salt `salt` | weit verbreiteter öffentlicher PBKDF2-HMAC-SHA-256-Vektor (kein RFC-Abschnitt als Primärquelle angegeben); mit Python `hashlib.pbkdf2_hmac` reproduziert |
+| `c`=2, 32 B | wie oben | wie oben |
+| `c`=4096, 32 B | wie oben | wie oben |
+| Adapter, `c`=10000, 32 B | Geheimnis = Bytes `0x30..0x3b`, Salt = Bytes `0xa0..0xaf` (Testmuster, kein Zugangsdatum) | **keine öffentliche Quelle:** ausschliesslich unabhängig mit Python `hashlib.pbkdf2_hmac('sha256', secret, salt, 10000, 32)` berechnet |
+
+Die Python-Berechnung ist eine zweite, von mbedtls unabhängige Implementierung (OpenSSL über CPython); sie ist keine kryptografische Zertifizierung.
+
 **Grenze:** Linux-Target, mbedtls-Softwarepfad; die ESP32-Hardwarebeschleunigung ist nicht abgedeckt (F-U3, externe Beobachtung).
 
 ## 5. U4b – vorhandene Hosttests und NVS-Modell unter v6.1.1
@@ -108,16 +129,32 @@ Neuer Test `test/esp_idf_authentication_kdf_host` (Testcode, keine Produktänder
 | `esp_idf_replay_digest_host` (SHA-256) | `REPLAY_DIGEST_KNOWN_VECTOR=PASS` | – |
 | `esp_idf_shared_enable_bridge_host` | 13 Tests, 0 Failures | – |
 | `esp_idf_http_server_adapter_host` | `ESP_IDF_HTTP_ADAPTER_DISPATCH=PASS` (alle Fälle) | Der erste Lauf scheiterte mit `bind (98)`: Port 8080 war durch einen unabhängigen Prozess der Umgebung belegt. Wiederholung in einem isolierten Netzwerk-Namespace: PASS; Baseline `v6.1` im selben Verfahren ebenfalls PASS |
-| `esp_idf_nvs_adapter_host` | nicht baubar (Compilerfehler `web_json_codec.cpp:34` static assertion „cJSON … schema depth“) | **identisch unter `v6.1`** → vorbestehend, nicht durch das Upgrade verursacht; liefert **keine** Evidenz für `v6.1.1` |
-| `esp_idf_nvs_adapter_consumer` | nicht baubar (Component-Manager: `esp-idf-lib/i2cdev 2.1.2` für das Linux-Target nicht auflösbar) | **identisch unter `v6.1`** → vorbestehend; keine Evidenz für `v6.1.1` |
+| `esp_idf_nvs_adapter_host` | **im Repo-Stand nicht baubar** (Compilerfehler `web_json_codec.cpp:34`, static assertion „cJSON … schema depth“) | identisch unter `v6.1` → vorbestehend, keine Upgrade-Regression; **kein Laufzeitnachweis in der Repo-Konfiguration**, siehe 5.1 |
+| `esp_idf_nvs_adapter_consumer` | **nicht baubar** (Component-Manager: `esp-idf-lib/i2cdev 2.1.2` für das Linux-Target nicht auflösbar) | identisch unter `v6.1`; reiner Compile-/Komponentengraph-Test ohne Laufzeitaussage, für das Upgrade nicht aussagekräftig; keine Reparatur im Upgrade-PR |
 | `scripts/check_issue90_partitions.py` (NVS-Modell) | Exitcode 0 | Modellprüfung gegen die Partitionstabelle; keine Aussage über das NVS-Laufzeitverhalten |
 
-Das NVS-Laufzeitverhalten unter `v6.1.1` ist damit digital nicht neu belegt (die beiden NVS-Hosttests sind in dieser Umgebung für beide Versionen nicht baubar). Nach der Dateiliste des Upstream-Deltas betreffen die `nvs_flash`-Änderungen nur `nvs_api.cpp`, `nvs_flash.h` und die
+### 5.1 NVS-Hosttest: Abgrenzung und Delta-Vorschlag (zur Ownerentscheidung)
+
+**Ursache des Buildfehlers:** Das Wurzel-`sdkconfig.defaults` setzt `CONFIG_CJSON_NESTING_LIMIT=4` (Zeile 24); `test/esp_idf_nvs_adapter_host/sdkconfig.defaults` setzt es nicht. Der Test zieht `fermentation_app` (und damit `web_json_codec.cpp`) mit der cJSON-Voreinstellung (Limit 1000) hinein, die `static_assert` auf 4 schlägt fehl.
+Die Konfigurationsdrift ist vorbestehend (nicht durch das Upgrade verursacht).
+
+**Machbarkeitsexperiment (nicht Teil des Repos, nichts committet):** Der Test wurde ausserhalb des Baums mit einer zusätzlichen Defaults-Datei (`CONFIG_CJSON_NESTING_LIMIT=4`) und eigenem Build-/`sdkconfig`-Pfad gebaut, je einmal unter `v6.1` und `v6.1.1`. Beide Builds gelingen; beide Läufe enden mit `ISSUE90_HOST_ADAPTER_GATE=PASS`
+(Backend-Matrix vollständig, GC-/Erase-Cut PASS, Power-Cut-Harness und -Evidenz PASS, 5 negative Selbsttests, Produktbrücke 3 PASS / 0 FAIL); die Ausgaben unterscheiden sich zwischen `v6.1` und `v6.1.1` nicht (abgesehen von Hashfragmenten). Das ist **ein Experiment, kein PASS des unveränderten Repo-Tests**.
+Der Testumfang ist `ESP_IDF_BDL_HOST`/`REAL_NVS_ONLY` (RAM-Disk-Blockgerät auf dem Linux-Target); `callback_12` bleibt wie bisher `NOT_RUN_PENDING_SLICE7`; `product_recovery_gate=NOT_RUN`.
+
+**Vorschlag (zur Freigabe, nicht umgesetzt):** eine Zeile `CONFIG_CJSON_NESTING_LIMIT=4` in `test/esp_idf_nvs_adapter_host/sdkconfig.defaults` (gleicher Wert wie das Produkt-`sdkconfig.defaults`). Rein testseitig; keine Komponenten-, Produkt-, Manifest- oder Lockfile-Änderung; keine Reparatur weiterer Testinfrastruktur.
+Nach Freigabe würde der Test im Repo-Stand unter `v6.1` und `v6.1.1` gebaut und ausgeführt und das Ergebnis hier ergänzt.
+
+**Ohne Freigabe (Abweichung von Plan U4b):** verbleibende Nachweislücke = NVS-Adapter-Laufzeitverhalten (BDL-Host) unter `v6.1.1` im Repo-Stand digital nicht belegt; owning Issue #230 (Upgrade-Nachweis) mit dem späteren NVS-Qualifikationsgate des #90-Pfads (reale NVS-/Power-Cut-Evidenz, `callback_12` Slice-7) und der externen Qualifikation durch die Fachperson; die Entscheidung über die Abweichung trifft der Owner.
+
+**Auswirkung des NVS-Upstream-Deltas:** `nvs_flash`-Änderungen in `v6.1.1` nach Dateiliste/Titel: `nvs_api.cpp` (Handles bei Partition-Deinit freigeben/löschen), `nvs_flash.h`, verschlüsselte Partition (XTS-Kontexte nullen). Kein Seiten-/Item-Format-Eintrag erkennbar; NVS-Verschlüsselung ist laut `THIRD_PARTY_COMPONENTS.md` nicht als aktiviert geführt, die XTS-Änderung betrifft das Projekt daher voraussichtlich nicht. Keine Aussage zu realem NVS-Verhalten am Gerät.
+
+Das NVS-Laufzeitverhalten unter `v6.1.1` ist im Repo-Stand damit digital nicht neu belegt (die beiden NVS-Hosttests sind in dieser Umgebung für beide Versionen nicht baubar). Nach der Dateiliste des Upstream-Deltas betreffen die `nvs_flash`-Änderungen nur `nvs_api.cpp`, `nvs_flash.h` und die
 verschlüsselte Partition, kein Seiten-/Item-Format. Ein vollständiger NVS-Gerätenachweis bleibt Teil der externen Qualifikation.
 
 ## 6. Builder-Self-Check
 
-`bash scripts/run_pre_ready_gates.sh self-check` auf dem Implementierungs-Head (`PRE_READY_EXPECTED_HEAD` gesetzt, ESP-IDF-Umgebung `v6.1.1`, `esp-clang` `esp-21.1.3_20260408`):
+`bash scripts/run_pre_ready_gates.sh self-check` auf dem Implementierungs-Head `e0ce6f904bc08d234c212d5e4ceb15b9a2e88cb7` (`PRE_READY_EXPECTED_HEAD` gesetzt, ESP-IDF-Umgebung `v6.1.1`, `esp-clang` `esp-21.1.3_20260408`):
 `BOARD_PROFILE_SINGLE_SOURCE=PASS`, `CLANG_FORMAT=PASS`, `CLANG_TIDY=NOT_REQUIRED`, `BUILDER_STATIC_ANALYSIS_SELF_CHECK=PASS`. Ein erster Lauf meldete `FAILED` wegen Formatierung des neuen Hosttests; nach `clang-format` korrigiert, der Hosttest danach erneut unter `v6.1.1` gebaut
 und ausgeführt (`PBKDF2_COMPATIBILITY=PASS`). Der Self-Check ersetzt weder den unabhängigen Review noch den Pre-Ready-Lauf.
 
