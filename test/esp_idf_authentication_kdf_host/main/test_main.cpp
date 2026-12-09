@@ -49,9 +49,9 @@ bool psaPbkdf2(const Bytes& password, const Bytes& salt, std::uint32_t cost,
             &operation, PSA_KEY_DERIVATION_INPUT_COST, cost);
     }
     if (status == PSA_SUCCESS) {
-        status = psa_key_derivation_input_bytes(
-            &operation, PSA_KEY_DERIVATION_INPUT_SALT, salt.data(),
-            salt.size());
+        status = psa_key_derivation_input_bytes(&operation,
+                                                PSA_KEY_DERIVATION_INPUT_SALT,
+                                                salt.data(), salt.size());
     }
     if (status == PSA_SUCCESS) {
         status = psa_key_derivation_input_bytes(
@@ -59,8 +59,8 @@ bool psaPbkdf2(const Bytes& password, const Bytes& salt, std::uint32_t cost,
             password.size());
     }
     if (status == PSA_SUCCESS) {
-        status = psa_key_derivation_output_bytes(&operation, out.data(),
-                                                 out.size());
+        status =
+            psa_key_derivation_output_bytes(&operation, out.data(), out.size());
     }
     const psa_status_t abortStatus = psa_key_derivation_abort(&operation);
     return status == PSA_SUCCESS && abortStatus == PSA_SUCCESS;
@@ -123,7 +123,8 @@ bool runProductionAdapter() {
     device_platform_esp_idf::EspIdfPbkdf2HmacSha256 kdf;
     std::array<std::uint8_t, fermentation::kAuthenticationVerifierBytes> out{};
     const bool derived = kdf.derive(secret, parameters, out);
-    const bool match = derived && toHex(Bytes(out.begin(), out.end())) == expected;
+    const bool match =
+        derived && toHex(Bytes(out.begin(), out.end())) == expected;
     std::cout << "PBKDF2_PRODUCTION_ADAPTER_KNOWN_ANSWER="
               << (match ? "PASS" : "FAIL") << "\n";
     return match;
