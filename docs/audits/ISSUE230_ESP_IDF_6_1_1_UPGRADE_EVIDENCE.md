@@ -129,28 +129,39 @@ Die Python-Berechnung ist eine zweite, von mbedtls unabhängige Implementierung 
 | `esp_idf_replay_digest_host` (SHA-256) | `REPLAY_DIGEST_KNOWN_VECTOR=PASS` | – |
 | `esp_idf_shared_enable_bridge_host` | 13 Tests, 0 Failures | – |
 | `esp_idf_http_server_adapter_host` | `ESP_IDF_HTTP_ADAPTER_DISPATCH=PASS` (alle Fälle) | Der erste Lauf scheiterte mit `bind (98)`: Port 8080 war durch einen unabhängigen Prozess der Umgebung belegt. Wiederholung in einem isolierten Netzwerk-Namespace: PASS; Baseline `v6.1` im selben Verfahren ebenfalls PASS |
-| `esp_idf_nvs_adapter_host` | **im Repo-Stand nicht baubar** (Compilerfehler `web_json_codec.cpp:34`, static assertion „cJSON … schema depth“) | identisch unter `v6.1` → vorbestehend, keine Upgrade-Regression; **kein Laufzeitnachweis in der Repo-Konfiguration**, siehe 5.1 |
-| `esp_idf_nvs_adapter_consumer` | **nicht baubar** (Component-Manager: `esp-idf-lib/i2cdev 2.1.2` für das Linux-Target nicht auflösbar) | identisch unter `v6.1`; reiner Compile-/Komponentengraph-Test ohne Laufzeitaussage, für das Upgrade nicht aussagekräftig; keine Reparatur im Upgrade-PR |
+| `esp_idf_nvs_adapter_host` | nach dem freigegebenen Testdelta (`5614aed…`, siehe 5.1): **`ISSUE90_HOST_ADAPTER_GATE=PASS`** im eingecheckten Stand, sauber gebaut | vorher im Repo-Stand unter `v6.1` und `v6.1.1` nicht baubar (vorbestehende Konfigurationsdrift); Nachweisgrenzen siehe 5.1 |
+| `esp_idf_nvs_adapter_consumer` | **nicht baubar** (Component-Manager: `esp-idf-lib/i2cdev 2.1.2` für das Linux-Target nicht auflösbar); **kein PASS**, kein Ersatz durch den Produktbuild | identisch unter `v6.1` → vorbestehend; vom Owner akzeptierte begrenzte Abweichung von U4b, FOLLOW-UP (5.2) |
 | `scripts/check_issue90_partitions.py` (NVS-Modell) | Exitcode 0 | Modellprüfung gegen die Partitionstabelle; keine Aussage über das NVS-Laufzeitverhalten |
 
-### 5.1 NVS-Hosttest: Abgrenzung und Delta-Vorschlag (zur Ownerentscheidung)
+### 5.1 NVS-Hosttest: Abgrenzung, freigegebenes Testdelta und Ergebnis
 
-**Ursache des Buildfehlers:** Das Wurzel-`sdkconfig.defaults` setzt `CONFIG_CJSON_NESTING_LIMIT=4` (Zeile 24); `test/esp_idf_nvs_adapter_host/sdkconfig.defaults` setzt es nicht. Der Test zieht `fermentation_app` (und damit `web_json_codec.cpp`) mit der cJSON-Voreinstellung (Limit 1000) hinein, die `static_assert` auf 4 schlägt fehl.
-Die Konfigurationsdrift ist vorbestehend (nicht durch das Upgrade verursacht).
+**Ursache des früheren Buildfehlers:** Das Wurzel-`sdkconfig.defaults` setzt `CONFIG_CJSON_NESTING_LIMIT=4` (Zeile 24); `test/esp_idf_nvs_adapter_host/sdkconfig.defaults` setzte es nicht. Der Test zieht `fermentation_app` (und damit `web_json_codec.cpp`) mit der cJSON-Voreinstellung (Limit 1000) hinein, die `static_assert` auf 4 schlug fehl.
+Die Konfigurationsdrift war vorbestehend (nicht durch das Upgrade verursacht).
 
-**Machbarkeitsexperiment (nicht Teil des Repos, nichts committet):** Der Test wurde ausserhalb des Baums mit einer zusätzlichen Defaults-Datei (`CONFIG_CJSON_NESTING_LIMIT=4`) und eigenem Build-/`sdkconfig`-Pfad gebaut, je einmal unter `v6.1` und `v6.1.1`. Beide Builds gelingen; beide Läufe enden mit `ISSUE90_HOST_ADAPTER_GATE=PASS`
-(Backend-Matrix vollständig, GC-/Erase-Cut PASS, Power-Cut-Harness und -Evidenz PASS, 5 negative Selbsttests, Produktbrücke 3 PASS / 0 FAIL); die Ausgaben unterscheiden sich zwischen `v6.1` und `v6.1.1` nicht (abgesehen von Hashfragmenten). Das ist **ein Experiment, kein PASS des unveränderten Repo-Tests**.
-Der Testumfang ist `ESP_IDF_BDL_HOST`/`REAL_NVS_ONLY` (RAM-Disk-Blockgerät auf dem Linux-Target); `callback_12` bleibt wie bisher `NOT_RUN_PENDING_SLICE7`; `product_recovery_gate=NOT_RUN`.
+**Freigegebenes Testdelta (Owner, Bezugs-HEAD `276a1c1`):** eine Zeile `CONFIG_CJSON_NESTING_LIMIT=4` in `test/esp_idf_nvs_adapter_host/sdkconfig.defaults` (Commit `5614aed7010ce8cf29db27f524677ffb09ee4eac`). Rein testseitig; Produktkonfiguration, Komponenten, Lockfile und Akzeptanzkriterien unverändert.
 
-**Vorschlag (zur Freigabe, nicht umgesetzt):** eine Zeile `CONFIG_CJSON_NESTING_LIMIT=4` in `test/esp_idf_nvs_adapter_host/sdkconfig.defaults` (gleicher Wert wie das Produkt-`sdkconfig.defaults`). Rein testseitig; keine Komponenten-, Produkt-, Manifest- oder Lockfile-Änderung; keine Reparatur weiterer Testinfrastruktur.
-Nach Freigabe würde der Test im Repo-Stand unter `v6.1` und `v6.1.1` gebaut und ausgeführt und das Ergebnis hier ergänzt.
+**Lauf des eingecheckten Tests** (Quellstand `5614aed7010ce8cf29db27f524677ffb09ee4eac`, Arbeitsbaum sauber; Build in eigenem Build-Verzeichnis mit eigenem `sdkconfig`-Pfad, **ohne** Zusatzdefaults und ohne den in der Arbeitskopie vorhandenen älteren, ignorierten Test-`sdkconfig`; Linux-Target, GCC 14.2.0 (Debian) als Host-Compiler):
 
-**Ohne Freigabe (Abweichung von Plan U4b):** verbleibende Nachweislücke = NVS-Adapter-Laufzeitverhalten (BDL-Host) unter `v6.1.1` im Repo-Stand digital nicht belegt; owning Issue #230 (Upgrade-Nachweis) mit dem späteren NVS-Qualifikationsgate des #90-Pfads (reale NVS-/Power-Cut-Evidenz, `callback_12` Slice-7) und der externen Qualifikation durch die Fachperson; die Entscheidung über die Abweichung trifft der Owner.
+| ESP-IDF | Checkout-Commit | wirksame Konfiguration (generierte `sdkconfig`) | Build | Lauf |
+|---|---|---|---|---|
+| `v6.1` | `fff9895c82d744c7237be8847347bdd1b07c6643` | `IDF_TARGET="linux"`, `IDF_INIT_VERSION="6.1.0"`, `ESP_MAIN_TASK_STACK_SIZE=32768`, `NVS_BDL_STACK=y`, `CJSON_NESTING_LIMIT=4` | Exitcode 0 | Exitcode 0, `ISSUE90_HOST_ADAPTER_GATE=PASS` |
+| `v6.1.1` | `051e4c4eb20346e043cdd47bc388fde75ff8af63` | wie oben mit `IDF_INIT_VERSION="6.1.1"` | Exitcode 0 | Exitcode 0, `ISSUE90_HOST_ADAPTER_GATE=PASS` |
 
-**Auswirkung des NVS-Upstream-Deltas:** `nvs_flash`-Änderungen in `v6.1.1` nach Dateiliste/Titel: `nvs_api.cpp` (Handles bei Partition-Deinit freigeben/löschen), `nvs_flash.h`, verschlüsselte Partition (XTS-Kontexte nullen). Kein Seiten-/Item-Format-Eintrag erkennbar; NVS-Verschlüsselung ist laut `THIRD_PARTY_COMPONENTS.md` nicht als aktiviert geführt, die XTS-Änderung betrifft das Projekt daher voraussichtlich nicht. Keine Aussage zu realem NVS-Verhalten am Gerät.
+Beide Läufe melden: GC-/Erase-Charakterisierung `PASS` und `gc_erase_cut=PASS`, `power_cut_harness=PASS`, `power_cut_evidence=PASS`, 5 negative Selbsttests `PASS`, Produktbrücke `PASS:3 FAIL:0 BLOCKED:0 NOT_RUN:0`, `DEFINED_BACKEND_MATRIX_COMPLETE=true`.
 
-Das NVS-Laufzeitverhalten unter `v6.1.1` ist im Repo-Stand damit digital nicht neu belegt (die beiden NVS-Hosttests sind in dieser Umgebung für beide Versionen nicht baubar). Nach der Dateiliste des Upstream-Deltas betreffen die `nvs_flash`-Änderungen nur `nvs_api.cpp`, `nvs_flash.h` und die
-verschlüsselte Partition, kein Seiten-/Item-Format. Ein vollständiger NVS-Gerätenachweis bleibt Teil der externen Qualifikation.
+**Bestehende Nachweisgrenzen (unverändert):** `evidence_scope=ESP_IDF_BDL_HOST` (RAM-Disk-Blockgerät auf dem Linux-Target, **nicht** der reale NVS-Flash des ESP32); `product_recovery_gate=NOT_RUN`; `callback_12=FAIL_CALLBACK_12_NOT_FOUND` mit `CALLBACK_12_REAL_NVS_PRODUCT_GATE=NOT_RUN_PENDING_SLICE7`
+(bekannte Einschränkung des #90-Pfads, nicht Upgrade-bedingt). Die vollständige externe NVS-Qualifikation (reale NVS-/Power-Cut-Evidenz am Gerät) bleibt unverändert offen.
+
+**Das frühere Machbarkeitsexperiment** (Zusatzdefaults ausserhalb des Repos, bevor das Delta freigegeben war) bleibt als solches gekennzeichnet; es lieferte dasselbe Ergebnis und ist durch den obigen Lauf des eingecheckten Tests ersetzt.
+
+**Auswirkung des NVS-Upstream-Deltas:** `nvs_flash`-Änderungen in `v6.1.1` nach Dateiliste/Titel: `nvs_api.cpp` (Handles bei Partition-Deinit freigeben/löschen), `nvs_flash.h`, verschlüsselte Partition (XTS-Kontexte nullen). Kein Seiten-/Item-Format-Eintrag erkennbar; NVS-Verschlüsselung ist laut `THIRD_PARTY_COMPONENTS.md` nicht als aktiviert geführt, die XTS-Änderung betrifft das Projekt daher voraussichtlich nicht.
+
+### 5.2 `esp_idf_nvs_adapter_consumer` – begrenzte Abweichung von U4b (FOLLOW-UP)
+
+Vom Owner akzeptiert: vorbestehender Linux-Compile-/Dependency-Befund (identisch unter `v6.1` und `v6.1.1`; `esp-idf-lib/i2cdev 2.1.2` ist für das Linux-Target nicht auflösbar). **Kein PASS** und **kein Ersatz** durch den Produktbuild (die Produktbuilds in §3 prüfen den Komponentengraph für `esp32`, nicht diesen Linux-Consumer-Test).
+Keine Reparatur im Upgrade-PR. **FOLLOW-UP:** Behandlung im bestehenden owning NVS-Testpfad (#90, `test/esp_idf_nvs_adapter_consumer`), eigener Scope. Die vollständige externe NVS-Qualifikation bleibt unverändert offen.
+
+Das reale NVS-Laufzeitverhalten am Gerät unter `v6.1.1` ist damit nicht belegt (digital nur BDL-Host-Ebene, siehe 5.1); ein vollständiger NVS-Gerätenachweis bleibt Teil der externen Qualifikation.
 
 ## 6. Builder-Self-Check
 
