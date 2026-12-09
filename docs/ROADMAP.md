@@ -50,9 +50,9 @@ Pfad und hat Vorrang, sobald die externen fachlichen Voraussetzungen vorliegen.
 Bis dahin läuft hardwareunabhängig die Entscheidungsgrundlage zum
 Lizenz-/Distributionsgate #177 (siehe Tabelle); sie ist kein Vorgänger von C1.
 
-Gemeinsame Evidenzgrundlage #32/#33: Draft-PR (siehe [Plan](tasks/issue-32-33-joint-commissioning-evidence-plan.md), Revision 1, zur
-Pruefung vorgelegt, nicht freigegeben) ordnet die offenen Hardwarenachweise beider Issues einander zu und gleicht die Artefaktbindung gegen `main` ab;
-rein dokumentarisch, keine Freigabe. `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`.
+Gemeinsame Evidenzgrundlage #32/#33: Draft-PR #229 ([Plan](tasks/issue-32-33-joint-commissioning-evidence-plan.md), Revision 2, zur Pruefung
+vorgelegt, nicht freigegeben) ordnet die offenen Hardwarenachweise beider Issues im bestehenden Gatepaket C1 einander zu, fuehrt V1 als verbindlichen Vorgaenger von `G-P2`/C2
+und benennt #35 Schnitt 3 als naechsten Softwarekandidaten (eigener PR); rein dokumentarisch, keine Freigabe. `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`.
 
 Es entsteht keine separate Wegwerf-Testsoftware und kein zweiter temporaerer
 Bedien- oder Diagnosevertrag. Schmale Low-Level-Nachweise bleiben zulaessig,

@@ -1,171 +1,185 @@
-# #32 / #33 – gemeinsame Inbetriebnahme-Evidenz (Plan, Revision 1)
+# #32 / #33 – gemeinsame Inbetriebnahme-Evidenz (Plan, Revision 2)
 
-Auftrag: „#32 / #33: gemeinsame Inbetriebnahme, Planungsdelta“ (ersetzt `Issue32_C1_Offline_Vorbereitung.md`).
-Basis: `main` `ff35fd6337fb7a519d71b568e9369c236434ef99` (nach #227 und #228). Offline und dokumentarisch.
+Auftrag: „PR #229 – Planrevision: technische Klärung und gemeinsame Evidenzgrundlage“. Ausgangspunkt war Rev. 1 (reviewter HEAD
+`963302d7101b88370eb39f14278906efd98f0155`; Live-Stand vor der Revision: PR-HEAD unverändert, `main` `ff35fd6337fb7a519d71b568e9369c236434ef99`).
+Rev. 2 ersetzt die Inhalte von Rev. 1 vollständig (kanonisch umgeschrieben, keine Nachtragsschicht). Offline und dokumentarisch.
 
 ```text
 G-P1=NOT_GRANTED   G-T=NOT_GRANTED   G-C1=NOT_GRANTED   G-P2=NOT_GRANTED   G-C2=NOT_GRANTED
 C1=NOT_RUN         C2=BLOCKED        FLASH=NO           ACTUATOR_RELEASE=NO
-PLAN_APPROVED=NO   IMPLEMENTATION_GO=PENDING
+TARGET_IMAGE=UNBOUND_PENDING_SOFTWARE_WORK   PLAN_APPROVED=NO   IMPLEMENTATION_GO=PENDING
 ```
 
 ## 1. Ziel, Abgrenzung, Zuständigkeit
 
-Ziel: eine gemeinsame Zuordnungsgrundlage für die offenen Hardwarenachweise von #32 und #33, damit
-dieselbe externe Evidenz nicht doppelt gefordert wird und die fachliche Abnahme je Issue trotzdem
-getrennt bewertbar bleibt. Es entstehen weder neue Kriterien noch neue Parameter, Grenzwerte, Gates
-oder Verträge; die vorhandenen Dokumente bleiben SSOT und werden nur referenziert.
+Ziel: eine gemeinsame dokumentarische Evidenzgrundlage für #32 und #33 in einem **bestehenden** kanonischen Dokument; Nachweise dürfen bei tatsächlich erfüllten
+Kriterien beiden Issues zugeordnet werden, die Abschlussbewertung bleibt je Issue getrennt. Keine neuen Kriterien, Parameter, Grenzwerte, Gates oder Verträge.
 
-Nicht Teil: Firmwareänderung, Build, Flash, Gerätezugriff, Reset, Aktoraktivierung, operative
-Anleitungen (Last, Verdrahtung, Fehlerinjektion, Schutzkonfiguration), Wiederholung bestandener
-Einzeltests ohne Befund, Summer (`NOT_REQUIRED_R1`), Änderung bestehender Gates. #228 bleibt
-unabhängig; keine Roadmap-Nachbereitung für #177. Durchführung, Sicherheitsbeurteilung, physische
-Freigaben und die Beurteilung einer etwaigen Vertragsänderung liegen ausschliesslich bei einer
-unabhängig qualifizierten erwachsenen Fachperson bzw. beim Owner.
+Nicht Teil: Firmware, Parameter, Hardware, Build, Flash, Gerätekommunikation, Aktoraktivierung, operative Anleitungen, V1-Implementierung, neue
+Watchdog-Implementierung oder -Konfiguration, Wiederholung bestandener Einzeltests ohne Befund, Summer (`NOT_REQUIRED_R1`). Physische Sicherheitsqualifikation
+und jede Änderung der Sicherheitsvoraussetzungen: ausschliesslich unabhängig qualifizierte erwachsene Fachperson; Freigaben: Owner.
 
-Quellen: [#32](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/32) und
-[#33](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/33) (Live-Stand),
-[R1-Trial-Plan §8/§9](r1-sensor-display-and-control-trial-plan.md),
-[Gatepaket C1](../audits/R1_C1_GATE_PACKAGE.md) (K1–K8),
-[G-P1-Entscheidungsgrundlage](../audits/R1_C1_GP1_DECISION_BASIS.md),
-[ACCEPTANCE_TESTS](../ACCEPTANCE_TESTS.md), [Abhängigkeitsplan #35](issue-35-dependency-resolution-plan.md),
-[Befundbericht #35 §8/§9](../audits/ISSUE35_SCHNITT2_BEFUNDBERICHT.md), [ROADMAP](../ROADMAP.md).
+## 2. Entschiedene Punkte (übernommen, nicht erneut geöffnet)
 
-## 2. Zuordnungsmatrix (Abgleich der Kriterien)
-
-Spalten: **Vorhanden** = bereits belegt (digital/Host oder früherer realer Einzeltest, ohne Übertrag auf
-andere Zustände); **Gemeinsam extern** = ein externer Nachweis, der nach heutiger Dokumentenlage für
-beide Issues relevant sein *könnte* (Anrechnung und Eignung entscheidet die Fachperson/der Owner, nichts
-ist hiermit angerechnet); **Restnachweis #32 / #33** = nur für das jeweilige Issue; **Sicherheitsvoraussetzung** =
-Bedingung, die vor/bei jedem physischen Nachweis extern bestätigt sein muss. Alles unten ist `NOT_RUN`/offen,
-sofern nicht ausdrücklich als vorhanden genannt.
-
-### 2.1 C1-Funktionskriterien (Gatepaket C1 §3, Stufe C1 des Trial-Plans, `HW-R1-C1`)
-
-| Nr. | Kriterium | Vorhanden | Gemeinsam extern | Restnachweis #32 | Restnachweis #33 |
-|---|---|---|---|---|---|
-| K1 | Programmstart mit C1-Parametern inkl. Thermalschutz; Admission G4 | SIM-R1-S2, SIM-R1-S3-S5 (digital) | tatsächlicher Parameterstand (`planner show`/`thermal show`) und Parameterprotokoll, soweit ein späterer Lauf dieselben Werte nutzt | extern bestätigter Parameterstand des C1-Laufs (Ebene c) | – (C2-Parameter sind `G-P2`, #35) |
-| K2 | Echte `ControlRequest` erreicht Planner und Driver | SIM-218-01 (Host); Diagnosezeilen zeigen nur Berechnetes (`drv=unconfirmed`) | – (physischer Zustand nur über K3–K5) | Zuordnung zu K3–K5 | indirekt `HW-33-05` (Release-Kette) |
-| K3 | Innenlüfter-Zustände im Regelablauf | SIM-218-01; `HW-32-04` (Einzelkanal, nicht wiederholt) | Beobachtung von Lüfterzuständen in einem integrierten Lauf | Beobachtung mit Zeitbezug (Ebene c) | `HW-33-04` nennt Lüfter als Teil der Servicepulse-Umgebung |
-| K4 | Aussenlüfter-Zustände im Regelablauf | SIM-218-01; `HW-32-05` (Einzelkanal, nicht wiederholt) | wie K3 | wie K3 | `HW-33-03` verlangt funktionsgeprüften Aussenlüfter (Vorbedingung, bereits `HW-32-05`) |
-| K5 | Aussenlüfter-Nachlauf bei Stop | SIM-218-01 (Host); Nachlauf aus `HW-32-03` offen | Nachlauf bei Stop/Abschaltung (auch `HW-33-04` „Abbruch, Nachlauf“) | **Abschlusskriterium #32**: Beginn/Ende des Nachlaufs extern beobachtet | `HW-33-04` (Nachlauf bei Sicherheitsabschaltung unter Last) |
-| K6 | Fail-closed bei Sensorverlust | SIM-218-02, SIM-R1-S3-S5; #190-Evidenz (Sensorverlust, `MissingSample`) | Sensorverlust-Beobachtung (`HW-33-04` „Sensorentfernung“) | **verpflichtend**: extern beobachtet (Ebene c) | **verpflichtend** im C2-Rahmen (Sicherheitsabschaltung) |
-| K7 | Fail-closed bei Trip (Firmware-Temperaturschutz S6) | SIM-R1-S6 (digital) | Trip-Beobachtung, Fault `0x0601` | **verpflichtend**: extern beobachtet | **verpflichtend**; Bezug zu `HW-33-03`/C2-Vorbedingung (b) |
-
-### 2.2 K8 und weitere Sicherheitsvoraussetzungen (keine Funktionskriterien)
-
-| Nr. | Gegenstand | Einordnung | Quelle | Status |
-|---|---|---|---|---|
-| K8 | Peltier-Leistungspfad stromlos | **Sicherheitsvoraussetzung des bisherigen C1-Scopes**, kein Funktionsnachweis; nur durch externe Bestätigung der Fachperson, nie aus `pdir`/`cdir` abgeleitet. Gilt nur, solange C1 bei stromlosem Pfad definiert ist | Gatepaket §3, Trial-Plan §8 | `NOT_RUN`, nicht streichbar |
-| V1/V2 (Gatepaket §4/§5.3) | Aufbaustand bestätigt (Lüfter, BTS7960-Logik, Beobachtungs-/Trennmöglichkeit); Evidenzablage | Fachperson | Gatepaket §4 | unbestätigt |
-| C2-(a) | unabhängige Schutzebene (7,5-A-Sicherung, abgesicherte Versorgung, Temperatursicherung geprüft/dokumentiert, Kühlkörper/Lüfter, sofortiges Stromlosschalten) | gilt für jeden bestromten Nachweis (#33, #34) | Trial-Plan §8 | `NOT_VERIFIED` → `C2=BLOCKED` |
-| C2-(b) | Firmware-Cutoff S6 digital geprüft und mit freigegebenen Grenzen aktiv | | Trial-Plan §8 | digital belegt, Grenzen offen (`G-P2`) |
-| C2-(c) | unabhängige manuelle Überwachung, Messstelle, Trennmöglichkeit konkret festgehalten (kein Ersatz für montierte Temperatursicherung) | | Trial-Plan §8 | offen |
-| C2-(d) | Aussenlüfter funktionsgeprüft (`HW-32-05` PASS) und BTS7960-Adapterinterlock bestanden | teilweise vorhanden | Trial-Plan §8 | (d) Teil 1 vorhanden; Interlock-Evidenz auf Command-/GPIO-Ebene prüfen |
-| G-Kette | `G-P1`, `G-T` (je Image-Hash), `G-C1`; für C2 `G-P2`, `G-C2` | Ownerfreigaben | Trial-Plan §11 | alle `NOT_GRANTED` |
-
-### 2.3 Spezifische Restnachweise ohne Überschneidung
-
-| Issue | Position | Vorhanden | Offen |
-|---|---|---|---|
-| #32 | `HW-32-01` Polarität je Kanal, `HW-32-02` Boot/Reset/Brownout mit sicherem Einzelverbraucher | – | `NOT_RUN`; im Trial-Plan §9 nicht als Abschlusskriterium geführt – **Einordnung offen (Q-3)** |
-| #32 | `HW-32-03` Kanal-/Verbraucherzuordnung, Nachlauf | `HW-32-04/-05` für die Zuordnung der Einzelkanäle | Nachlauf über K5; Summer `NOT_REQUIRED_R1` |
-| #33 | `HW-33-06` unbelasteter Richtungstest | `PASS` (nicht wiederholen) | keine Ableitung auf Last/Thermik/OFF-Sicherheit |
-| #33 | `HW-33-01` Variante, 3,3-V-Logik, Enable, reale Polarität | – | `NOT_RUN`, indirekt in C2 |
-| #33 | `HW-33-02` Boot/Reset/Brownout mit Richtungen/Enable aus | – | `NOT_RUN`, nicht von C0–C2 abgedeckt |
-| #33 | `HW-33-03` Sicherung, Temperatursicherung, Kühlkörper, Pflichtsensoren | – | `NOT_RUN`, entspricht C2-Vorbedingung (a) |
-| #33 | `HW-33-04/-05` begrenzte Servicepulse, Release-Kette | digitale Komposition (#218/#219) | `NOT_RUN`; „weitgehend von C1/C2 abgedeckt“ nach Trial-Plan §9, Zuordnung nicht entschieden |
-| #33 | `REAL_PELTIER_TEST` | – | `NOT_RUN` |
-| #34 | thermischer Sollwertnachweis | – | getrennt, hier nicht bewertet |
-
-### 2.4 Offene fachliche Fragestellung: ausschliesslicher C2-Nachweis (Owner-Präferenz, nicht genehmigt)
-
-Der Owner bevorzugt, möglichst nur einen C2-Nachweis zu führen. Das ist hier **keine Testumfangsentscheidung**.
-Zur Beurteilung durch die Fachperson/den Owner sind die folgenden Punkte festzuhalten, ohne Empfehlung:
-
-- Der dokumentierte C1-Vertrag definiert K1–K8 bei **stromlosem** Leistungspfad (`G-P1`/`G-C1`); K8 wäre unter bestromtem Pfad
-  nicht erfüllbar. Ob und wie K3–K7 durch einen bestromten Lauf angerechnet werden könnten, wäre eine **Vertragsänderung**
-  (Trial-Plan §8, §9, Nachtrag 2026-12-05) und wird hier nicht beurteilt.
-- C2 setzt `G-P2`, `G-C2` und die Vorbedingungen (a)–(d) voraus; `G-P2` hängt laut Abhängigkeitsplan (Ü6) an Ü4 (C1) und Ü5 (V1).
-  Eine Verschiebung dieser Reihenfolge ist Ownerentscheid mit fachlicher Beurteilung.
-- K6/K7 bleiben unabhängig davon verpflichtend; keine Sicherheitsvoraussetzung wird gestrichen, abgeschwächt oder als erfüllt markiert.
-- **Fragen:** Q-1 Wird die Vertragsänderung beurteilt, und durch wen? Q-2 Welche K-Kriterien wären unter welchen Bedingungen aus einem C2-Lauf anrechenbar?
-
-## 3. Artefaktbindung: historisch (#224) gegen aktuellen `main`
-
-| Gegenstand | Stand |
-|---|---|
-| Historische Bindung | Source `6f4da6443c73e230df070c95b52ef056e2b071e7`, App-SHA-256 `ba804988e57717964f2a580c3fd0648da179c7b3c2826e9d836cec93edda6e38`, lokal, ungeflasht, Dateien gegen `SHA256SUMS.txt` bei der Planung `OK` (Builder-Nachweis, unabhängig nicht verifiziert) |
-| Aktueller `main` | `ff35fd6` (nach #227 und #228). Der im Auftrag genannte Stand `8f29a8b` ist **nicht mehr aktuell** (Vorfahr von `main`); seither nur Dokumentation (#35-Nachträge, #177/#228) |
-| Produktcode seit `6f4da64` | genau eine Änderung: #227 (`bcdaa46`, `6b8f24a`), 16 Dateien in `lib/fermentation_app`, `main/`, ohne Build-/Partitions-/sdkconfig-Änderung |
-| Diagnoseformat-Delta | `R1_TRIAL_CHAIN`: Feld `age=` heisst jetzt `a=`; neu Maske `f=%04X` (beobachtete FaultCode-Ursachen des Ticks, Wechselzähler berücksichtigt sie); die Semantik `drv=unconfirmed`, Gate vor Planner, `state=overflow` bleibt; der M3-Plan sieht vor, dass das historische Format und seine Logs ihre ursprüngliche Bedeutung behalten |
-| Evidenzdelta | #227 ergänzt für das Anwendungsverhalten FaultCode-Anzeige und Ack (`SIM-35-05`–`-07`, Host) und V2-Integrationstests (`SIM-V2`); das gebundene Image enthält diese Änderung **nicht**; Geräteprüfung für M3 `NOT_RUN` |
-| Wiederverwendbare Builder-Nachweise | Hash-/Manifestbindung und `esptool image_info` (Gatepaket §1); Ressourcenvergleich Trial `6f4da64`→`bcdaa46`: App +2 848 B, DRAM 94 015 B, IRAM 104 963 B unverändert, `app_main`-Rahmen 9 232→9 312 B, `Harness::logStatus` 688→704 B (Befundbericht §9.2, Rahmengrössen keine Stackreserve); Pre-Ready `esp32_bringup`/`esp32_release` PASS auf `6b8f24a` (#227) |
-| Kein neuer Trial-Build | in diesem Auftrag ausgeschlossen; ein Build auf neuerem `main` hätte laut Gatepaket anderen Hash und erforderte neues `G-T` |
-
-**Offene Eignungsfragen (Owner/Fachperson, keine Empfehlung):**
-
-- E-1: Ob Evidenz mit dem alten Image für K6/K7 genügt, obwohl dort FaultCode-Anzeige/Ack (M3) und die Maske `f` fehlen, oder ob ein Image auf dem
-  dann aktuellen `main` die Bezugsbasis sein soll (wäre ein neuer Build, neue Bindung, neues `G-T`).
-- E-2: Auswertungsregeln für Logs des alten Formats (`age`, ohne `f`): Auswerteschlüssel nach Bindung, kein Mischen mit dem neuen Format.
-- E-3: Ob der Ressourcenvergleich des Trial-Images (nur Builder, `NOT_RUN` am Gerät) für die Entscheidung ausreicht; Stackreserve am Gerät bleibt `NOT_RUN`.
-- E-4: Ob die historische Bindung als „bewahrt, aber möglicherweise nicht mehr das Zielimage“ geführt wird; sie wird **nicht** geändert oder ungültig erklärt.
-
-## 4. Offene fachliche Entscheidungen und Abhängigkeiten (konsolidiert)
-
-Einordnung nach den Quellen; die Zuordnung „Nachweisblocker“ gilt je Stufe und ist durch den Owner/die Fachperson zu bestätigen.
-
-| Punkt | Inhalt | Blocker für C1 (#32)? | Blocker für C2/#33? | Quelle |
-|---|---|---|---|---|
-| E1–E4 / G-P1 | Image-Werte, `planner set`, `thermal set`, Programm/Sollwert (Ownerwerte) | **ja** | – (C2-Werte `G-P2`) | G-P1-Grundlage |
-| `G-T`, `G-C1`, Fachpersonen-Bestätigungen (K8, Aufbau) | Freigaben und externe Bestätigungen | **ja** | `G-C2` analog | Gatepaket §4/§5.3 |
-| E5/E8 | Ablauf der Beobachtungsfälle K3–K7, wer ausführt | **ja** (extern) | analog | Gatepaket §5.3 |
-| M3 | FaultCode-Anzeige/Ack | nein (digital gemergt; `f`-Feld nur Format-Delta, siehe E-1/E-2) | nein | Befundbericht §9 |
-| M4 / W5 | unabhängige Überwachung (Task-Watchdog bei blockierter Hauptschleife) | nach Dokumentenlage nicht Vorgänger von C1 (Ü3/Ü4); **Eignung offen** | relevant für Schutzarchitektur bestromter Läufe: **Eignung offen** | V2-Plan, Befundbericht §7–§8 |
-| V1 | firmwarefeste Zeitgrenzen (E1/OE1, Impulsgrenze, Innenlüfter-Nachlauf, Umsetzungsfreigabe Schnitt 3) | nach Abhängigkeitsplan nicht Vorgänger von Ü3/Ü4 | gilt für bestromten Betrieb; Ü6 setzt Ü5 voraus | Abhängigkeitsplan §4, G-P1 §5a |
-| B4 | produktiver Fault-Reset/Rearm (Watchdog-Latch, Trip) | nicht als Blocker geführt; beeinflusst Wiederholbarkeit nach Trip (Neustart + erneutes `thermal set`) | offen (#35/#36) | Trial-Plan §7, Abhängigkeitsplan B4 |
-| Watchdog-Vertragsfragen (V2) | Ableitung, Erkennungsdauer, offene Integrationslücken (Befundbericht §8.5/§9.3: Akkumulator, Integralsperre, Feedback `Rejected`, Latenz C3) | Eignungsbeurteilung durch Fachperson, **offen** | wie links | Befundbericht §8.5, §9.3 |
-| #34 | thermischer Sollwertnachweis | nein (nachgelagert, teilt C2-Aufbau) | – | Trial-Plan §9, Nachtrag |
-| #35 | produktive Parametrierung/Grenzen | nein für C1-Teilumfang (nur G-P1-Werte) | `G-P2`-Werte | Nachtrag |
-| #106 | produktive Parameterquelle/Anbindung | nachgelagert | nachgelagert | Roadmap |
-| #36 / #37 | Fehlerinjektionsmatrix, Dauerlauf | nachgelagert | nachgelagert (Restmatrix kann `HW-33-0x` zugeordnet werden, Zuordnung offen) | Trial-Plan §8 |
-
-Keine Parameter, Grenzwerte oder Schutzkonfiguration werden festgelegt. Beurteilungen der Eignung (z. B. M4, Watchdog) liegen bei der Fachperson.
-
-## 5. Dokumentationsdelta (Vorschlag, nach Planfreigabe)
-
-Ziel: kleinstmöglicher Eingriff, keine parallele SSOT. Die Matrix wird **in das bestehende Gatepaket C1** (neuer Abschnitt „§9 Zuordnung #32/#33“)
-übernommen; Quelldokumente bleiben massgebend, die Matrix verweist nur.
-
-| Schnitt | Inhalt | Dateien |
+| Nr. | Entscheidung | Quelle |
 |---|---|---|
-| S1 | §2 dieses Plans als Abschnitt im Gatepaket C1 (Matrix, K8-Einordnung, offene Frage C2-only) | `docs/audits/R1_C1_GATE_PACKAGE.md` |
-| S2 | §3 als kurzer Nachtrag zur Artefaktbindung (historische Bindung unverändert, Delta nach #227, Eignungsfragen E-1..E-4 offen) | `docs/audits/R1_C1_GATE_PACKAGE.md` §1/§9 |
-| S3 | Bewertung je Issue und dokumentierte Abschlusskriterien (§6), Verweis in `HW-R1-C1`-Zeile; Roadmap-Verweis | `docs/ACCEPTANCE_TESTS.md` (nur Verweis), `docs/ROADMAP.md` |
+| D-1 | Gemeinsame dokumentarische Evidenzgrundlage #32/#33; Anrechnung auf beide Issues nur bei tatsächlich erfüllten Kriterien (**kriterienspezifisch**, Q-4 entschieden); separate Abschlussbewertung je Issue | Auftrag PR #229 |
+| D-2 | Ziel ist eine aktuelle, für den vorgesehenen Scope vollständig qualifizierte Firmwarebasis; das historische Image (`6f4da64`, `ba804988…`) und seine Hashbindung bleiben **historische Evidenz, nicht Zielstand**; kein neuer Build | Auftrag PR #229 |
+| D-3 | Keine Wiederholung bestandener Einzeltests ohne Befund; K6/K7 verpflichtend; keine Änderung bestehender Sicherheitsvoraussetzungen oder Gates | Auftrag PR #229 |
+| D-4 | V1: E2 = Option A, D0, F1, F2 gelten; nicht erneut geöffnet | [Schnitt-3-Plan Rev. 2](issue-35-schnitt3-v1-enforcement-plan.md) §4, §8 |
+| D-5 | Ownerpräferenz einer gemeinsamen Kampagne ist dokumentiert; sie ist **keine Freigabe** und lässt keine Sicherheitsvoraussetzung entfallen; die Stufenfolge C1 vor C2 bleibt ohne separat fachlich qualifizierte Vertragsrevision unverändert | [Trial-Plan §8](r1-sensor-display-and-control-trial-plan.md), [Abhängigkeitsplan §4](issue-35-dependency-resolution-plan.md) |
 
-Tests: keine (Markdown-only); `git diff --check`, `scripts/check_secrets.py`, Linkprüfung. Pre-Ready nur auf Owneranweisung
-(erwartet `NOT_REQUIRED_MARKDOWN_ONLY`). Kein Produktcode, kein Build, kein Gerät.
+## 3. Kanonisches Evidenzdokument und Dokumentationsdelta (S1–S3, revidiert)
 
-## 6. Bewertung je Issue und dokumentierte Abschlusskriterien (ohne Freigabe oder Abschluss)
+**Gemeinsame Referenz** ist das bestehende [Gatepaket C1](../audits/R1_C1_GATE_PACKAGE.md) (K1–K8, Ebenen (a)/(b)/(c), §7 Ergebnis, §8 Journal; Evidence-Eigentum
+laut [Abhängigkeitsplan §4](issue-35-dependency-resolution-plan.md): `HW-R1-C1` #32, `HW-R1-C2` #33). Begründung: es ist das einzige bestehende Dokument, das externe
+Evidenz je Kriterium bindet und auswertet; `ACTUATOR_TIMING`/`ACCEPTANCE_TESTS`/Trial-Plan bleiben die normativen Quellen. Es entsteht **keine Matrixkopie** und kein neues
+Dokument; der neue Abschnitt enthält je Zeile nur Kennung, Verweis auf die normative Quelle und die fünf Zuordnungsfelder (Herkunft, Status, tatsächliche Abdeckung, verbleibende Lücke,
+owning Issue mit Mit-Konsument).
 
-**#32 (Lüfter, OUT1/OUT2).** `HW-32-04/-05` `PASS` (übernommen), Summer `NOT_REQUIRED_R1`. Dokumentiertes Abschlusskriterium laut #32-Status, Trial-Plan §9 und
-Nachtrag: fachlich abschliessbar nach **nachgewiesener produktiver Lüfterfunktion und Aussenlüfter-Nachlauf im integrierten Regelversuch** (K3–K5, Ebene c, gebunden
-an ein benanntes Image). K1/K2 sind Voraussetzung der Auswertung. K6/K7 sind laut Auftrag verpflichtend und bleiben im Kriterienumfang; K8 ist
-Sicherheitsvoraussetzung jedes C1-Laufs. `HW-32-01`/`-02`: Einordnung offen (Q-3). Heute: K1–K8 `NOT_RUN`, keine externe Evidenz, #32 **offen**.
+| Schnitt | Inhalt (nach Planfreigabe) | Datei |
+|---|---|---|
+| S1 | Neuer Abschnitt „§9 Gemeinsame Evidenzzuordnung #32/#33“ mit den Zeilen aus §4 dieses Plans; Kopfzeile des Gatepakets nennt die gemeinsame Rolle; kein Kriterientext wird kopiert; K8 bleibt Sicherheitsvoraussetzung des C1-Vertrags | `docs/audits/R1_C1_GATE_PACKAGE.md` |
+| S2 | Nachtrag zu §1: historische Bindung unverändert; Regeln zu Zielstand, Logformat-Zuordnung und Trennung digitaler/realer Belege (§6) | dieselbe Datei |
+| S3 | Je ein Verweis in den Zeilen `HW-R1-C1`/`HW-R1-C2` (Zeilenstatus unverändert); Roadmap-Verweis | `docs/ACCEPTANCE_TESTS.md`, `docs/ROADMAP.md` |
 
-**#33 (BTS7960/Peltier).** `HW-33-06` `PASS` bleibt. Laut Trial-Plan §9 offen bis das reale sichere C2-End-to-End-Mindestpaket belegt oder die #36-Restmatrix legitim
-zugeordnet ist; zu beurteilen: `HW-33-01`–`-03` (nicht durch C0–C2 abgedeckt bzw. C2-Vorbedingung), `HW-33-04/-05` (weitgehend durch C1/C2), C2-Vorbedingungen (a)–(d),
-`G-P2`/`G-C2`. Keine Umetikettierung elektrischer Fehler-/Boot-Reset-Belege. Heute: `REAL_PELTIER_TEST=NOT_RUN`, `C2=BLOCKED`, #33 **offen**.
+Prüfung: Markdown-only (`git diff --check`, `scripts/check_secrets.py`, Linkprüfung); Pre-Ready nur auf Owneranweisung (erwartet `NOT_REQUIRED_MARKDOWN_ONLY`).
 
-Diese Aussagen beschreiben dokumentierte Kriterien, **keine Freigabe und keinen Abschluss**; Abschlussentscheide liegen beim Owner.
+## 4. Zuordnung je Kriterium (Inhalt von S1)
 
-## 7. Offene Fragen an Owner/Fachperson
+Status ist der heutige Stand; alle realen Nachweise sind `NOT_RUN`, wenn nicht anders vermerkt. „Abdeckung“ nennt nur das tatsächlich Belegte (Ebene a berechnet, b digital/Host, c real extern).
+Eine Mit-Konsumierung ist nur dort eingetragen, wo ein Kriterium **beider** Issues inhaltlich enthält; ob ein künftiger Nachweis sie erfüllt, entscheidet seine Auswertung, nicht diese Tabelle.
 
-Q-1 Beurteilung der Vertragsänderung bei C2-only. Q-2 anrechenbare K-Kriterien. Q-3 Einordnung `HW-32-01/-02` für #32. Q-4 Anrechnung gemeinsamer externer
-Beobachtungen auf #32 und #33 (Matrix-Spalte „Gemeinsam extern“). E-1…E-4 (Image-Eignung). Eignungsbeurteilung M4/Watchdog.
+### 4.1 C1-Kriterien (Quelle: Gatepaket §3, Trial-Plan §8, `HW-R1-C1`)
 
-## 8. Entscheidungen, Gates, Risiken
+| ID | Herkunft | Status / tatsächliche Abdeckung | Verbleibende Lücke | owning (Mit-Konsument) |
+|---|---|---|---|---|
+| K1 | Trial-Plan §6/§8 | b: SIM-R1-S2, SIM-R1-S3-S5 | c: tatsächlicher Parameterstand und Parameterprotokoll | #32 (#35 bestätigt G-P1-Stand) |
+| K2 | Trial-Plan §8 | b: SIM-218-01; a nur `drv=unconfirmed` | c nur über K3–K5 | #32 (#33 über `HW-33-05`) |
+| K3 | Trial-Plan §8 | b: SIM-218-01; real nur Einzelkanal `HW-32-04` (`PASS`, nicht wiederholen) | c: Innenlüfter im Regelablauf | #32 |
+| K4 | Trial-Plan §8 | b: SIM-218-01; real nur Einzelkanal `HW-32-05` (`PASS`, nicht wiederholen) | c: Außenlüfter im Regelablauf | #32 |
+| K5 | Trial-Plan §8/§9 | b: SIM-218-01; V2-Integrationstests F1/F3 (`test_v2_p1`, `test_v2_p3`, Befundbericht §8.3; Host/Mock) | c: Beginn/Ende des Nachlaufs bei Stop; **Abschlusskriterium #32** | #32 (#33: Nachlauf bei Sicherheitsabschaltung `HW-33-04`) |
+| K6 | Trial-Plan §8 (**verpflichtend**) | b: SIM-218-02, SIM-R1-S3-S5; #190-Sensorverlust `PASS` auf Sensorebene | c: fail-closed bei Sensorverlust im Regelablauf | #32 (#33: „Sensorentfernung“ in `HW-33-04`) |
+| K7 | Trial-Plan §7/§8 (**verpflichtend**) | b: SIM-R1-S6; M3-Anzeige/Ack digital (SIM-35-05..07) | c: Trip, Fault `0x0601`, Verhalten nach Trip | #32 (#33: Sicherheitsabschaltung, C2-Vorbedingung (b)) |
+| K8 | Gatepaket §3 | **Sicherheitsvoraussetzung** des C1-Vertrags (Leistungspfad stromlos), kein Funktionskriterium; keine Anrechnung als erfüllt | c: ausschliesslich externe Bestätigung der Fachperson | #32 |
 
-Freigabe der exakten Plan-SHA (nur Umsetzung der Dokumentationsschnitte S1–S3). Risiken: Missdeutung als Freigabe (Gegenmassnahme: Statuszeilen in jedem
-Abschnitt), Parallel-SSOT (nur Verweise), Format-Drift alt/neu (E-2), Scope-Drift in Parameter oder Anleitungen (ausgeschlossen).
-Rückfall: Verwerfen des Branches, keine Wirkung auf Code oder Gates.
+### 4.2 C2-Vorbedingungen und Gates (Quelle: Trial-Plan §8)
+
+| ID | Status / Abdeckung | Verbleibende Lücke | owning |
+|---|---|---|---|
+| (a) unabhängige Schutzebene | `NOT_VERIFIED` | Sicherung, Temperatursicherung, Kühlkörper/Lüfter, Stromlosschalten: externe Bestätigung | #33 (#34) |
+| (b) Firmware-Cutoff S6 | b: SIM-R1-S6; Grenzen nicht freigegeben | Grenzen (`G-P2`, #35) | #35 (#33) |
+| (c) manuelle Überwachung | offen | konkrete Messstelle/Trennmöglichkeit | #33 |
+| (d) Außenlüfter + Adapterinterlock | Teil 1: `HW-32-05` `PASS`; Adapterinterlock auf Command-/GPIO-Ebene: Host (SIM-33-01/-02) | Nachweis des Interlocks nach Trial-Plan §8 prüfen | #33 (#32) |
+| G-Kette | `G-P1`, `G-T`, `G-C1`, `G-P2`, `G-C2` `NOT_GRANTED` | Ownerfreigaben, je Image-Hash | Owner |
+
+### 4.3 `HW-32-01/-02/-03` (Q-3 geprüft gegen `ACCEPTANCE_TESTS`, [Boot-Diagnose-Evidence](../audits/ISSUE32_BOOT_DIAGNOSIS_EVIDENCE.md), Trial-Plan §9)
+
+Die Zeilen sind nicht mit der Wiederholung von `HW-32-04/-05` zu verwechseln; Trial-Plan §9 und der #32-Status führen für den fachlichen Abschluss nur Lüfterfunktion und
+Außenlüfter-Nachlauf (C1) als Kriterium.
+
+| ID | Kanonischer Zeileninhalt | Tatsächliche Abdeckung | Verbleibende Lücke / Einordnung |
+|---|---|---|---|
+| `HW-32-01` | Polaritätsbestimmung je Kanal, sichere Last; `NOT_RUN` | SSOT `ActiveHigh` für GPIO16 auf Ownerfreigabe (`34527abf…`); `HW-32-04` (OUT1, OUT4) und `HW-32-05` (OUT2) beobachten AUS→EIN→AUS; OUT3 Summer `NOT_REQUIRED_R1`; keine elektrische Pegelmessung | Zeilenstatus bleibt `NOT_RUN`: materiell für die in R1 genutzten Kanäle OUT1/OUT2 funktional belegt, formal je Kanal inkl. OUT3/OUT4-Zeilenvertrag nicht geschlossen; **kein Abschlusskriterium nach §9, bei der Abschlussbewertung #32 mit Status auszuweisen**, keine Umetikettierung |
+| `HW-32-02` | Boot/Reset/Brownout vor und nach `app_main`; `NOT_RUN` (abhängig von `external_bias`, `TBD_BOARD_CIRCUIT`) | historischer Befund: Lüfter liefen bei gehaltenem EN-Reset (**FAIL, historisch**); Owner akzeptiert für R1 am vorhandenen MOS-X4 das Restrisiko (`OWNER_ACCEPTED_DEVIATION`, kein PASS, kein Konformitätsnachweis) | bleibt `NOT_RUN`/historisch FAIL mit akzeptierter Abweichung; kein Abschlusskriterium nach §9; Ausweis bei Abschlussbewertung #32 |
+| `HW-32-03` | Kanal-/Verbraucherzuordnung, Außenlüfter-Nachlauf bei Sicherheitsabschaltung; `NOT_RUN` | Zuordnung Innen-/Außenlüfter: Ownerbeobachtung `HW-32-04/-05`; Summerumfang `NOT_REQUIRED_R1` | Nachlauf bei Abschaltung über K5 (und K6/K7); owning #32 |
+
+### 4.4 `HW-33-01` bis `-06` (einzeln; Quellen: `ACCEPTANCE_TESTS`, [#33-Plan](issue-33-bts7960-hbridge-plan.md) H1–H6, [Idle-Evidence](../audits/ISSUE33_BRIDGE_IDLE_EVIDENCE.md), Trial-Plan §9)
+
+| ID | Inhalt | Tatsächliche Abdeckung | Offener Nachweis / Zuordnung |
+|---|---|---|---|
+| `HW-33-01` | Variante, 3,3-V-Logik, gemeinsame Masse, Enable, reale Polarität, reale Pulldowns | `NOT_RUN`. Funktionsindiz aus `HW-33-06` (Befehl → ±12 V) wird nicht angerechnet; Pegelmessung ist als `NOT_REQUIRED_WAIVED` geführt (#33), Variantenidentifikation und reale Pulldowns damit nicht erledigt | offen, #33; laut Trial-Plan §9 nur indirekt in C2 |
+| `HW-33-02` | Boot/Reset/Brownout/Bootloader mit Richtungen und Enable aus | `NOT_RUN`. Ein Power-On-Boot im `HW-33-06`-Lauf ohne automatische Richtung; ≈ 0 V im hochohmigen Zustand ist kein Abschaltnachweis | offen, #33; **nicht** durch C0–C2 abgedeckt, kein legitim zugeordneter Restumfang |
+| `HW-33-03` | Sicherung, Temperatursicherung, Kühlkörper, Pflichtsensoren, funktionsgeprüfter Außenlüfter | `NOT_RUN`. Teile: Außenlüfter `HW-32-05` `PASS`; Pflichtsensoren auf Sensorebene #190 | Sicherung/Temperatursicherung/Kühlkörper offen = C2-Vorbedingung (a); #33 |
+| `HW-33-04` | begrenzte Servicepulse, Abbruch, Nachlauf, Mindest-Auszeit/Totzeit, Sensorentfernung | `NOT_RUN`; digital Planner-Logik (Host) | bestromt (C2) nötig; C1 (stromlos) deckt nur Anforderungs-/Lüfterebene (K5/K6); #33 (#32 Mit-Konsument für Nachlauf/Sensorverlust) |
+| `HW-33-05` | Release-Kette: Aktor-Gate `Allowed`, Komposition, Lüfterfehler nach oben | `NOT_RUN`; digital: Komposition #218/#219, M3 (FaultCode-Anzeige) | real: C1 für Lüfter-/Kettenebene teilweise, Peltier-Gate nur C2; **Zuordnung an die #36-Restmatrix ist bisher nicht erfolgt**; #33 |
+| `HW-33-06` | unbelasteter Richtungstest | `PASS` (nicht wiederholen); keine Ableitung auf Last/Thermik/Abschalt-Sicherheit | – |
+
+Nichts davon ist `PASS` oder entbehrlich markiert. `REAL_PELTIER_TEST=NOT_RUN`.
+
+## 5. V1 als verbindliche C2-Abhängigkeit (gegen Abhängigkeitsplan Ü5/Ü6 und Schnitt-3-Plan Rev. 2)
+
+**Abgleich:** Die V1-Anforderung der SSOT gilt für den bestromten Betrieb und ist bis zum Abschluss von Ü5 nicht erfüllt; **Ü6 (G-P2) setzt Ü5 für V1 voraus** ([Abhängigkeitsplan §4](issue-35-dependency-resolution-plan.md)). Ü5 ist
+**kein** Vorgänger von Ü3/Ü4 (C1 stromlos). Rev. 1 führte V1 bei C2 nur als „gilt für bestromten Betrieb“; korrekt ist: **V1 ist verbindlicher Vorgänger von `G-P2`/C2**, nicht von C1.
+
+| Gegenstand | bereits normativ entschieden | Vertragsentscheidung erforderlich | fachliche Sicherheitsbeurteilung (Fachperson) |
+|---|---|---|---|
+| Existenz firmwarefester Grenzen | **ja**: verbindliche SSOT-Anforderung, „nur verschärfbar“ ([SPECIFICATION_REVIEW](../SPECIFICATION_REVIEW.md), [ACTUATOR_TIMING](../ACTUATOR_TIMING.md)); Lockerung nur als eigener Ownerentscheid | nein | – |
+| Umgang mit gespeicherten Werten | **ja**: E2 = Option A (strikt auch beim Laden, keine Legacy-Klassifikation, keine Migration) | nein | – |
+| Polaritäts-Totzeit | **Untergrenze** (SSOT-Wortlaut) | nein | Zahl und Begründung (E1/OE1) |
+| Mindest-Auszeit | ACTUATOR_TIMING „Beziehungen“ nennt für Mindest-Auszeit und Totzeit gemeinsam firmwarefeste **Untergrenzen**; der Schnitt-3-Plan führt Mindest-Aus ohne Richtung. **Dokumentationsbeobachtung an #35 (Abgleich der Anlage A.1), keine Wiederöffnung** | bei Abweichung zwischen beiden Quellen: Klarstellung durch #35 | Zahl (E1/OE1) |
+| Mindest-Einschaltzeit | nur „innerhalb firmwarefester Grenzen“, keine Richtung | **Grenzart** (Unter-/Obergrenze/beide) | Zahl (E1/OE1) |
+| Schaltfenster | Unter- **und** Obergrenze (kein hochfrequentes PWM, freigegebener Bereich); in den Umfang aufgenommen (Schnitt-3-Plan §3.1) | nein | Zahlen (E1/OE1) |
+| Außenlüfter-Nachlauf | Mindest- **und** Maximalgrenze verbindlich | nein | Zahlen und thermische Begründung |
+| Innenlüfter-Nachlauf | `0` zulässig; „zulässiger Einstellbereich … `TBD_COMMISSIONING`“, nicht als „firmwarefest“ bezeichnet | **ob** der Einstellbereich eine firmwarefeste Grenze im Sinn von V1 ist (Obergrenze; Zulässigkeit von `0`) | Zahl, falls Grenze besteht |
+| Impulsakkumulator | „feste Obergrenze, nicht unbegrenzt wachsend“; Zahl `TBD_COMMISSIONING` | **Lesart** L1/L2/L3 ([Anlage A.2](issue-35-schnitt3-v1-enforcement-plan.md)); Vertrag #35, Safety-Anteil #36 | Zahl |
+| Zahlenwerte E1/OE1 | – (Owner, fachlich qualifiziert) | – | Zahlen und Sicherheitsbegründung |
+| Umsetzung (Schnitt 3) | Plan Rev. 2 als Planungsgrundlage (D0) | **Umsetzungsfreigabe** nach E1/OE1 | – |
+
+Keine Zahl, kein Grenzwert, keine Schutzkonfiguration, keine V1-Implementierung in #229.
+
+## 6. M4/W5, V2 und B4
+
+Quellen: [Befundbericht §7–§9](../audits/ISSUE35_SCHNITT2_BEFUNDBERICHT.md), [V2-Plan](issue-35-v2-contract-evidence-plan.md), [`SYSTEM_SAFETY_AND_RECOVERY`](../SYSTEM_SAFETY_AND_RECOVERY.md).
+Alle genannten Punkte sind **offene Sicherheitsbefunde mit Gate-Relevanz**, keine optionalen Verbesserungen.
+
+| Gegenstand | verbindliche Anforderung | nachgewiesene Erfüllung | offener Nachweis | tatsächlicher Vorgänger |
+|---|---|---|---|---|
+| W1–W4 / V2 (Request-Watchdog, Fehlerweitergabe) | W1–W5 verbindlich (W6 nur Zeiten/Zähler) | Host/Mock: Peltier AUS, Brücke AUS, Außenlüfter-Nachlauf, Latch/Reset auf Planner-/Interlock-Ebene; Anzeige/Ack/Nachvollziehbarkeit digital geschlossen (#227, SIM-35-05..07) | Akkumulator integriert, Integralsperre im Watchdog-Fall, Feedback `Rejected`, Latenzgröße (C3), reale Wirkung; Eignungsbeurteilung | Ü5 nennt V2 „nur bei konkretem Befund“; Ü6 nennt nur V1; die Lücken sind in G-P1 §5a als bei der Gate-Entscheidung offen auszuweisen; Vorgängerstatus gegenüber `G-P2` für V2-Restlücken **nicht belegt** |
+| M4 / W5 (unabhängige Überwachung) | W5 verbindlich: getrennte Überwachung von Sensorerfassung, Regelaufgabe, Sicherheits-/Fehleraufgabe, Aktor-Watchdog, Persistenz, Hauptsystem/Task-Watchdog | Aktor-Watchdog vorhanden; Effektivkonfiguration (Befundbericht §8.4): Task-Watchdog 5 s mit Idle-Tasks, `CONFIG_ESP_TASK_WDT_PANIC` unset, Interrupt-Watchdog 300 ms, Bootloader-Watchdog 9000 ms (ESP-IDF-Voreinstellung, nicht versioniert gesetzt) | Abdeckung von W5 insgesamt nicht nachgewiesen; Reaktion bei blockierter Hauptschleife `NOT_RUN` | **weder als Vorgänger von C1/C2 belegt noch ausgeschlossen**; Entscheidung, ob W5 vor `G-C2` erfüllt sein muss: Owner mit Fachperson |
+| B4 (produktiver Fault-Reset/Rearm) | SSOT: Reset nur explizit (#23), kein stilles Löschen | Planner-/Interlock-Ebene (`darf`, nicht `muss`); **kein produktiver Aufrufer** | produktiver Rücksetzpfad | **nicht** als Vorgänger von C1 belegt (K7 verlangt nach Trial-Plan §7 Neustart plus erneutes `thermal set`); für C2/Produktbetrieb Vorgängerstatus **unbelegt**; geführt in #35/#36, nicht als Nachfolger erklärt |
+
+**M4 auf Dokumentationsebene** (Herstellerdokumentation [ESP-IDF v6.1 „Watchdogs“](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32/api-reference/system/wdts.html), in #229 nur gelesen; kein Entwurf):
+
+| Mechanismus (laut Herstellerdokumentation) | kann grundsätzlich adressieren | Nachweis-/Vertragslücke im Projekt |
+|---|---|---|
+| Task-Watchdog: überwacht standardmässig die Idle-Tasks; weitere Tasks sind per Abonnement überwachbar; Voreinstellung bei Timeout: Warnung und Backtrace, Panic/Reset nur per `CONFIG_ESP_TASK_WDT_PANIC` | Hängen/Blockade einzelner Tasks (Sensor-, Regelaufgabe) sofern abonniert | im Repo keine Abonnements und kein versioniert gesetzter Modus (Befundbericht Z11/§8.4); Reaktion der Voreinstellung (nur Log) ist keine Sicherheitsreaktion |
+| Interrupt-Watchdog (Panic, zweite Stufe Hard-Reset) | lang gesperrte Interrupts/Scheduler | erkennt keine logische Blockade der Regelschleife bei laufendem Scheduler |
+| RTC-/Bootloader-Watchdog (Boot bis zur Hauptfunktion) | Hänger vor `app_main` | keine Aussage zur Laufzeit der Regelung |
+| Reset als Reaktion | definierter Neustart, fail-closed Boot | **Vertragsfrage:** SYSTEM_SAFETY („kein automatischer Neustart als erste Reaktion; Peltier sofort AUS zuerst“) gegen reset-basierte Reaktion; **Ausgangszustand während des Resets**: Herstellerdokumentation enthält dazu keine Aussage; im Projekt `HW-33-02` offen und historischer Reset-FAIL der Lüfter (Owner-Abweichung) |
+
+Es wird keine Konfiguration oder Implementierung entworfen. Ob und wie W5 erfüllt wird, ist ein eigener #35-Schnitt mit eigenem Plan; diese Planrevision referenziert ihn nur.
+
+## 7. Artefakt- und Evidenzfragen (E-1 bis E-4)
+
+| Nr. | Auflösung |
+|---|---|
+| E-1/E-4 | **Aufgelöst durch D-2.** Das Image `6f4da64`/`ba804988…` ist historische Evidenz; die Bindung wird weder überschrieben noch für ungültig erklärt. Der **Zielstand** ist erst nach Abschluss der dafür erforderlichen Softwarearbeiten eindeutig referenzierbar (`TARGET_IMAGE=UNBOUND_PENDING_SOFTWARE_WORK`); bis dahin keine Evidenzbindung an einen künftigen Stand. Jede Evidenz bindet an den dann gelesenen App-Hash; neuer Hash bedeutet neues `G-T`. |
+| E-2 | **Technische Zuordnung** (nach Code-Diff `6f4da64..main`): `R1_TRIAL_CHAIN` Feld `age=` ist seither `a=` (gleiche Größe: Alter der Beobachtung); neu `f=%04X` (Maske der im Tick beobachteten Fehlerursachen; ihr Fehlen im alten Format heisst „nicht erfasst“, nicht „keine Ursache“). Übrige Felder und Semantik (`drv=unconfirmed`, Gate vor Planner, `state=overflow`) unverändert. Regel: Logs werden mit dem Schlüssel ihres Image-Hashs gelesen; kein Mischen. Eintrag in S2. |
+| E-3 | **Trennung:** *digital/Builder:* Hashbindung `6f4da64`, Ressourcenvergleich Trial `6f4da64`→`bcdaa46` (App +2 848 B, DRAM/IRAM unverändert, `app_main`-Frame 9 232→9 312 B, Befundbericht §9.2), Pre-Ready PASS auf `6b8f24a`. *Offen/real (`NOT_RUN`):* Stackreserve am Gerät, Heap, Verhalten unter Last, jeder Gerätenachweis. Die Builderwerte gelten für den damaligen Stand, nicht für den künftigen Zielstand. |
+
+## 8. Abschlussbewertung je Issue (dokumentierte Kriterien, keine Freigabe, kein Abschluss)
+
+- **#32.** Dokumentiertes Abschlusskriterium (Issue-Status, Trial-Plan §9): nachgewiesene produktive Lüfterfunktion und Außenlüfter-Nachlauf im integrierten Regelversuch (K3–K5, Ebene c); Voraussetzungen K1/K2; K6/K7 verpflichtend; K8 Sicherheitsvoraussetzung. `HW-32-04/-05` übernommen, `HW-32-01/-02` mit Status auszuweisen (§4.3), Summer `NOT_REQUIRED_R1`. Heute alles `NOT_RUN`, #32 offen.
+- **#33.** `HW-33-06` `PASS` bleibt; offen bis das reale sichere C2-Mindestpaket belegt oder der Restumfang legitim der #36-Restmatrix zugeordnet ist (§4.4); dazu `HW-33-01..05`, C2-Vorbedingungen (a)–(d), `G-P2`/`G-C2`, **V1 als Vorgänger von `G-P2`** (§5). Heute `C2=BLOCKED`, #33 offen.
+- **Gemeinsam nur kriterienspezifisch:** wo ein Nachweis beide Issues betrifft (K5, K6, K7; `HW-33-04/-05`), wird er je Issue gegen dessen Kriterium bewertet; ein Nachweis aus stromlosem C1 ersetzt keinen bestromten Nachweis.
+
+## 9. Abschliessende Liste tatsächlich offener Entscheidungen und Nachweise
+
+| Nr. | Offen (Entscheidung oder fehlender Nachweis) | Zuständig | Kanonische Quelle |
+|---|---|---|---|
+| O-1 | Vertragsrevision für eine gemeinsame Kampagne bzw. Änderung der Stufenfolge; ob und welche K-Kriterien aus einem bestromten Lauf anrechenbar wären (Q-1/Q-2, nur externe Vertrags-/Sicherheitsbeurteilung) | unabhängig qualifizierte Fachperson, dann Owner | Trial-Plan §8, Abhängigkeitsplan §4 |
+| O-2 | E1/OE1: Zahlen und Sicherheitsbegründung der V1-Grenzen | Owner, fachlich qualifiziert | Schnitt-3-Plan §4, Anlage A.3 |
+| O-3 | Grenzart der Mindest-Einschaltzeit; Bestätigung der Untergrenze bei Mindest-Auszeit (Quellenabgleich) | Owner / #35 | ACTUATOR_TIMING, Schnitt-3-Plan §3.1 |
+| O-4 | Innenlüfter-Nachlauf: firmwarefeste Grenze ja/nein | Owner / #35 | ACTUATOR_TIMING „Innenlüfter und Nachlauf“, Anlage A.1 |
+| O-5 | Impulsakkumulator: Lesart L1/L2/L3 | Owner / #35 (#36) | Anlage A.2 |
+| O-6 | Umsetzungsfreigabe Schnitt 3 (V1); eigener PR auf `main` | Owner | Schnitt-3-Plan §8 |
+| O-7 | W5/M4: Erfüllungsplan, Reaktionsvertrag (Reset vs. kein automatischer Neustart), Ausgangszustand im Reset, Vorgängerstatus gegenüber `G-C2` | Owner mit Fachperson, eigener #35-Plan | SYSTEM_SAFETY, Befundbericht §7–§8.4 |
+| O-8 | V2-Restlücken (Akkumulator integriert, Integralsperre, Feedback `Rejected`, Latenz C3, DV3) und Eignung der Erkennungsdauer | Fachperson | Befundbericht §8.5/§9.3 |
+| O-9 | B4: produktiver Rücksetzpfad und seine Vorgängerrolle | Owner / #35, #36 | Trial-Plan §7, Abhängigkeitsplan B4 |
+| O-10 | Bestimmung des Zielimages nach Abschluss der Softwarearbeiten | Owner | D-2, §7 |
+| O-11 | Werte E1–E4 (G-P1), `G-T` je Hash, `G-C1`, `G-P2`, `G-C2`, externe Bestätigungen (K8, Aufbau, C2 (a)–(d)) | Owner / Fachperson | G-P1-Grundlage, Gatepaket §4/§5.3, Trial-Plan §8 |
+| O-12 | Externe Nachweise K1–K7, `HW-33-01..05`, `REAL_PELTIER_TEST` | Fachperson (extern) | §4 |
+
+**Entfallen als Ownerfragen:** Q-3 (§4.3 aufgelöst), Q-4 (entschieden), E-1/E-4 (§7), E-2 (§7, technische Zuordnung), E-3 (§7).
+
+## 10. Nächster Softwarekandidat
+
+Als notwendiger Vorgänger der Zielbasis für den bestromten Umfang ergibt sich **#35 Schnitt 3 (V1)** nach [Plan Rev. 2](issue-35-schnitt3-v1-enforcement-plan.md), blockiert durch O-2 und O-6; danach ein
+**eigener #35-Plan für W5/M4** nach O-7. Beides eigene PRs auf `main`, nicht in #229. Ob die Zielbasis auch für einen C1 ohne V1 genügt, hängt an O-1 (Vertragsfrage), nicht an einer Annahme dieses Plans.
+
+## 11. Risiken
+
+Missdeutung als Freigabe (Statuszeilen in jedem Schnitt, Zuordnung nie als `PASS`); Parallel-SSOT (nur Verweise im Gatepaket); Format-Drift alt/neu (§7, Schlüssel je Hash);
+Scope-Drift in Parameter, Watchdog-Design oder Anleitungen (ausgeschlossen); Quellwiderspruch Mindest-Auszeit-Richtung (als Beobachtung an #35, nicht still aufgelöst).
+Rückfall: Branch verwerfen, keine Wirkung auf Code oder Gates.
