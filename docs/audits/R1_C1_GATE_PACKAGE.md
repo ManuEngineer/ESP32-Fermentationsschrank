@@ -24,7 +24,15 @@ Weder diese Verschiebung noch der PR-Abschluss ist ein `PASS` oder eine technisc
 offene Freigaben (`G-P1`, `G-T`, `G-C1`) bleiben offen. Jeder weitere Flash benötigt eine eigene
 Hash-Bindung (`G-T`).
 
+**Gemeinsame Evidenzreferenz #32/#33 und Bindungen (PR #229, Plan Rev. 2 freigegeben auf `949deefb0a1ec795cf2bd678f13ebaa9821bfb7e`).** Dieses Paket
+bleibt das kanonische Dokument für K1–K8 und die extern erhobene Evidence und dient zusätzlich als gemeinsame Zuordnungsreferenz für #32 und #33 (§9); die normativen
+Kriterien bleiben in ihren Quellen. Die Artefaktbindung ist zweigeteilt: **§1 ist die historische Bindung** (Image `6f4da64`, nur historische Evidenz, nicht Zielstand), **§1a ist die Zielbindung**
+für künftige Evidenz und derzeit `UNBOUND`. Aktive Verweise auf „die Bindung“ meinen die jeweils gültige Zielbindung (§1a). Es erfolgt keine Bindung eines neuen Zielimages in #229.
+
 ## 1. Artefaktbindung (Builder-Nachweis, nicht geflasht)
+
+**Historische Bindung.** Dieser Abschnitt hält unverändert das Image von PR #224 fest. Es ist historische Evidenz und **nicht der Zielstand** (Plan Rev. 2, D-2); die Bindung wird weder überschrieben noch
+für ungültig erklärt. Die Zielreferenz für künftige Evidenz steht in §1a.
 
 | Feld | Wert |
 |---|---|
@@ -59,6 +67,22 @@ Trial-Werte im Image (Profil `main/r1_control_trial_profile.hpp`) bleiben `PROPO
 ein Boot mit ihnen aktiviert nichts, Regelung braucht expliziten Programmstart, gültige
 PI-/Planner-/Schutzparameter und Admission G4. Eine Änderung der Software oder der compile-time
 Werte erzeugt einen neuen Hash und macht diese Bindung ungültig.
+
+## 1a. Zielbindung (derzeit ungebunden)
+
+Zielreferenz für **künftige** Evidence. Sie wird erst nach Abschluss der dafür erforderlichen Softwarearbeiten und durch den Owner gesetzt; bis dahin gibt es keine gültige Bindung für neue Evidence.
+Das ESP-IDF-Upgrade auf v6.1.1 erfolgt in einem separaten PR nach Abschluss von PR #229 und wird hier nicht vorweggenommen. Historische Aussagen und Hashes aus §1 bleiben unverändert.
+
+| Feld | Wert |
+|---|---|
+| Status | `UNBOUND` (`TARGET_IMAGE=UNBOUND_PENDING_SOFTWARE_WORK`) |
+| Source-Stand, Build, App-SHA-256, ELF-SHA-256, Partitionstabelle, Bootloader | – (nicht gesetzt) |
+| Verifikation (Builder-Nachweis) | – |
+| `G-T` für die Zielbindung | `NOT_GRANTED` |
+| Logformat-Schlüssel | richtet sich nach dem Image-Hash der Zielbindung; Evidence zum historischen Image wird mit dem Schlüssel von §1 gelesen und nicht gemischt: `R1_TRIAL_CHAIN` Feld `age=` heisst im aktuellen Stand `a=` (gleiche Bedeutung), neu ist `f=%04X` (Maske der im Tick beobachteten Fehlerursachen; im alten Format „nicht erfasst“, nicht „keine Ursache“); übrige Felder und Semantik (`drv=unconfirmed`, Gate vor Planner, `state=overflow`) unverändert |
+| Trennung der Belege | *digital/Builder:* Hashbindung, Ressourcenvergleich Trial `6f4da64`→`bcdaa46` ([Befundbericht #35 §9.2](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#92-gezielter-ressourcenvergleich), gilt für den damaligen Stand, nicht für die Zielbindung); *real, `NOT_RUN`:* Stackreserve am Gerät, Heap, Verhalten unter Last, jeder Gerätenachweis |
+
+Setzen der Zielbindung: Eintrag der Felder durch den Owner mit Journalzeile (§8); ein neuer Hash bedeutet neues `G-T`.
 
 ## 2. Durchführung und Evidence-Quellen (nur Verweise)
 
@@ -96,7 +120,7 @@ physischen Zustand.
 | K8 | Peltier-Leistungspfad stromlos | – (keine Aussage der Diagnose über den Leistungszustand; eine berechnete Richtung ist **kein** Beleg) | – | **ausschliesslich externe Bestätigung der Fachperson** (Leistungszustand), nicht aus `pdir`/`cdir` abgeleitet | `NOT_RUN` |
 
 Bewertungsstufen je Zeile: `PASS`, `PARTIAL`, `FAIL`, `NOT_RUN`, `NOT_BOUND` (Evidence ohne Bindung an
-den Hash aus §1). Abgeleitete Gesamtwerte: `C1_TECHNICAL_EVIDENCE` (`NOT_RUN`), `C1_OWNER_ACCEPTANCE` (offen).
+die gültige Zielbindung, §1a; Evidence zum historischen Image aus §1 wird getrennt als historisch ausgewiesen). Abgeleitete Gesamtwerte: `C1_TECHNICAL_EVIDENCE` (`NOT_RUN`), `C1_OWNER_ACCEPTANCE` (offen).
 
 ## 4. Von der Fachperson am Gerät zu bestätigen (offen, nicht vermutet)
 
@@ -130,8 +154,8 @@ Wert erfordert Neubau, neuen Hash und neues `G-T`.
 | Sensorqualität Luft und Produkt | Median 3, Tiefpass-τ 5,0 s, plausibel −20…60 °C, max. Änderungsrate 20 °C/s, max. Alter 10 000 ms, max. 3 ungültige in Folge, 2 gültige zur Erholung, Erholungsstabilität 2 000 ms |
 | Sensorqualität Kühlkörper | wie oben, plausibel −20…100 °C |
 
-**Entscheidung E1 (Owner):** diese Werte für genau diesen Hash freigeben **oder** Austausch (dann Neubau,
-neuer Hash, `G-T` neu, Artefaktbindung §1 neu).
+**Entscheidung E1 (Owner):** diese Werte für das Image der gültigen Zielbindung (§1a) freigeben **oder** Austausch (dann Neubau,
+neuer Hash, `G-T` neu, Zielbindung §1a neu; das historische §1 bleibt unverändert).
 
 ### 5.2 Zur Laufzeit über die bestehenden Konsolen (Ownerwerte, nicht im Image)
 
@@ -153,7 +177,7 @@ ausschliesslich vom Owner (R1-Trial-Plan Anhang A), C1-Stufe mit stromlosem Pelt
 |---|---|---|---|
 | E4 | Programm für den C1-Lauf: kurzes Benutzerprogramm aus dem vorhandenen Editor (R1-Trial-Plan §6.3), Sollwert/Dauer als Ownerangabe | Owner | offen |
 | E5 | Ablauf der Beobachtungsfälle K3–K7 und wie Sensorverlust (K6) und Trip (K7) herbeigeführt werden | Fachperson / Owner | offen |
-| E6 | `G-T`: Freigabe des App-only-Flashs für genau den Hash aus §1 | Owner | `NOT_GRANTED` |
+| E6 | `G-T`: Freigabe des App-only-Flashs für genau den Hash der gültigen Zielbindung (§1a, derzeit `UNBOUND`) | Owner | `NOT_GRANTED` |
 | E7 | `G-C1`: physische Freigabe | Owner / Fachperson | `NOT_GRANTED` |
 | E8 | Wer die einzelnen Schritte am Gerät ausführt und aufzeichnet (extern) | Owner / Fachperson | offen |
 | V1 | Bestätigung Aufbaustand und Leistungspfad stromlos (§4) | Fachperson | unbestätigt |
@@ -191,7 +215,7 @@ Dieser Eintrag ist die Aussage „keine externe Evidence vorhanden“, kein Erge
 und die dokumentierte Vorbereitung; der physische Nachweis ist ausgegliedert. #32 bleibt offen (fachlicher Abschluss
 erst nach nachgewiesener produktiver Lüfterfunktion und Aussenlüfter-Nachlauf im integrierten Regelversuch, Plan Rev. 3
 §3 Regel 7). Bei Vorliegen externer Evidence wird sie in diesem Paket je Kriterium eingetragen (Ebenen (a)/(b)/(c),
-Bindung an §1); Ort und Zeitpunkt bestimmt der owning Pfad von #32 nach Ownerentscheid.
+Bindung an die gültige Zielbindung §1a); Ort und Zeitpunkt bestimmt der owning Pfad von #32 nach Ownerentscheid.
 
 Bestehender Abschlussvertrag: [R1-Trial-Plan §8 (Beobachtungskriterien), §9 und Nachtrag 2026-12-05](../tasks/r1-sensor-display-and-control-trial-plan.md#nachtrag-2026-12-05--ownerentscheid-zum-scopeabschluss-von-pr-221)
 (Zuordnung des offenen Umfangs). Es werden keine zusätzlichen Grenzwerte, Prüfverfahren oder
@@ -203,7 +227,7 @@ Messkampagnen eingeführt; Felder ohne vorliegenden externen Nachweis bleiben of
 |---|---|
 | Sitzung(en), Datum, ausführende Person (extern) | – |
 | geflashter App-Hash (extern gelesen) | – |
-| Übereinstimmung mit §1 | – |
+| Übereinstimmung mit der gültigen Zielbindung (§1a; derzeit `UNBOUND`); Evidence zum historischen Image (§1) getrennt geführt | – |
 | Aufzeichnung/Fotos/Protokolle (Ablage, SHA-256) | – |
 
 **Kriterien:** K1–K8 gemäss §3, Ebenen (a)/(b)/(c) getrennt; alle `NOT_RUN`. `C1_TECHNICAL_EVIDENCE` `NOT_RUN`.
@@ -242,10 +266,70 @@ Messkampagnen eingeführt; Felder ohne vorliegenden externen Nachweis bleiben of
 ## 8. Auswertungsjournal (fortlaufend)
 
 Eintrag je Eingang externer Evidence oder Entscheidung; keine Vorabeinträge. Ebenen: (a) berechnet,
-(b) digital, (c) extern. Evidence ohne Bindung an den Hash aus §1 wird `NOT_BOUND` geführt.
+(b) digital, (c) extern. Evidence ohne Bindung an die gültige Zielbindung (§1a) wird `NOT_BOUND` geführt; Evidence zum historischen Image (§1) wird als historisch ausgewiesen.
 
 | Nr. | Datum/Zeit | Eingang oder Entscheidung | Quelle / Ablage, SHA-256 | Kriterium, Ebene | Bewertung / Anmerkung |
 |---|---|---|---|---|---|
 | J0 | 2026-12-07 | Prüfung der Firmware, Bindung und G-P1-Übersicht (§1, §5); keine externe Evidence | lokaler Build, `SHA256SUMS.txt` | – | Voraussetzungen offen; Flash und Test erst auf Meldung des Owners „bereit“ |
 | J1 | 2026-12-07 | Owner meldet „bereit“, bedient selbst und gibt alles frei und bestätigt; Auftrag: nur Entscheidungsgrundlage für die fehlenden C1-Parameter (G-P1 als C1-Teilumfang in PR #224, #35 bleibt für die Produktparametrierung); Prüfstand lesend: FT232 A05B06CL an `/dev/ttyUSB0`, Artefakt-Hashes OK | [R1_C1_GP1_DECISION_BASIS.md](R1_C1_GP1_DECISION_BASIS.md) | – | Werte E1–E4 weiter offen, `G-T`/`G-C1` weiter `NOT_GRANTED`, kein Flash, keine Parametrierung, `C1=NOT_RUN` |
 | J2 | 2026-12-07 | Ownerentscheid „PR #224 – Scopeabschluss und Weiterplanung #35“: C1-Funktionsnachweis aus dem PR-Abschluss ausgegliedert, offener Restumfang von #32; Paket, Diagnose, digitale Nachweise und G-P1-Entscheidungsgrundlage bleiben als Vorbereitung erhalten | Owner-Auftragsdatei | – | `C1=NOT_RUN`, `ACTUATOR_RELEASE=NO`, `G-P1`/`G-T`/`G-C1` weiter `NOT_GRANTED`; kein Flash, keine Parametrierung, kein neuer Build |
+
+## 9. Gemeinsame Evidenzzuordnung #32/#33
+
+Gemeinsame Referenz für die offenen Hardwarenachweise von #32 und #33 (PR #229, [Plan Rev. 2](../tasks/issue-32-33-joint-commissioning-evidence-plan.md) §3–§4, §8). Dieser Abschnitt enthält **keine
+Kriterientexte**, nur Kennung, Quellverweis und Zuordnung; die normativen Quellen bleiben [R1-Trial-Plan §7–§9](../tasks/r1-sensor-display-and-control-trial-plan.md), [ACCEPTANCE_TESTS](../ACCEPTANCE_TESTS.md),
+[#33-Plan](../tasks/issue-33-bts7960-hbridge-plan.md). Anrechnung ist **kriterienspezifisch**: ein Nachweis, der beide Issues betrifft, wird je Issue gegen dessen Kriterium bewertet; ein stromloser C1-Nachweis
+ersetzt keinen bestromten Nachweis. Nichts hier ist `PASS`, angerechnet oder freigegeben; `G-P1`, `G-T`, `G-C1`, `G-P2`, `G-C2` `NOT_GRANTED`, `C1=NOT_RUN`, `C2=BLOCKED`, `ACTUATOR_RELEASE=NO`.
+Ebenen: (a) berechnet, (b) digital/Host, (c) real extern.
+
+### 9.1 C1-Kriterien
+
+| ID | Herkunft | Status / tatsächliche Abdeckung | Verbleibende Lücke | owning (Mit-Konsument) |
+|---|---|---|---|---|
+| K1 | Trial-Plan §6/§8 | (b) SIM-R1-S2, SIM-R1-S3-S5 | (c) tatsächlicher Parameterstand, Parameterprotokoll §5.4 | #32 (#35 bestätigt G-P1-Stand) |
+| K2 | Trial-Plan §8 | (b) SIM-218-01; (a) nur `drv=unconfirmed` | (c) nur über K3–K5 | #32 (#33 über `HW-33-05`) |
+| K3 | Trial-Plan §8 | (b) SIM-218-01; real nur Einzelkanal `HW-32-04` (`PASS`, nicht wiederholen) | (c) Innenlüfter im Regelablauf | #32 |
+| K4 | Trial-Plan §8 | (b) SIM-218-01; real nur Einzelkanal `HW-32-05` (`PASS`, nicht wiederholen) | (c) Außenlüfter im Regelablauf | #32 |
+| K5 | Trial-Plan §8/§9 | (b) SIM-218-01; V2-Integrationstests F1/F3 (`test_v2_p1`, `test_v2_p3`; Host/Mock) | (c) Beginn/Ende des Nachlaufs bei Stop; **Abschlusskriterium #32** | #32 (#33: Nachlauf bei Sicherheitsabschaltung, `HW-33-04`) |
+| K6 | Trial-Plan §8, **verpflichtend** | (b) SIM-218-02, SIM-R1-S3-S5; #190-Sensorverlust auf Sensorebene | (c) fail-closed bei Sensorverlust im Regelablauf | #32 (#33: „Sensorentfernung“ in `HW-33-04`) |
+| K7 | Trial-Plan §7/§8, **verpflichtend** | (b) SIM-R1-S6; FaultCode-Anzeige/Ack digital (SIM-35-05..07) | (c) Trip, Fault `0x0601`, Verhalten nach Trip | #32 (#33: Sicherheitsabschaltung, C2-Vorbedingung (b)) |
+| K8 | §3 | **Sicherheitsvoraussetzung** des C1-Vertrags (Leistungspfad stromlos), kein Funktionskriterium; keine Anrechnung als erfüllt | (c) ausschliesslich externe Bestätigung der Fachperson | #32 |
+
+### 9.2 C2-Vorbedingungen und Gates (Trial-Plan §8)
+
+| ID | Status / Abdeckung | Verbleibende Lücke | owning |
+|---|---|---|---|
+| (a) unabhängige Schutzebene | `NOT_VERIFIED` | Sicherung, Temperatursicherung, Kühlkörper/Lüfter, Stromlosschalten: externe Bestätigung | #33 (#34) |
+| (b) Firmware-Cutoff S6 | (b) SIM-R1-S6; Grenzen nicht freigegeben | Grenzen (`G-P2`, #35) | #35 (#33) |
+| (c) manuelle Überwachung | offen | konkrete Messstelle/Trennmöglichkeit | #33 |
+| (d) Außenlüfter + Adapterinterlock | Teil 1: `HW-32-05` `PASS`; Adapterinterlock Host (SIM-33-01/-02) | Interlock-Nachweis nach Trial-Plan §8 prüfen | #33 (#32) |
+| Gates | `G-P1`, `G-T`, `G-C1`, `G-P2`, `G-C2` `NOT_GRANTED` | Ownerfreigaben, je Zielbindung | Owner |
+
+### 9.3 `HW-32-01/-02/-03` (nicht zu verwechseln mit der Wiederholung von `HW-32-04/-05`)
+
+| ID | Tatsächliche Abdeckung | Verbleibende Lücke / Einordnung | owning |
+|---|---|---|---|
+| `HW-32-01` | SSOT `ActiveHigh` für GPIO16 auf Ownerfreigabe; `HW-32-04` (OUT1, OUT4) und `HW-32-05` (OUT2) beobachten AUS→EIN→AUS; OUT3 `NOT_REQUIRED_R1`; keine Pegelmessung | Zeilenstatus bleibt `NOT_RUN`; materiell für OUT1/OUT2 funktional belegt, formal je Kanal nicht geschlossen; kein Abschlusskriterium nach Trial-Plan §9, bei der Abschlussbewertung #32 mit Status auszuweisen | #32 |
+| `HW-32-02` | historisch: Lüfter liefen bei gehaltenem EN-Reset (**FAIL**); Owner akzeptiert für R1 das Restrisiko (`OWNER_ACCEPTED_DEVIATION`, kein PASS, kein Konformitätsnachweis) ([Evidence](ISSUE32_BOOT_DIAGNOSIS_EVIDENCE.md)) | bleibt `NOT_RUN`/historisch FAIL mit akzeptierter Abweichung; kein Abschlusskriterium nach §9; Ausweis bei Abschlussbewertung #32 | #32 |
+| `HW-32-03` | Zuordnung Innen-/Außenlüfter: Ownerbeobachtung `HW-32-04/-05`; Summer `NOT_REQUIRED_R1` | Nachlauf bei Abschaltung über K5 (und K6/K7) | #32 |
+
+### 9.4 `HW-33-01` bis `-06`
+
+| ID | Tatsächliche Abdeckung | Offener Nachweis / Zuordnung | owning (Mit-Konsument) |
+|---|---|---|---|
+| `HW-33-01` | `NOT_RUN`; Funktionsindiz aus `HW-33-06` wird nicht angerechnet; Pegelmessung `NOT_REQUIRED_WAIVED`, Variantenidentifikation und reale Pulldowns damit nicht erledigt | offen; laut Trial-Plan §9 nur indirekt in C2 | #33 |
+| `HW-33-02` | `NOT_RUN`; ein Power-On-Boot im `HW-33-06`-Lauf ohne automatische Richtung; ≈ 0 V im hochohmigen Zustand ist kein Abschaltnachweis | offen; **nicht** durch C0–C2 abgedeckt, kein legitim zugeordneter Restumfang | #33 |
+| `HW-33-03` | `NOT_RUN`; Teile: Außenlüfter `HW-32-05` `PASS`, Pflichtsensoren auf Sensorebene #190 | Sicherung/Temperatursicherung/Kühlkörper offen = C2-Vorbedingung (a) | #33 |
+| `HW-33-04` | `NOT_RUN`; digital Planner-Logik (Host) | bestromt (C2) nötig; C1 stromlos deckt nur Anforderungs-/Lüfterebene (K5/K6) | #33 (#32 für Nachlauf/Sensorverlust) |
+| `HW-33-05` | `NOT_RUN`; digital: Komposition #218/#219, FaultCode-Anzeige (#227) | real: C1 für Lüfter-/Kettenebene teilweise, Peltier-Gate nur C2; Zuordnung an die #36-Restmatrix bisher **nicht erfolgt** | #33 |
+| `HW-33-06` | `PASS` (nicht wiederholen); keine Ableitung auf Last/Thermik/Abschaltsicherheit | – | #33 |
+
+`REAL_PELTIER_TEST=NOT_RUN`. Keine Umetikettierung elektrischer Fehler-/Boot-Reset-Belege.
+
+### 9.5 Abschlussbewertung je Issue (dokumentierte Kriterien, keine Freigabe, kein Abschluss)
+
+- **#32:** Abschlusskriterium laut Trial-Plan §9: nachgewiesene produktive Lüfterfunktion und Außenlüfter-Nachlauf im integrierten Regelversuch (K3–K5, Ebene (c), an die gültige Zielbindung gebunden); K1/K2 sind Voraussetzung der
+  Auswertung, K6/K7 verpflichtend, K8 Sicherheitsvoraussetzung; `HW-32-04/-05` übernommen, `HW-32-01/-02` mit Status auszuweisen (§9.3), Summer `NOT_REQUIRED_R1`. Heute alles `NOT_RUN`, #32 offen.
+- **#33:** `HW-33-06` `PASS`; offen bis das reale sichere C2-Mindestpaket belegt oder der Restumfang legitim der #36-Restmatrix zugeordnet ist (§9.4), dazu `HW-33-01..05`, C2-Vorbedingungen (a)–(d), `G-P2`/`G-C2` und **V1 als Vorgänger
+  von `G-P2`/C2** (nicht von C1; [Abhängigkeitsplan §4](../tasks/issue-35-dependency-resolution-plan.md)). Heute `C2=BLOCKED`, #33 offen.
+- Die abschliessende Liste der offenen Entscheidungen und Nachweise (O-1 bis O-12, mit Zuständigkeit und Quelle) steht im [Plan §9](../tasks/issue-32-33-joint-commissioning-evidence-plan.md).
