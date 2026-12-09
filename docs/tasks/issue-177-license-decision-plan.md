@@ -1,4 +1,4 @@
-# #177 – Projektlizenz und Distribution: Entscheidungsgrundlage (Plan, Revision 3)
+# #177 – Projektlizenz und Distribution: Entscheidungsgrundlage (Plan, Revision 4)
 
 Status: **zur Ownerprüfung vorgelegt, nicht entschieden.** Basis `main`
 `8f29a8bcd8e4d019d7468823e19456f7f7ce5923`. Dieses Dokument wählt keine
@@ -15,7 +15,24 @@ mit `U-n` markiert (§11) und nicht ausgelegt.
 MPL-Empfehlung aus Revision 1. **Revision 3 (Fix Verification)** korrigiert die
 Vergleichsmatrix §5, schliesst L-5 begrenzt (§6.4), dokumentiert die
 Ownerbestätigung (§7), reduziert die Ownerfragen (§12) und begrenzt die
-Evidenzaussagen zum Drittbestand (§3).
+Evidenzaussagen zum Drittbestand (§3). **Revision 4 (strategischer
+Ownerentscheid)** übernimmt D-1 bis D-5: Als Zielrichtung gilt Option C, eine
+minimal angepasste PolyForm-Noncommercial-Basis mit Quellpflicht bei Weitergabe
+und Copyleft (§6.5, §10). Die frühere Empfehlung A ist nicht mehr der aktuelle
+Default. Der Lizenztext existiert nicht und wird in diesem PR nicht verfasst.
+
+```text
+LICENSE_STRATEGY=NC_COPYLEFT_CUSTOM_POLYFORM_BASE_SELECTED
+LICENSE_TEXT=NOT_FINAL
+LICENSE_ACTIVATION=NOT_AUTHORIZED
+R1_RELEASE_LICENSE_GATE=OPEN
+```
+
+Der Owner möchte die Strategie ohne verpflichtende externe juristische Prüfung
+weiterverfolgen. Das ersetzt keine Prüfung des konkreten Entwurfs, der
+verfügbaren Rechte und der Drittanbieterkompatibilität. Eine fachjuristische
+Validierung liegt **nicht** vor; die rechtliche Unsicherheit bleibt bestehen
+(§11, U-12 bis U-14).
 
 Priorität: #32 bleibt der kritische Pfad. #177 ist ein eigenständiges
 Veröffentlichungsgate und kein Vorgänger von C1.
@@ -33,7 +50,10 @@ Veröffentlichungsgate und kein Vorgänger von C1.
   untersucht. Sie werden erst bei einer späteren Auswahl wieder relevant
   (Lizenzgate je Komponenten-PR, Review-Register Abschnitt „Noch
   erforderliche Prüfung“).
-- Keine Sonderlizenz und keine Zusatzklausel.
+- Keine Sonderlizenz und keine Zusatzklausel **in der bisherigen
+  Untersuchung (Rev. 1 bis 3)**. Für die spätere Entwurfsphase ersetzt der
+  Ownerentscheid D-1 diese Grenze gezielt (§6.5). In diesem PR wird weiterhin
+  **kein operativer Lizenztext** verfasst.
 - Kein Build, keine Buildkampagne. Fehlende Evidenz wird als Lücke benannt
   (§3.6).
 
@@ -56,6 +76,9 @@ Verwendet werden die Quellen aus #177. Die zitierten Stellen wurden am
 | Q-AFPL | [SPDX Aladdin](https://spdx.org/licenses/Aladdin.html) | §0, §1, §2(a) bis (c) |
 | Q-ETH | [ETH Non-Commercial Software Licensing](https://transfer.ethz.ch/researchers/noncommercial.html) | Seite gelesen, Lizenzvolltext nicht |
 | Q-ASL | [Academic Software License (GAP)](https://github.com/libAtoms/GAP/blob/master/LICENSE.md) | Präambel, §2, §3, §13(a) |
+| Q-PFNL | [PolyForm `LICENSE.md` und README (Tag 1.0.0)](https://github.com/polyformproject/polyform-licenses/blob/1.0.0/README.md#license) | Wortlaut zu Änderungen am Lizenztext: „If you make changes to a PolyForm license, you must remove all mention of "PolyForm" and polyformproject.org, as well.“ Weitere Bedingungen sind dort nicht genannt |
+| Q-ECOS | [eCosPro Non-Commercial Public License 1.0 (April 2018)](https://www.ecoscentric.com/licensing/ecospro-nc-public-license-1_0.shtml) | Abgerufen am 2026-12-09, nur als Referenz: §2 „Non-Commercial“, §3.1, §3.2.d/e, §4.1, §4.2, §7, §9.1; Anhang A und B. Kein Übernahmetext |
+| Q-MAME | historische MAME-Lizenz | Vom Owner genannt, **nicht gelesen**; keine Aussage dazu in diesem Plan |
 | Q-MOZ | [Mozilla Distribution Policy](https://www.mozilla.org/en-US/foundation/trademarks/distribution-policy/) | Unaltered Software Distribution, Modified Versions; Markenleitlinien nicht gelesen |
 | Q-DCO | [Developer Certificate of Origin 1.1](https://developercertificate.org/) | Punkte (a) bis (d) |
 | Q-IGE | [IGE Marken-FAQ](https://www.ige.ch/en/protecting-your-ip/trade-marks/faqs) | Eintragung, Schutzdauer; zur Hälfte wörtlich gelesen |
@@ -270,7 +293,7 @@ Primärtext (Q-AFPL, Q-ETH, Q-ASL). Eine Marktübersicht ist nicht beabsichtigt.
 
 | Kandidat | Z-1 (private Nutzung, Änderung) | Z-2 (Quellzugang) | Z-3 (kommerziell nur mit Zustimmung) | Befund |
 |---|---|---|---|---|
-| Aladdin Free Public License (SPDX `Aladdin`) | ja: „Functional use (running) of the Program is not restricted“ (§2(b)); Änderung erlaubt (§1(b)) | ja: jedes weitergegebene Werk als Ganzes unter derselben Lizenz, mit vollständiger maschinenlesbarer Quelle (§2(c)) | **teilweise**: Nutzung ist nicht beschränkt, also auch kommerzielle Nutzung. Beschränkt ist nur die entgeltliche Weitergabe durch kommerzielle Organisationen (§2(a)) | Textbezug auf „Aladdin Ghostscript“ (§0). Für ein anderes Programm wäre eine Textanpassung nötig, damit Sonderlösung. Schliesst den Verkauf von Geräten durch Dritte teilweise aus, nicht aber die kommerzielle Nutzung |
+| Aladdin Free Public License (SPDX `Aladdin`) | ja: „Functional use (running) of the Program is not restricted“ (§2(b)); Änderung erlaubt (§1(b)) | ja: jedes weitergegebene Werk als Ganzes unter derselben Lizenz, mit vollständiger maschinenlesbarer Quelle (§2(c)) | **teilweise**: Nutzung ist nicht beschränkt, also auch kommerzielle Nutzung. Beschränkt ist nur die entgeltliche Weitergabe durch kommerzielle Organisationen (§2(a)) | Textbezug auf „Aladdin Ghostscript“ (§0). Für ein anderes Programm wäre eine Textanpassung nötig; Anpassungen von Projektbezeichnung oder Rechtsordnung machen sie nicht automatisch zur Sonderlizenz, der Ausschlussgrund bleibt aber die nicht beschränkte kommerzielle Nutzung. Schliesst den Verkauf von Geräten durch Dritte teilweise aus, nicht aber die kommerzielle Nutzung |
 | ETH Non-Commercial No-Distribution Licence | **nein**: eigene Forschung und Lehre, Hobbynutzung nicht genannt | **nein**: Weitergabe ausgeschlossen; Quellpflicht nicht angesprochen | ja | Weitergabe nur über eine Anpassung durch ETH, also Sonderlösung. Volltext der Lizenz nicht gelesen, nur die ETH-Seite |
 | Academic Software License (GAP-Repository, v1.0) | **nein**: nur akademische, nicht gewinnorientierte Nutzung an Bildungs-, gemeinnützigen oder staatlichen Einrichtungen (§13(a)) | ja: gegenseitige Lizenzierung (§2) und Quelle bei Weitergabe (§3) | ja: Kommerzielle Nutzung braucht eine kommerzielle Lizenz (§13(a)) | Hobbynutzung nicht abgedeckt. Standardstatus ausserhalb des GAP-Projekts nicht belegt. Eigene Aussage: nicht kompatibel mit Copyleft-Lizenzen |
 
@@ -280,27 +303,75 @@ Das heisst nicht, dass Nichtkommerziell und Quellpflicht grundsätzlich nicht
 kombinierbar wären: Die Academic Software License verbindet beides, deckt aber
 die Hobbynutzung nicht ab, und die AFPL verbindet Quellpflicht mit einer
 Weitergabebeschränkung, aber ohne Beschränkung der kommerziellen Nutzung.
-PolyForm NC bleibt der plausible Default, wenn freiwillige Rückführung genügt.
-Eine selbst formulierte Kombination wäre eine Sonderlizenz und ist
-ausgeschlossen. L-5 ist damit in diesem Umfang geschlossen.
+Der Owner hat sich inzwischen für die angepasste Kombination entschieden
+(§6.5, Option C). L-5 ist in diesem Umfang geschlossen; eine weitere allgemeine
+Kandidatensuche findet nicht statt.
 
-### 6.5 Zielkonflikt und Entscheidungsalternativen
+### 6.5 Zielkonflikt und Ownerentscheid D-1 (Revision 4)
 
 Z-3 und ein durchsetzbarer Quellzugang (Z-2) lassen sich mit den geprüften
-Standardlizenzen nicht gemeinsam und unverändert erreichen. Der Owner
-entscheidet (Frage D-1, §12):
+Standardlizenzen nicht gemeinsam und unverändert erreichen. Der Owner hat
+entschieden (D-1):
 
-| Option | Inhalt | Verhältnis zu den Zielen |
-|---|---|---|
-| **A** | PolyForm-NC-1.0.0 unverändert. Quellweitergabe und Rückführung werden **erbeten und ausdrücklich erwünscht**, aber nicht verlangt. Kommerzielle Nutzung nur per Einzelzustimmung | Z-1 und Z-3 erfüllt, Z-2 freiwillig |
-| **B** | Gewöhnliches Copyleft (MPL-2.0 oder GPL-3.0) ohne Nichtkommerziell-Bezug. Ein Owner mit allen nötigen Rechten kann zusätzlich eine kommerzielle Zweitlizenz anbieten. **Das verbietet die kommerzielle Nutzung unter der offenen Lizenz nicht**; Z-3 ist damit aufgegeben | Z-1 und Z-2 erfüllt, Z-3 nicht |
-| **C** | Anpassung oder Neufassung einer Lizenz mit Nichtkommerziell-Bezug **und** Quellpflicht, etwa auf Basis von AFPL oder ASL, nur nach juristischer Prüfung. Eine Standardlizenz mit Zusatzklausel gilt nicht mehr als unveränderte Standardlizenz und darf nicht so bezeichnet werden | Z-1 bis Z-3 angestrebt, Rechtsrisiko und Pflegeaufwand hoch; nicht Teil dieses PR |
+| Option | Inhalt | Verhältnis zu den Zielen | Stand |
+|---|---|---|---|
+| A | PolyForm-NC-1.0.0 unverändert, Quellweitergabe nur erbeten | Z-1 und Z-3 erfüllt, Z-2 freiwillig | **nicht mehr Default** |
+| B | Gewöhnliches Copyleft (MPL-2.0 oder GPL-3.0) ohne Nichtkommerziell-Bezug; eine kommerzielle Zweitlizenz verbietet die kommerzielle Nutzung unter der offenen Lizenz nicht | Z-1 und Z-2 erfüllt, Z-3 aufgegeben | nicht gewählt |
+| **C** | Minimal angepasste PolyForm-Noncommercial-1.0.0-Basis mit Quellpflicht bei Weitergabe und Copyleft für erfasste Projektsoftware und daraus abgeleitete Bestandteile | Z-1 bis Z-3 angestrebt | **vom Owner als strategische Zielrichtung akzeptiert** |
 
-**Empfehlung: Option A**, weil Z-3 das Geschäftsmodell trägt und freiwillige
-Rückführung laut Ownerbestätigung ausreicht. Der Preis: Dritte dürfen
-nichtkommerziell geänderte Fassungen ohne Quellen weitergeben, und das Projekt
-ist nicht Open Source. Soll Z-2 verbindlich sein, ist Option B der
-Standardweg mit Verlust von Z-3.
+Arbeitstitel: `ManuEngineer Noncommercial Copyleft License 1.0`. Das ist weder
+ein finaler Lizenzname noch ein SPDX-Standard-Identifier. Das Ergebnis ist
+**source-available, nicht Open Source** (OSD-Kriterien 5 und 6).
+
+**Zwingende Anforderungen (Ownervorgabe):**
+
+- kostenlose private und Hobbynutzung; private Änderung ohne Publikationspflicht;
+- nichtkommerzielle Weitergabe erlaubt;
+- bei Weitergabe geänderter Firmware verpflichtende Bereitstellung der
+  passenden Quellen;
+- kommerzielle Nutzung, auch intern in Unternehmen und bei kommerziellem
+  Vertrieb, nur nach gesonderter Zustimmung;
+- Rückführung ins Hauptprojekt und Veröffentlichung rein privater Änderungen
+  sind erwünscht, nicht verpflichtend;
+- Rechte Dritter bleiben unverändert; keine Netzwerknutzung als zusätzlicher
+  Copyleft-Auslöser.
+
+**Im späteren Entwurf eindeutig zu spezifizieren** (jetzt nicht entschieden):
+Copyleft-Reichweite; Quellumfang einschliesslich notwendiger Buildgrundlagen;
+Auslöser bei Source-, Binary- und Geräteweitergabe; Empfängerzugang;
+Weiterlizenzierung; Abgrenzung unabhängiger Drittkomponenten; Abgrenzung
+kommerzieller Zwecke; Organisationsnutzung. Die weite Organisationsausnahme
+der PolyForm-Basis (§6.2) wird **nicht automatisch übernommen**.
+
+**Referenzmodelle (begrenzt, nicht zur Übernahme):**
+
+- **eCosPro NC Public License 1.0** (Q-ECOS) ist ein herstellerspezifisches
+  Embedded-Referenzmodell mit ähnlicher Zielstruktur: Nutzung, Kopie und
+  Weitergabe nur für „Non-Commercial purposes“ (§3.1); kommerzielle Nutzung nur
+  über eine separate Commercial License des Lizenzgebers (Anhang A); bei
+  Weitergabe von Derivaten Bereitstellung der maschinenlesbaren korrespondierenden
+  Software (§4.2); Fremdsoftware wird durch Linken oder Aufrufen nicht
+  automatisch erfasst (§3.2.d/e). Auffällig sind ihre weite Auslegung von
+  „commercial advantage“ inklusive interner Firmennutzung (Anhang B,
+  Beispiel 3) und der fehlende Umgang mit Code unter anderen Open-Source-Lizenzen.
+  Eine Privat- oder Hobbyklausel fehlt im Text. Ob sich ihr Modell auf dieses
+  Projekt übertragen lässt, ist offen (U-13).
+- **Historische MAME-Lizenz:** vom Owner genannt, nicht gelesen. Keine
+  Aussage, keine neue breite Recherche.
+
+**Änderungsregel der Basis (Q-PFNL):** PolyForm erlaubt Änderungen am
+Lizenztext, verlangt dabei aber die Entfernung aller Erwähnungen von „PolyForm“
+und polyformproject.org **aus der geänderten Lizenz**. Der Quellenbezug steht
+daher nur in diesem Entscheidungsdokument, nicht im späteren geänderten
+Lizenztext. Weitere Bedingungen nennt der Quelltext nicht; Wirksamkeit und
+Kompatibilität sind nicht geklärt.
+
+**Verbleibendes Risiko:** Die rechtliche Wirksamkeit einer angepassten Lizenz,
+die Passung der Quellpflicht zu Drittkomponenten und die Durchsetzbarkeit sind
+**nicht validiert** (U-12 bis U-14). Option A bleibt als Rückfall (Lizenz
+unverändert, Quellweitergabe freiwillig) und Option B als Standardweg bei
+verpflichtendem Quellzugang ohne Z-3 dokumentiert. Eine spätere Lizenzvergabe
+bleibt gesonderter Ownerentscheid.
 
 ## 7. Ownerbestätigte Zielrichtung (aktuelles Gespräch)
 
@@ -313,8 +384,18 @@ Aus dem Ownerauftrag vom 2026-12-09 übernommen und **nicht erneut abgefragt**:
 | F-8 (Beiträge) | freiwillige Beiträge, Issues, PRs und Rückführung ausdrücklich erwünscht |
 | F-11 und Brandinggrundrichtung | Offizielle Hobbynutzung mit Branding erlaubt. Öffentlich verbreitete geänderte Versionen neutral gebrandet, sachliche Herkunftsnennung erlaubt. Eigenständige Verwertung der Logos ausgeschlossen |
 
-Das ist **keine** Zustimmung zu den Einzelheiten von E-2 und E-3 (§8.2).
 Drittanbieterrechte bleiben unverändert (Z-4).
+
+Revision 4 ergänzt (Ownerauftrag Rev. 4):
+
+| Punkt | Zielentscheid |
+|---|---|
+| D-1 | Option C als strategische Zielrichtung (§6.5); Text nicht final |
+| D-2 | Kommerzielle Genehmigung schriftlich im Einzelfall; keine technische Lizenzkontrolle, kein Lizenzserver |
+| D-3 | E-2 und E-3 bestätigt (§8.2) |
+| D-4 | D-4B **bevorzugt, nicht final** (§9.1) |
+| D-5 | `references/` als Entwicklungshilfe auslagerbar; Auslagerung bevorzugter Folgeschritt (§9.3) |
+| Dokumentation | CC BY-NC-SA 4.0 bleibt Vorschlag bis ausdrückliche Ownerbestätigung |
 
 ## 8. Branding (Name, Logo, Assets)
 
@@ -335,8 +416,13 @@ Drittanbieterrechte bleiben unverändert (Z-4).
 | E-4 Öffentlich weitergegebene geänderte Fassungen | **bestätigt** (neutral, Herkunftsnennung erlaubt) | neutrales Branding; sachliche Herkunftsnennung („basiert auf …“); alle Copyright- und Lizenzhinweise bleiben |
 | E-5 Eigenständige Weitergabe oder Verwertung der Logos, Verwendung als eigene Produktmarke | **bestätigt** | nicht erlaubt |
 | E-6 Kommerzielle Produkte | durch Z-3 abgedeckt | nur mit Zustimmung, inklusive Branding |
-| **E-2 Private Modifikation** | **offen** | Logo darf auf dem eigenen Gerät bleiben, solange nichts weitergegeben wird. Bei Weitergabe gilt E-4 |
-| **E-3 Weitergabe unveränderter offizieller Images** | **offen** | nichtkommerziell und unverändert erlaubt. Eine Gebühren- oder Aktualitätsauflage nach dem Mozilla-Vorbild wird nicht übernommen. Q-MOZ dient nur als Vergleich (unveränderte Weitergabe ohne Genehmigung, Genehmigungspflicht für Änderungen) |
+| E-2 Private Modifikation | **bestätigt (D-3)** | Logo darf auf dem eigenen Gerät bleiben, solange nichts weitergegeben wird. Bei Weitergabe gilt E-4 |
+| E-3 Weitergabe unveränderter offizieller Images | **bestätigt (D-3)** | nichtkommerziell und unverändert erlaubt. Eine Gebühren- oder Aktualitätsauflage nach dem Mozilla-Vorbild wird nicht übernommen. Q-MOZ dient nur als Vergleich (unveränderte Weitergabe ohne Genehmigung, Genehmigungspflicht für Änderungen) |
+
+Bestehende Rechte am Branding bleiben beim Rechteinhaber; es gibt keine
+Übertragung und keine allgemeine Markenfreigabe. Regeln für Quellforks und für
+notwendige Brandingassets werden im späteren Entwurf widerspruchsfrei
+konkretisiert. Neutrales Branding wird jetzt nicht implementiert.
 
 ### 8.3 Eignung des bestehenden Buildzeit-Brandingpfads (nur geprüft)
 
@@ -355,14 +441,17 @@ Drittanbieterrechte bleiben unverändert (Z-4).
 ### 9.1 Beiträge und Inbound-Rechte
 
 - Beitragspfad (Issues, PRs) ist niederschwellig, keine Pflicht zur Einsendung privater Änderungen.
-- Vor Annahme eines **fremden Codebeitrags** entscheidet der Owner den einfachen
-  Rechtepunkt D-4: Der Beitrag ist für Owner und Community nichtkommerziell
-  nutzbar, in der Projektlizenz weitergebbar. Eine kommerzielle Relizenzierung
-  fremder Beiträge wird **nicht unterstellt**. Eine kommerzielle Zustimmung nach
-  Z-3 erfasst daher nur Eigen-Code und Beiträge, deren Urheber ihr zugestimmt haben.
+- **D-4B ist die bevorzugte Richtung (nicht final):** Vor Annahme relevanter
+  fremder Codebeiträge werden ausdrücklich ausreichende kommerzielle Nutzungs-
+  und Relizenzierungsrechte eingeholt, **ohne** Übertragung des Urheberrechts
+  und ohne vorsorgliche CLA-Infrastruktur. Die konkrete Vereinbarung bleibt
+  offen. Die allgemeine Ownerzustimmung gilt nicht als eindeutige D-4B-Freigabe.
+  Bis dahin wird eine kommerzielle Relizenzierung fremder Beiträge **nicht
+  unterstellt**; eine kommerzielle Zustimmung nach Z-3 erfasst nur Eigen-Code
+  und Beiträge, deren Urheber ihr zugestimmt haben.
 - **Keine vorsorgliche CLA-Infrastruktur.** Der DCO ist eine Bestätigung des
   Beitragenden, keine Rechteübertragung (Q-DCO (a) bis (d)), und verweist auf eine
-  „open source license“. Seine Passung zu PolyForm NC ist offen (U-10). Er wird
+  „open source license“. Seine Passung zu einer angepassten NC-Copyleft-Lizenz ist offen (U-10). Er wird
   erst bei konkretem Bedarf geprüft.
 - **Alleinige Rechteinhaberschaft wird nicht unterstellt.** Der Owner entscheidet
   über die von ihm selbst verfassten Teile. Drittkomponenten bleiben an ihre
@@ -380,14 +469,15 @@ Drittanbieterrechte bleiben unverändert (Z-4).
 - **Eigene Hardwareunterlagen:** nicht lizenziert; Entscheid erst bei deren
   Erstpublikation (L-6). Kein Gate für die R1-Software.
 - **Fremdinhalte** (Drittkomponenten): immer ausgenommen. `references/` siehe §9.3.
-- **Device-Platform (#176):** Unter Option A dürfen Dritte die Plattform nicht
-  kommerziell weiterverwenden. Eigene Wiederverwendung des selbst verfassten Codes
+- **Device-Platform (#176):** Unter der Zielrichtung Option C dürfen Dritte die
+  Plattform nicht kommerziell weiterverwenden. #176 bleibt separater Entscheid
+  bei tatsächlicher Auslagerung. Eigene Wiederverwendung des selbst verfassten Codes
   ist möglich, nicht aber unbesehen für Fremdbeiträge und Drittkomponenten. Eine
   getrennte Lizenz der ausgelagerten Plattform bleibt späterer Entscheid.
 - **Distribution:** Hinweise der Drittkomponenten (§3.2, §3.3) liegen bei Source,
   Binary und Gerät bei, soweit sie für den tatsächlichen Distributionsumfang
-  gelten (§3.6). Bei Option A zusätzlich der PolyForm-Text oder dessen URL und
-  „Required Notice“-Zeilen.
+  gelten (§3.6). Zusätzlich der Text der Projektlizenz (nach Entwurf) und die
+  quellenbezogenen Pflichten bei Weitergabe geänderter Firmware.
 
 ### 9.3 Fremdreferenzen in `references/` (eigenes Rechteproblem)
 
@@ -395,44 +485,56 @@ Die öffentliche Weitergabe der 13 Dateien (Hersteller- und Lieferantendatenblä
 LCDWiki-Archiv, Altium-Bibliothek) ist ein **aktuelles Rechteproblem** und keine
 Präferenzfrage. Ob eine Berechtigung zur Weitergabe besteht, ist nicht belegt
 (U-8). Weder eine pauschale Freigabe noch eine Löschung oder Historienänderung
-ist Teil dieses PR. Vorschlag: gesonderte Einzelprüfung je Datei in einem
-eigenen Schritt (D-5); bis dahin Ausnahme von der Projektlizenz.
+ist Teil dieses PR. Ownerentscheid D-5: Der Owner braucht `references/` nur als
+Entwicklungshilfe und ist bereit, die Dateien aus dem Repository zu entfernen.
+**Bevorzugter Folgeschritt ist die Auslagerung**, technische Referenzen bleiben
+erhalten. Historische Weitergaberechte (bereits erfolgte öffentliche Weitergabe)
+werden gesondert beurteilt. In diesem PR gibt es keine Löschung, keine Änderung
+der Git-Historie und keine pauschale Rechtefreigabe; bis dahin gilt die Ausnahme
+von der Projektlizenz.
 
-## 10. Empfehlung
+## 10. Zielrichtung und Empfehlung (Revision 4)
 
-**Option A:** Software unter **PolyForm-Noncommercial-1.0.0 unverändert**
-(SPDX `PolyForm-Noncommercial-1.0.0`, Q-SPDX), als source-available und nicht als
-Open Source bezeichnet. Quellweitergabe und Rückführung ausdrücklich erwünscht,
-nicht verlangt. Kommerzielle Nutzung nur nach separater Zustimmung. Dokumentation
-CC BY-NC-SA 4.0, Hardware offen bis Erstpublikation, Branding und Marke nach §8,
+**Strategische Zielrichtung (Ownerentscheid D-1): Option C.** Software unter
+einer minimal angepassten PolyForm-Noncommercial-1.0.0-Basis mit Quellpflicht
+bei Weitergabe und Copyleft für erfasste Projektsoftware und daraus abgeleitete
+Bestandteile, Arbeitstitel `ManuEngineer Noncommercial Copyleft License 1.0`
+(§6.5). source-available, nicht Open Source. Kommerzielle Nutzung nur nach
+schriftlicher Einzelzustimmung (D-2). Dokumentation CC BY-NC-SA 4.0 als
+Vorschlag, Hardware offen bis Erstpublikation, Branding und Marke nach §8,
 Beiträge nach §9.1.
 
-Vorteile: erfüllt Z-1 und Z-3 mit einem Standardtext, ohne Sonderlizenz,
-Lizenzserver oder Editionen; Patentgrant enthalten; die Lizenz schränkt die
-Rechte an Drittkomponenten nicht ein, deren Bedingungen unverändert gelten.
+Vorteile: erfüllt Z-1 bis Z-3 in der Zielstruktur ohne Lizenzserver und
+Editionen; Quellzugang für Empfänger geänderter Firmware wird durchsetzbar; die
+Rechte an Drittkomponenten bleiben unberührt.
 
 Nachteile und Risiken:
 
-- Z-2 nicht durchsetzbar.
-- Nicht Open Source: Community und Ökosystem können zurückhaltender sein.
-- „Commercial“ ist undefiniert (U-9); Kleinserien oder Selbstkostenweitergabe sind Grenzfälle.
-- Organisationen (Bildung, Wohltätigkeit, Behörden) sind unabhängig von der Finanzierung erlaubt.
-- DCO passt nicht wörtlich (U-10).
-- Einzelzustimmungen sind Ownerpflege.
+- Es existiert **kein Lizenztext**; Entwurf, Wirksamkeit und Auslegung sind
+  nicht validiert, eine fachjuristische Prüfung liegt nicht vor (U-12).
+- Eine eigene Lizenz erhöht Pflegeaufwand und Rechtsunsicherheit gegenüber einer
+  Standardlizenz; Community und Ökosystem können zurückhaltend sein.
+- Quellpflicht und Copyleft-Reichweite gegenüber Drittkomponenten und
+  Binär-Blobs sind nicht geklärt (U-13).
+- „Commercial“ ist in der Basis undefiniert und muss im Entwurf abgegrenzt
+  werden (U-9); die weite Organisationsausnahme wird nicht automatisch übernommen.
+- Das Entfernen aller PolyForm-Verweise ist Pflicht der Basis (Q-PFNL).
+- DCO passt nicht wörtlich (U-10); Einzelzustimmungen sind Ownerpflege.
 
-Wann die Empfehlung kippt: Ist durchsetzbarer Quellzugang unverzichtbar, ist
-Option B der Standardweg mit Verlust von Z-3. Option C nur nach Rechtsprüfung.
+Rückfälle: Option A (unveränderte Basis, freiwillige Quellweitergabe) bei
+Scheitern des Entwurfs; Option B nur bei Verzicht auf Z-3.
 
 Die strategische Entscheidung darf auf dem **vorläufigen Bestand** getroffen
-werden. Das R1-Lizenzgate wird erst bewertet, wenn die für das gewählte Modell
-und das konkrete Artefakt relevanten Rechte- und Kompatibilitätslücken (§3.6)
-geklärt sind. Eine finale Kompatibilitätsaussage liegt **nicht** vor.
+werden. Das R1-Lizenzgate bleibt **OPEN** und wird erst bewertet, wenn die für
+Modell und Artefakt relevanten Rechte- und Kompatibilitätslücken (§3.6)
+geklärt und ein konkreter Lizenzentwurf vorliegt. Eine finale
+Kompatibilitätsaussage liegt **nicht** vor.
 
 ## 11. Rechts- und Kompatibilitätsunsicherheiten (nicht ausgelegt)
 
 | ID | Punkt | Betrifft |
 |---|---|---|
-| U-1 | Ob die binären ESP-IDF-Bibliotheken `esp_wifi`, `esp_phy`, `esp_coex` „System Libraries“ nach GPLv3 §1 sind | nur GPL-3.0 (Option B) |
+| U-1 | Ob die binären ESP-IDF-Bibliotheken `esp_wifi`, `esp_phy`, `esp_coex` „System Libraries“ nach GPLv3 §1 sind | nur GPL-3.0 (Option B, nicht gewählt) |
 | U-2 | GPL-3.0 §6 Installation Information: Voraussetzungen sind User Product und Übertragung von Besitz und Nutzungsrecht; Querbezug zu Secure Boot und Flash-Verschlüsselung | nur GPL-3.0 |
 | U-3 | Urheberschaft und Durchsetzbarkeit bei KI-assistiert erstellten Commits | alle Modelle |
 | U-4 | Schutz eines unregistrierten Namens und Logos in der Schweiz; Wirkung einer Eintragung | Branding |
@@ -440,8 +542,11 @@ geklärt sind. Eine finale Kompatibilitätsaussage liegt **nicht** vor.
 | U-6 | Eignung von CC BY-NC-SA 4.0 für Dokumentation; CC-FAQ vom Reviewer bestätigt (keine softwaretypische Quellpflicht, Empfehlung gegen CC für Software), von mir nur teilweise wörtlich gelesen | Dokumentation |
 | U-7 | Rechtsordnung des Owners und Durchsetzbarkeit | alle |
 | U-8 | Berechtigung zur öffentlichen Weitergabe der Dateien in `references/` | Quellrepository |
-| U-9 | Abgrenzung „commercial“ im PolyForm-Text; Grenzfälle | Option A |
+| U-9 | Abgrenzung „commercial“ im PolyForm-Text; Grenzfälle; Übernahme oder Ersatz im Entwurf | Option C |
 | U-10 | Passung des DCO („open source license“) zu einer Source-available-Lizenz | Beiträge |
+| U-12 | Wirksamkeit, Auslegung und Durchsetzbarkeit einer angepassten NC-Copyleft-Lizenz; keine fachjuristische Validierung (Owner verzichtet bewusst auf eine verpflichtende externe Prüfung); Prüfung des konkreten Entwurfs bleibt erforderlich | Option C |
+| U-13 | Passung der Quellpflicht und des Copyleft zu Drittkomponenten, Binär-Blobs und Fonts; Übertragbarkeit des eCosPro-Modells (§6.5) | Option C |
+| U-14 | Bestimmtheit von Copyleft-Reichweite, Quellumfang inklusive Buildgrundlagen, Empfängerzugang und Weiterlizenzierung im Entwurf; Zusammenspiel mit Rechten Dritter und Beiträgen (§9.1) | Option C |
 | U-11 | **Geschlossen:** SPDX-Kennung `PolyForm-Noncommercial-1.0.0` bestätigt (Q-SPDX). Die SPDX-Seite zeigt ein unbeschriftetes Feld, daraus folgt keine OSI-Aussage | – |
 
 Evidenzlücken: **L-5 geschlossen** (§6.4, begrenzt auf drei Kandidaten).
@@ -449,52 +554,64 @@ Evidenzlücken: **L-5 geschlossen** (§6.4, begrenzt auf drei Kandidaten).
 weder „Community Edition“ noch Branding-Schalter noch Herkunftsnennung; das
 wurde nicht übernommen.
 
-## 12. Verbleibende Ownerfragen
+## 12. Ownerentscheide und verbleibende Punkte
 
-Die Zielentscheide aus §7 und die davon abgeleiteten Punkte (Patentgrant,
-Binary-Pflichten, getrennte Lizenzen nach Inhaltsart, Bezeichnung
-„source-available“) werden nicht abgefragt. Entscheidungsrelevant sind:
+| ID | Stand |
+|---|---|
+| D-1 | **entschieden:** Option C als Zielrichtung (§6.5); Text nicht final |
+| D-2 | **bestätigt:** schriftliche Einzelfallgenehmigung, keine technische Lizenzkontrolle |
+| D-3 | **bestätigt:** E-2 und E-3 (§8.2) |
+| D-4 | D-4B **bevorzugt, nicht final**; konkrete Vereinbarung offen (§9.1) |
+| D-5 | **bestätigt als Richtung:** Auslagerung von `references/` bevorzugter Folgeschritt, in diesem PR nicht umgesetzt (§9.3) |
+| Dokumentationslizenz | CC BY-NC-SA 4.0 bleibt Vorschlag bis ausdrückliche Ownerbestätigung |
+| F-16 | Schweizer Markeneintragung als späterer, getrennter Entscheid |
 
-| ID | Frage | Vorschlag |
-|---|---|---|
-| D-1 (F-3) | Modellentscheid: freiwillige Quellweitergabe (Option A) oder verpflichtende Quellbereitstellung (Option B, Option C nur nach Rechtsprüfung)? Unter Option A auch: weite Organisationsnutzung von PolyForm NC (F-13) akzeptiert? | Option A; Organisationsnutzung akzeptiert |
-| D-2 (F-14) | Modalität der Sondergenehmigung für kommerzielle Nutzung: Einzelfall, schriftlich, Kontaktweg. Kein Lizenzserver | Einzelfall, schriftlich |
-| D-3 (F-15) | Details E-2 (private Modifikation) und E-3 (unveränderte nichtkommerzielle Weitergabe offizieller Images) | wie §8.2 |
-| D-4 (F-17) | Rechtepunkt vor Annahme eines fremden Codebeitrags: nichtkommerzielles Nutzungsrecht für Owner und Community sichern, keine kommerzielle Relizenzierung unterstellt, keine CLA-Infrastruktur, DCO nur bei Bedarf | wie §9.1 |
-| D-5 (F-12) | Gesonderte Einzelprüfung der Weitergabeberechtigung für `references/` beauftragen? Keine Löschung, keine Historienänderung | ja, als eigener Schritt |
-| optional (F-16) | Schweizer Markeneintragung als späterer, getrennter Entscheid | später |
+Offen bleiben nur Punkte des späteren Entwurfs (§6.5, Liste zu spezifizierender
+Punkte), die konkrete D-4B-Vereinbarung und der gesonderte Ownerentscheid über
+Lizenztext und Aktivierung.
 
-## 13. Vorgeschlagener Entscheidungsblock (Entwurf, Option A)
+## 13. Entscheidungsblock (Zielrichtung, nicht aktiviert)
 
-Nur ein Entwurf. Gültig wird er erst durch ausdrückliche Übernahme.
+Der Block hält den Ownerentscheid fest. Er aktiviert nichts.
 
 ```text
-PROJECT_LICENSE_DECISION=<PROPOSED, nicht FINAL>
-SOFTWARE_LICENSE=PolyForm-Noncommercial-1.0.0 (SPDX bestätigt); source-available, nicht Open Source
-DOCUMENTATION_LICENSE=CC-BY-NC-SA-4.0 (U-6)
+LICENSE_STRATEGY=NC_COPYLEFT_CUSTOM_POLYFORM_BASE_SELECTED
+LICENSE_TEXT=NOT_FINAL (Arbeitstitel ManuEngineer Noncommercial Copyleft License 1.0, kein SPDX-Identifier)
+LICENSE_ACTIVATION=NOT_AUTHORIZED
+PROJECT_LICENSE_DECISION=PROPOSED, Zielrichtung Option C; PROJECT_LICENSE_UNDECIDED gilt weiter
+SOFTWARE_LICENSE=angepasste PolyForm-Noncommercial-Basis (Entwurf offen); source-available, nicht Open Source
+DOCUMENTATION_LICENSE=CC-BY-NC-SA-4.0 (Vorschlag bis Ownerbestätigung, U-6)
 HARDWARE_DESIGN_LICENSE=keine eigenen Unterlagen; Entscheid bei Erstpublikation
-BRANDING_POLICY=Logo und Brandingassets urheberrechtlich vorbehalten, Marken separat; Grundrichtung bestätigt (§7); E-2, E-3 offen (D-3)
-COMMERCIAL_USE=NO (nur nach separater Zustimmung des Owners, Modalität D-2)
-COPYLEFT_LEVEL=NONE
-BINARY_DISTRIBUTION_REQUIREMENTS=Drittanbieter-Notices für den tatsächlichen Distributionsumfang, PolyForm-Text oder URL und Required Notices; Quellweitergabe erwünscht, nicht verlangt
-EXTERNAL_CONTRIBUTIONS_POLICY=erwünscht; Rechtepunkt D-4 vor dem ersten fremden Codebeitrag; keine CLA-Infrastruktur
+BRANDING_POLICY=Rechte vorbehalten, keine Übertragung, keine allgemeine Markenfreigabe; E-1 bis E-5 bestätigt, E-6 durch Z-3; neutrales Branding später
+COMMERCIAL_USE=NO (nur schriftliche Einzelzustimmung des Owners, D-2)
+COPYLEFT_LEVEL=Zielrichtung; Reichweite im Entwurf zu spezifizieren
+BINARY_DISTRIBUTION_REQUIREMENTS=Drittanbieter-Notices für den tatsächlichen Distributionsumfang; Quellpflicht bei Weitergabe geänderter Firmware; Details im Entwurf
+EXTERNAL_CONTRIBUTIONS_POLICY=erwünscht; D-4B bevorzugt, nicht final; keine CLA-Infrastruktur
 RELICENSING_POLICY=nur selbst verfasste Teile; keine kommerzielle Relizenzierung fremder Beiträge unterstellt
-R1_RELEASE_LICENSE_GATE=OPEN (erst nach Klärung der für Modell und Artefakt relevanten Lücken, §3.6)
+LEGAL_VALIDATION=NOT_PERFORMED (Owner verzichtet auf verpflichtende externe Prüfung; Entwurfsprüfung bleibt erforderlich)
+R1_RELEASE_LICENSE_GATE=OPEN
 ```
 
 ## 14. Umsetzung nach dem Ownerentscheid (nicht freigegeben)
 
 Eigener Plan, nur nach ausdrücklicher Freigabe:
 
-1. Top-Level-`LICENSE`, Pfadausnahmen (`references/` bis zur Einzelprüfung,
+0. **Lizenzentwurf** auf Basis von §6.5 als eigener Plan, mit eindeutiger
+   Spezifikation der dort genannten Punkte, anschliessend Ownerentscheid über
+   Text und Aktivierung. Jetzt wird kein Text verfasst.
+1. Top-Level-`LICENSE`, Pfadausnahmen (`references/` bis zur Auslagerung,
    `assets/branding/`, generierte Logo-Dateien, Drittkomponenten),
    README-Abschnitt mit Bezeichnung „source-available“, `docs/LICENSE_STATUS.md`.
 2. Branding- und Markenregel als Dokument. Neutrales Branding als **separates,
    minimales Umsetzungsdelta**.
 3. Register korrigieren (R-1 bis R-6); L-1 bis L-3 auf den tatsächlichen
-   Distributionsumfang beziehen (§3.6).
+   Distributionsumfang beziehen (§3.6); **L-4 (Herkunft der CC0-Köpfe in
+   `spikes/`) bleibt ausdrücklich im Umfang erhalten.**
 4. Notice-Datei für Source, Binary und Gerät; konkrete Font-Hinweise (§3.3).
-5. Beitragshinweis nach §9.1; DCO oder CLA nur bei konkretem Bedarf.
-6. Danach `R1_RELEASE_LICENSE_GATE` bewerten.
+5. Beitragshinweis und D-4B-Vereinbarung nach §9.1; DCO oder CLA nur bei
+   konkretem Bedarf.
+6. `references/` auslagern (D-5, eigener Schritt, Historie gesondert beurteilt);
+   #176 separat entscheiden.
+7. Danach `R1_RELEASE_LICENSE_GATE` bewerten.
 
 Keine Produktfunktion, Safetylogik oder Architektur ändert sich durch #177.
