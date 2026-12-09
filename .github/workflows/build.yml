@@ -74,8 +74,8 @@ jobs:
       # Kanonischer ESP-IDF-Pin (siehe ESP_IDF_UPGRADE_CONTRACT.md). Einmal
       # definiert und von Cache-Schluesseln sowie der Provenienzverifikation
       # unten referenziert, statt inline dupliziert zu werden.
-      ESP_IDF_TAG: v6.1
-      ESP_IDF_COMMIT: fff9895c82d744c7237be8847347bdd1b07c6643
+      ESP_IDF_TAG: v6.1.1
+      ESP_IDF_COMMIT: 051e4c4eb20346e043cdd47bc388fde75ff8af63
 
     steps:
       - name: Repository auschecken
@@ -104,7 +104,7 @@ jobs:
           path: ${{ runner.temp }}/espressif
           key: esp-idf-tools-${{ env.ESP_IDF_COMMIT }}-py${{ steps.setup-python.outputs.python-version }}-${{ runner.os }}-${{ runner.arch }}
 
-      - name: ESP-IDF installieren (v6.1, exakter Commit)
+      - name: ESP-IDF installieren (v6.1.1, exakter Commit)
         env:
           CHECKOUT_CACHE_HIT: ${{ steps.cache-esp-idf-checkout.outputs.cache-hit }}
           TOOLS_CACHE_HIT: ${{ steps.cache-esp-idf-tools.outputs.cache-hit }}

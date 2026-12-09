@@ -12,8 +12,8 @@ keine Klassenhierarchie, kein generisches Toolchain-Framework, kein
 Dependency-Injection-Container.
 """
 
-ESP_IDF_TAG = "v6.1"
-ESP_IDF_COMMIT = "fff9895c82d744c7237be8847347bdd1b07c6643"
+ESP_IDF_TAG = "v6.1.1"
+ESP_IDF_COMMIT = "051e4c4eb20346e043cdd47bc388fde75ff8af63"
 
 PROFILES = ("bringup", "release")
 
