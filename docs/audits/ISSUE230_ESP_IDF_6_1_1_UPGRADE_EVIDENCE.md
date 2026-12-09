@@ -115,7 +115,13 @@ Neuer Test `test/esp_idf_authentication_kdf_host` (Testcode, keine Produktänder
 Das NVS-Laufzeitverhalten unter `v6.1.1` ist damit digital nicht neu belegt (die beiden NVS-Hosttests sind in dieser Umgebung für beide Versionen nicht baubar). Nach der Dateiliste des Upstream-Deltas betreffen die `nvs_flash`-Änderungen nur `nvs_api.cpp`, `nvs_flash.h` und die
 verschlüsselte Partition, kein Seiten-/Item-Format. Ein vollständiger NVS-Gerätenachweis bleibt Teil der externen Qualifikation.
 
-## 6. Nicht ausgeführt / offen
+## 6. Builder-Self-Check
+
+`bash scripts/run_pre_ready_gates.sh self-check` auf dem Implementierungs-Head (`PRE_READY_EXPECTED_HEAD` gesetzt, ESP-IDF-Umgebung `v6.1.1`, `esp-clang` `esp-21.1.3_20260408`):
+`BOARD_PROFILE_SINGLE_SOURCE=PASS`, `CLANG_FORMAT=PASS`, `CLANG_TIDY=NOT_REQUIRED`, `BUILDER_STATIC_ANALYSIS_SELF_CHECK=PASS`. Ein erster Lauf meldete `FAILED` wegen Formatierung des neuen Hosttests; nach `clang-format` korrigiert, der Hosttest danach erneut unter `v6.1.1` gebaut
+und ausgeführt (`PBKDF2_COMPATIBILITY=PASS`). Der Self-Check ersetzt weder den unabhängigen Review noch den Pre-Ready-Lauf.
+
+## 7. Nicht ausgeführt / offen
 
 - Owner-autorisierter Pre-Ready-Lauf (`scripts/run_pre_ready_and_publish.sh`) und GitHub-CI: `NOT_RUN` (CI-Pflicht nach `Ready for review`, siehe Plan §7).
 - Hardware-Smoke beider Profile (Vertrag, Bugfix-Upgrade Punkt 5), externe Beobachtung der Anmeldung (F-U3), Beurteilung der Wi-Fi-/Bootloader-Änderungen und der Bootloader-Kompatibilität beim App-only-Flash (F-U1, F-U2): ausschliesslich durch eine qualifizierte erwachsene Fachperson; `NOT_RUN`.
