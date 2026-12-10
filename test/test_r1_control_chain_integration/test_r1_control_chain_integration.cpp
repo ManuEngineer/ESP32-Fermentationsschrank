@@ -102,8 +102,9 @@ class ScriptedSource final : public device_platform::ITemperatureSource {
         failed_ = false;
     }
     void setFailed() { failed_ = true; }
+    void freezeTimestamp() { frozenTimestamp_ = time_.monotonicMillis(); }
     [[nodiscard]] device_platform::TemperatureReading read() const override {
-        const auto now = time_.monotonicMillis();
+        const auto now = frozenTimestamp_.value_or(time_.monotonicMillis());
         if (failed_) {
             return device_platform::TemperatureReading::create(
                        std::nullopt, now,
@@ -121,6 +122,7 @@ class ScriptedSource final : public device_platform::ITemperatureSource {
     const device_platform::VirtualTimeSource& time_;
     double celsius_{20.0};
     bool failed_{false};
+    std::optional<std::uint64_t> frozenTimestamp_;
 };
 
 // TEST values only.
@@ -1398,6 +1400,86 @@ void test_v2_p1_f1_publication_outage_gates_without_latch_and_reopens() {
     TEST_ASSERT_TRUE(reopened);
 }
 
+// Frozen acquisition timestamp with ongoing producer publications and ticks.
+// Synthetic values only: distinguish sample age from missing publications.
+void test_i5_frozen_sample_timestamp_closes_gate_despite_publications() {
+    Chain chain(testChainParameters());
+    v2EstablishHeating(chain);
+    chain.air.freezeTimestamp();
+    const auto frozenAt = chain.time.monotonicMillis();
+    bool gateClosed = false;
+    bool ageFailureObserved = false;
+    for (int i = 0; i < 12; ++i) {
+        chain.time.advanceMonotonicMillis(1'000U);
+        chain.application.publishRawTemperatureSamples(
+            chain.producer->readRawSamples());
+        const auto phase = chain.application.publishedProcessState()
+                               .value_or(ProcessRuntimeState{})
+                               .state;
+        const auto evidence = chain.producer->sample(phase);
+        TEST_ASSERT_TRUE(evidence.has_value());
+        TEST_ASSERT_EQUAL_UINT64(chain.time.monotonicMillis(),
+                                 evidence->evaluationMonotonicMillis);
+        TEST_ASSERT_EQUAL_UINT64(frozenAt,
+                                 chain.air.read().monotonicTimestampMs());
+        if (chain.time.monotonicMillis() - frozenAt > 10'000U) {
+            TEST_ASSERT_TRUE(evidence->air.quality ==
+                             device_platform::SensorQuality::Failed);
+            ageFailureObserved = true;
+        }
+        chain.application.publishOwningRuntimeEvidence(*evidence);
+        chain.application.update();
+        chain.assertSafeOutputs();
+        const auto observation = chain.application.actuationObservation();
+        TEST_ASSERT_TRUE(observation.has_value());
+        if (chain.time.monotonicMillis() - frozenAt == 6'000U) {
+            const auto thermal = chain.application.thermalSafetyEvaluation();
+            TEST_ASSERT_TRUE(thermal.status == ThermalSafetyStatus::Blocked);
+            TEST_ASSERT_TRUE(thermal.reason ==
+                             ThermalSafetyReason::SampleStale);
+            TEST_ASSERT_TRUE(observation->interlockPermission !=
+                             ActuatorSafetyGateStatus::Allowed);
+            TEST_ASSERT_FALSE(chain.peltierOn());
+        }
+        if (observation->interlockPermission !=
+            ActuatorSafetyGateStatus::Allowed) {
+            gateClosed = true;
+            TEST_ASSERT_FALSE(chain.peltierOn());
+        }
+        if (ageFailureObserved) {
+            TEST_ASSERT_TRUE(observation->interlockPermission !=
+                             ActuatorSafetyGateStatus::Allowed);
+            TEST_ASSERT_FALSE(chain.peltierOn());
+        }
+    }
+    TEST_ASSERT_TRUE(gateClosed);
+    TEST_ASSERT_TRUE(ageFailureObserved);
+}
+
+// Fault injection into an otherwise active host chain, not a demonstration
+// that normal production lifecycle reaches this inconsistent state.
+void test_i5_missing_runtime_state_skips_planner_with_active_mock_output() {
+    Chain chain(testChainParameters());
+    v2EstablishHeating(chain);
+    const auto commandCount = chain.peltier.commandJournal().size();
+    const auto before =
+        FermentationApplicationTestAccess::planner(chain.application)
+            .state()
+            .lastNewRequestAcceptedAtMonotonicMillis;
+    TEST_ASSERT_TRUE(before.has_value());
+    TEST_ASSERT_TRUE(chain.peltierOn());
+    FermentationApplicationTestAccess::dropRuntimeRunState(chain.application);
+    chain.time.advanceMonotonicMillis(10'000U);
+    chain.application.update();
+    TEST_ASSERT_FALSE(chain.application.actuationObservation().has_value());
+    TEST_ASSERT_TRUE(chain.peltierOn());
+    TEST_ASSERT_EQUAL_UINT(commandCount, chain.peltier.commandJournal().size());
+    TEST_ASSERT_TRUE(
+        FermentationApplicationTestAccess::planner(chain.application)
+            .state()
+            .lastNewRequestAcceptedAtMonotonicMillis == before);
+}
+
 // (i) F2. An arrival rejection (StaleOnArrivalWatchdog) with a closed gate
 // leaves NO latch: the held-up loop is longer than the thermal-protection
 // sample age, so the interlock verdict is not Allowed at the tick; phase B
@@ -1966,6 +2048,9 @@ int main(int, char**) {
     RUN_TEST(test_m3_touch_ack_binds_the_successfully_rendered_episode);
     RUN_TEST(test_m3_ack_is_independent_and_watchdog_survives_until_rebuild);
     RUN_TEST(test_v2_p1_f1_publication_outage_gates_without_latch_and_reopens);
+    RUN_TEST(test_i5_frozen_sample_timestamp_closes_gate_despite_publications);
+    RUN_TEST(
+        test_i5_missing_runtime_state_skips_planner_with_active_mock_output);
     RUN_TEST(test_v2_p2_f2_arrival_rejection_with_closed_gate_sets_no_latch);
     RUN_TEST(
         test_v2_p3_f3_running_watchdog_trip_through_the_chain_and_f4_latch_persists);

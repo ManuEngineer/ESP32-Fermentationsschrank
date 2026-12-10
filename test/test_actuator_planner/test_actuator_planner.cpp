@@ -1,3 +1,4 @@
+#include <cmath>
 #include <limits>
 
 #include <unity.h>
@@ -2507,12 +2508,124 @@ void test_v2_w1_running_watchdog_trip_discards_the_accumulated_request() {
     }
 }
 
+// Synthetic traces through the public planner: test the bound after each
+// completed update; no claim about values within the private credit operation.
+void test_i3_accumulator_bound_for_synthetic_window_sequences() {
+    for (const auto direction : {AbstractControlDirection::Heating,
+                                 AbstractControlDirection::Cooling}) {
+        for (const std::uint64_t cap : {100U, 1'000U, 10'000U}) {
+            auto parameters = testParameters();
+            parameters.switchingWindowMillis = 1'000U;
+            parameters.minimumOnMillis = 100U;
+            parameters.minimumOffMillis = 1U;
+            parameters.polarityDeadTimeMillis = 1U;
+            parameters.pulseAccumulatorCapMillis = cap;
+            parameters.requestWatchdogMillis = 10'000U;
+            ActuatorPlanner planner{parameters};
+            TEST_ASSERT_TRUE(classifyActuatorPlannerParameters(parameters) ==
+                             ActuatorPlannerParametersValidation::Valid);
+            const double quotes[] = {0.049, 0.051, 0.099, 0.001, 0.05,
+                                     0.05,  0.10,  0.5,   0.099};
+            bool sawResidual = false;
+            bool sawAccumulatedPulse = false;
+            for (std::uint64_t index = 0; index < 90U; ++index) {
+                const auto now = index * parameters.switchingWindowMillis;
+                const auto quote = quotes[index % 9U];
+                static_cast<void>(planner.tick(
+                    tickInput(now,
+                              demandResult(direction, quote, index + 1U, now,
+                                           airContext()),
+                              airContext())));
+                const auto& state = planner.state();
+                const double amount = state.accumulator.accumulatedMillis;
+                TEST_ASSERT_TRUE(std::isfinite(amount));
+                TEST_ASSERT_TRUE(amount >= 0.0);
+                TEST_ASSERT_TRUE(
+                    amount < static_cast<double>(parameters.minimumOnMillis));
+                TEST_ASSERT_TRUE(amount <= static_cast<double>(cap));
+                sawResidual = sawResidual || amount > 0.0;
+                TEST_ASSERT_TRUE(state.activeWindow.has_value());
+                sawAccumulatedPulse =
+                    sawAccumulatedPulse ||
+                    state.activeWindow->minimumPulseFromAccumulator;
+            }
+            TEST_ASSERT_TRUE(sawResidual);
+            TEST_ASSERT_TRUE(sawAccumulatedPulse);
+            auto stopped = tickInput(90'000U, std::nullopt, airContext());
+            stopped.safetyGate.status = ActuatorSafetyGateStatus::Unresolved;
+            static_cast<void>(planner.tick(stopped));
+            TEST_ASSERT_EQUAL_DOUBLE(
+                0.0, planner.state().accumulator.accumulatedMillis);
+        }
+    }
+}
+
+// A large demand does not itself discard earlier accumulated credit.
+void test_i3_direct_pulse_retains_previous_credit() {
+    auto parameters = testParameters();
+    parameters.switchingWindowMillis = 1'000U;
+    parameters.minimumOnMillis = 100U;
+    parameters.pulseAccumulatorCapMillis = 1'000U;
+    ActuatorPlanner planner{parameters};
+    static_cast<void>(
+        planner.tick(tickInput(0U,
+                               demandResult(AbstractControlDirection::Heating,
+                                            0.05, 1U, 0U, airContext()),
+                               airContext())));
+    TEST_ASSERT_EQUAL_DOUBLE(50.0,
+                             planner.state().accumulator.accumulatedMillis);
+    static_cast<void>(
+        planner.tick(tickInput(1'000U,
+                               demandResult(AbstractControlDirection::Heating,
+                                            0.5, 2U, 1'000U, airContext()),
+                               airContext())));
+    TEST_ASSERT_TRUE(planner.state().activeWindow.has_value());
+    TEST_ASSERT_FALSE(
+        planner.state().activeWindow->minimumPulseFromAccumulator);
+    TEST_ASSERT_EQUAL_DOUBLE(50.0,
+                             planner.state().accumulator.accumulatedMillis);
+}
+
+// Exercise binary64 precision near the existing structural 2^53 boundary.
+// This is not a representative physical time or a proposed limit.
+void test_i3_accumulator_bound_at_double_precision_boundary() {
+    constexpr std::uint64_t window = 9'007'199'254'740'992ULL;
+    for (const std::uint64_t cap :
+         {window, std::numeric_limits<std::uint64_t>::max()}) {
+        auto parameters = testParameters();
+        parameters.switchingWindowMillis = window;
+        parameters.minimumOnMillis = window;
+        parameters.pulseAccumulatorCapMillis = cap;
+        parameters.requestWatchdogMillis = 3U * window;
+        ActuatorPlanner planner{parameters};
+        TEST_ASSERT_TRUE(classifyActuatorPlannerParameters(parameters) ==
+                         ActuatorPlannerParametersValidation::Valid);
+        const double quote = std::nextafter(1.0, 0.0);
+        for (std::uint64_t index = 0; index < 3U; ++index) {
+            const auto now = index * window;
+            static_cast<void>(planner.tick(
+                tickInput(now,
+                          demandResult(AbstractControlDirection::Heating, quote,
+                                       index + 1U, now, airContext()),
+                          airContext())));
+            TEST_ASSERT_TRUE(planner.state().activeWindow.has_value());
+            TEST_ASSERT_TRUE(planner.state().accumulator.accumulatedMillis >=
+                             0.0);
+            TEST_ASSERT_TRUE(planner.state().accumulator.accumulatedMillis <
+                             static_cast<double>(window));
+        }
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     static_cast<void>(argc);
     static_cast<void>(argv);
     UNITY_BEGIN();
+    RUN_TEST(test_i3_accumulator_bound_for_synthetic_window_sequences);
+    RUN_TEST(test_i3_accumulator_bound_at_double_precision_boundary);
+    RUN_TEST(test_i3_direct_pulse_retains_previous_credit);
     RUN_TEST(test_product_demand_with_unavailable_airlimitstate_is_malformed);
     RUN_TEST(test_air_demand_with_air_limit_reduced_reason_is_malformed);
     RUN_TEST(test_valid_air_and_product_combinations_remain_acceptable);

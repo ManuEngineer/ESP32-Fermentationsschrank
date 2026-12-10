@@ -338,7 +338,7 @@ Ebenen: (a) berechnet, (b) digital/Host, (c) real extern.
 
 *Verschoben aus Anlage A des freigegebenen Plans #234 (Plan Rev. 2, Commit `5f0fefeb15861a802fad6934b030bb909e0d840b`, Branch `agent/issue-234-r1-c1c2-decision-package`); dieser Abschnitt ist die einzige gepflegte Fassung. Bei der Übernahme wurden relative Linkpräfixe und zwei Ortsbezüge angepasst (A.0 „Plan #234 §3“, A.2 „Schnitt-3-Plan Anlage A.3“). Nach Rev. 2 wurden A.2/A.3 an den gemeinsamen PR #235 und dessen bedingte Slices I3/I5 angepasst sowie in A.3 die Persistenzpflicht und der historische Konfigurationsstand präzisiert; siehe [Plan Rev. 3 §7](../tasks/issue-234-r1-c1c2-decision-package-plan.md). Die Vorlage ist unbeantwortet; Antworten gelten erst, wenn sie fachlich qualifiziert vorliegen und der Owner sie ausdrücklich übernommen hat.*
 
-**Workshopstand 10.12.2026:** Die Richtungsentscheide und zur Prüfung vorgeschlagenen Vertragsdeltas stehen in [Plan Rev. 5 §9](../tasks/issue-234-r1-c1c2-decision-package-plan.md#9-rev-5--workshopentscheid-und-vertragsvorschläge-10122026). Sie beantworten die fachlichen Fragen dieser Vorlage nicht und ändern die geltenden Verträge nicht; A.2–A.5 bleiben bis zu qualifizierter Antwort und gesonderter Ownerentscheidung offen.
+**Workshopstand 10.12.2026:** Die Richtungsentscheide und zur Prüfung vorgeschlagenen Vertragsdeltas stehen in [Plan Rev. 5 §9](../tasks/issue-234-r1-c1c2-decision-package-plan.md#9-rev-5--workshopentscheid-und-vertragsvorschläge-10122026). Rev. 5 wurde als Entscheidungsgrundlage auf `44075ddadc76ffc526dbce64942faf3fe38666bf` freigegeben; materielle Vertragsvorschläge und Umsetzung sind nicht freigegeben. Die folgenden fachlichen Fragen bleiben offen; digitale Befunde stehen in [Befundbericht §12.7](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#127-gezielte-restnachweise-nach-rev-5).
 
 **Rolle und Grenzen.** Die Vorlage benennt je Punkt Frage, bestehende Verträge und den heutigen Stand. **Sie enthält keinen Wert, keine Empfehlung, keine Freigabe und keine Geräte- oder Testanleitung.** Beurteilung, Zahlen und
 Sicherheitsbegründung liefert ausschliesslich die Fachperson; der Owner übernimmt oder lehnt ab. Fehlt eine Antwort, bleibt der Punkt offen. Quellen sind verlinkt, nicht kopiert.
@@ -360,56 +360,46 @@ Basis: O-1, D-5 und die kanonischen Verträge. Die in O-1 genannten Kennungen �
 
 Ohne Revision: Status quo. Ein Antwortentwurf der Fachperson ist keine Vertragsänderung; erst der Owner setzt eine Revision per eigenem Plan um.
 
-### A.2 O-2 bis O-5 – E1/OE1 für V1 (Gate-Relevanz: V1 ist Vorgänger von `G-P2`/C2, nicht von C1)
+### A.2 O-2 bis O-6 – V1 und Freigabe
 
-Quelle: [Schnitt-3-Plan Rev. 2](../tasks/issue-35-schnitt3-v1-enforcement-plan.md) §3.1, Anlage A.1–A.3. Je Feld getrennt nach Untergrenze und Obergrenze; Eingabeformat nach Schnitt-3-Plan Anlage A.3 (Grenze besteht ja/nein, Wert in ms, Begründung,
-beurteilende Person und Datum, Verträglichkeit mit Mindest-Ein ≤ Schaltfenster, Kappe ≥ Mindest-Ein, 2^53).
+[Plan Rev. 5 §9.1](../tasks/issue-234-r1-c1c2-decision-package-plan.md#91-i3--prüfung-und-vorgeschlagene-vertragsdeltas) führt die betroffenen Felder und vorgeschlagenen Vertragsdeltas einzeln. Der geltende Vertrag bleibt bis zu einer gesonderten qualifizierten Ownerentscheidung unverändert. V1 ist Vorgänger von `G-P2`/C2, nicht von C1.
 
-| Nr. | Frage | Heutiger Vertrag | Offen für die Fachperson |
-|---|---|---|---|
-| O-2 | Zahlen und Sicherheitsbegründung für `polarityDeadTimeMillis` (Untergrenze verbindlich), `switchingWindowMillis` (Unter- und Obergrenze), `outerFanPostRunMillis` (Mindest- und Maximalgrenze), `minimumOnMillis`/`minimumOffMillis`, `pulseAccumulatorCapMillis` (Begrenzung gemäß L2) | Existenz verbindlich („nur verschärft“), Zahlen `TBD_COMMISSIONING`, nie Laufzeitwert | Werte und Begründung; Messbasis (`HW-33-04` `NOT_RUN`) |
-| O-3 | **Grenzart** der Mindest-Einschaltzeit (Unter-, Obergrenze oder beide). Zum Teil „Untergrenze für Mindest-Auszeit“: technische Vertragslesart des Agenten (Phase 7B nennt firmwarefeste Untergrenzen für Mindest-Auszeit und Totzeit, nur verschärfbar; Plan #234 §8.4), **Bestätigung offen**; der Schnitt-3-Plan führt Mindest-Aus weiterhin ohne Richtung (dokumentierte Divergenz, dem Owner vorgelegt) | `ACTUATOR_TIMING` nennt für Mindest-Ein „innerhalb firmwarefester Grenzen“ ohne Richtung; strukturell besteht `Mindest-Ein ≤ Schaltfenster` bereits (keine firmwarefeste Grenze) | Richtung der Mindest-Ein-Grenze (technisch nicht aus dem Vertrag ableitbar); Bestätigung der Lesart für Mindest-Aus |
-| O-4 | Innenlüfter-Nachlauf: **Bestätigung**, dass keine firmwarefeste Grenze besteht (`0` bleibt zulässig), oder Grenze mit Begründung | Vertrag nennt für den Außenlüfter firmwarefeste Mindest- und Maximalgrenzen, für den Innenlüfter nur „konfigurierbar“ und einen PIN-geschützten Einstellbereich `TBD_COMMISSIONING`; die Lesart „keine V1-Grenze“ ist mit dem Vertrag verträglich (Plan #234 §8.4); Fehlerstrategie Phase 8B/8C offen | ja/nein; bei Grenze Richtung, Wert, Begründung |
-| O-5 | **Entschieden (Owner): Lesart L2** (Serviceparameter mit firmwarefester Grenze; bestehende Validierungs- und Persistenzstruktur, E2 = A, kein Schemawechsel) als Architekturziel, **vorbehaltlich fachlicher Qualifikation** | „feste Obergrenze, nicht unbegrenzt wachsend“; Zahlen `TBD_COMMISSIONING`; Vertrag #35, Safety-Anteil #36 | fachliche Qualifikation der L2-Wahl; Zahlen (Unter-/Obergrenze der Kappe) als Teil von O-2 |
-
-Kompakte Einordnung der Parameter, verbleibende Zahlen und Entscheidungen E-1 bis E-7: [Befundbericht §12](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#12-entscheidungsgrundlage-i3i5-aus-software--und-regelungssicht).
-
-**Nicht angefragt:** Zahlenvorschläge des Agenten. **Danach:** ausdrückliche Umsetzungsfreigabe O-6 durch den Owner; V1-Erzwingung als bedingter Slice I3 im gemeinsamen PR #235 nach den erforderlichen Plan- und Fachfreigaben.
-
-### A.3 O-7 – W5/M4 (unabhängige Überwachung; Gate-Relevanz: Vorgängerstatus gegenüber `G-C2` unbelegt)
-
-Quellen: [Befundbericht §8.4](ISSUE35_SCHNITT2_BEFUNDBERICHT.md), Plan Rev. 2 §6, [`SYSTEM_SAFETY_AND_RECOVERY`](../SYSTEM_SAFETY_AND_RECOVERY.md) (Abschnitt „Software-Watchdogs und kein automatischer Neustart in #24-R1“).
-
-**Stand (digital, keine Eignungsaussage):** Aktor-Request-Watchdog vorhanden. Die Effektivkonfiguration beider Profile am historischen #226-Source-HEAD `898e228`: Task-Watchdog 5 s mit Idle-Tasks, `CONFIG_ESP_TASK_WDT_PANIC` nicht gesetzt, Interrupt-Watchdog 300 ms,
-Bootloader-Watchdog 9000 ms (ESP-IDF-Voreinstellung, nicht versioniert gesetzt). Die aktuelle Effektivkonfiguration wird erst in I8 nachgewiesen; zum Befundstand je Bereich siehe [Plan §7.4](../tasks/issue-234-r1-c1c2-decision-package-plan.md). Abdeckung von W5 insgesamt nicht nachgewiesen; Reaktion bei blockierter Hauptschleife `NOT_RUN`.
-
-| Teilfrage | Bestehender Vertrag | Zu beurteilen (Fachperson) |
+| Nr. | Belegter Software-/Vertragsstand | Noch benötigte fachliche Qualifikation bzw. Ownerentscheidung |
 |---|---|---|
-| a) **Erfüllung, Eignung und Nachweise** je W5-Bereich. Die verbindliche Überwachung **aller sechs** Bereiche (Sensorerfassung, Regelaufgabe, Sicherheits-/Fehleraufgabe, Aktor-Watchdog, Persistenzaufgabe, soweit für den Lauf kritisch, Hauptsystem/Task-Watchdog) steht **nicht** zur Auswahl; ihre Geltung ist durch Plan Rev. 2 #32/#33 §6 und `SYSTEM_SAFETY_AND_RECOVERY` festgelegt | W5 verbindlich für alle sechs Bereiche; Nachweisstand je Bereich siehe Plan §7.4 (Abdeckung insgesamt nicht nachgewiesen) | Beurteilung, wie und mit welchen Nachweisen jeder Bereich die bestehende Anforderung erfüllt und ob die Mechanismen dafür geeignet sind (Herstellerdokumentation); keine neue Anforderung, keine Lockerung, keine Konfiguration oder operative Anleitung |
-| b) **Reaktionsvertrag:** definierter Reset oder kein automatischer Neustart als erste Reaktion | SYSTEM_SAFETY: „kein automatischer Neustart als erste Reaktion; Peltier sofort AUS zuerst“ | Reaktion und Reihenfolge; ob und wann Reset zulässig ist |
-| c) **Ausgangszustand im Reset** | `HW-33-02` offen (`NOT_RUN`); historischer Reset-FAIL der Lüfter, Owner-akzeptierte Abweichung (kein PASS) | Beurteilung des Zustands, soweit für die Reaktion relevant |
-| d) **Gate-Relevanz:** ist W5/M4 Vorgänger von `G-C2` (und von C1)? | weder belegt noch ausgeschlossen | Aussage mit Begründung; Entscheid beim Owner |
+| O-2 | Totzeit-Untergrenze, Fenster, Mindest-Ein/-Aus und Außenlüfter-Nachlauf sind nach `ACTUATOR_TIMING` firmwarefest zu begrenzen; Werte offen. `classify` prüft strukturelle Beziehungen, setzt die verlangten Schutzgrenzen aber nicht durch. | Je Feld und Unter-/Obergrenze Schutzbedarf, Richtung, fachlich begründeten Wert und Messabhängigkeit beurteilen; bei den punktuellen Rev.-5-Vorschlägen die Schutzwirkung und eventuelle Vertragsrevision gesondert entscheiden. Keine Vorabwerte erzwingen; `HW-33-04` `NOT_RUN`. |
+| O-3 | Mindest-Aus-Untergrenze durch Phase 7B gestützt; Richtung für Mindest-Ein nicht ausdrücklich bestimmt. `Mindest-Ein ≤ Fenster` ist strukturell. | Mindest-Aus und Mindest-Ein auf Schutzbedarf, Richtung und etwaige Redundanz fachlich prüfen; Owner entscheidet materielle Deltas. |
+| O-4 | Für den Innenlüfter ist keine firmwarefeste Grenze genannt; strukturell ist `0` zulässig. | Lesart und Schutz-/Fehlerstrategie Phase 8B/8C fachlich bestätigen oder begründeten Änderungsbedarf benennen. |
+| O-5 | L2 als Architekturziel entschieden; bestehende Kappe, `Kappe ≥ Mindest-Ein`, feste Obergrenze bleiben. Synthetische Akkumulatortests und ihre Grenzen: [§12.7](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#127-gezielte-restnachweise-nach-rev-5). Die Relation `Kappe ≤ Fenster` begründet für sich keine feste absolute Obergrenze. | Eignung von L2 und der vorgeschlagenen Relation bzw. zusätzlicher Schranke gegen geltenden Vertrag fachlich beurteilen; nötige Werte/Schutzbegründung O-2, Vertragsänderung nur separat. |
+| O-6 | Testnachweise und Planfreigabe sind keine I3-Implementierungsfreigabe. | Owner erteilt diese erst nach den erforderlichen qualifizierten Eingaben und ggf. separatem Vertragsentscheid ausdrücklich. |
 
-Folge: bedingter Slice I5 im gemeinsamen PR #235; Planungsdelta (Untersuchungskandidat M ohne belegte W5-Erfüllung, Ressourcenvergleich) in [Plan #234 §8.3](../tasks/issue-234-r1-c1c2-decision-package-plan.md); Umsetzung erst nach O-7 a bis d (qualifizierte externe Bestätigung) und erneuter Beurteilung und Freigabe des konkreten Deltas. O-7 a betrifft die belegte Erfüllung/Eignung, nicht die Geltung. Offene Quellenfragen Q-B und Q-C: Plan #234 §8.9. Technische Abdeckung je Bereich und Reaktionsfrage: [Befundbericht §12.3–§12.4](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#123-i5-technische-abdeckung-je-w5-bereich). Keine Konfiguration, keine Zeitwerte, keine Reaktionswahl durch den Agenten.
+### A.3 O-7 – W5/M4
 
-### A.4 O-8 – V2-Restnachweise (Gate-Relevanz: Vorgängerstatus gegenüber `G-P2` nicht belegt)
+Geltend sind die sechs Bereiche aus [`SYSTEM_SAFETY_AND_RECOVERY`](../SYSTEM_SAFETY_AND_RECOVERY.md), Persistenz soweit laufkritisch. Rev. 5 schlägt eine auf funktionale Fehlerabdeckung ausgerichtete Revision nur zur Prüfung vor. Der Request-Watchdog setzt einen laufenden Planner-Tick voraus. Historische Konfiguration #226: `898e228`; aktuelle Profil-Effektivkonfiguration erst in I8. M′/M/F sind unqualifizierte Kandidaten ([Befundbericht §12.3–§12.4](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#123-i5-technische-abdeckung-je-w5-bereich)).
 
-Quelle: Plan Rev. 2 §6 (V2-1 bis V2-10), [Befundbericht §9.3](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#93-stand-nach-merge-von-pr-227), [V2-Plan](../tasks/issue-35-v2-contract-evidence-plan.md). Eine V2-Konformität insgesamt ist nicht belegt.
+| Teilfrage | Belegter Softwarestand | Noch benötigte fachliche Qualifikation bzw. Ownerentscheidung |
+|---|---|---|
+| a) Abdeckung | Eingefrorener Luft-Probenzeitstempel schliesst im Host trotz weiterer Publikationen das Gate; bei Altersüberschreitung wird die Qualität `Failed`. Ein künstlich entfernter Laufzustand kann bei aktivem Mock-Ausgang den Planner-Tick auslassen; reale Erreichbarkeit nicht belegt. Näheres §12.7. | Relevante Fehler je sechs Bereichen, laufkritische Persistenz, gemeinsame Abhängigkeiten, Umgang mit fehlendem Tick und Eignung von M′/M/F beurteilen; Q-B/Q-C und vorgeschlagene Vertragsänderung getrennt entscheiden. Kein Task-Fortschritt aus frischen Daten ableiten. |
+| b) Reaktion und Zeit | Keine vorgeschlagene Reaktion ist qualifiziert; TWDT-Warnung allein ist keine Sicherheitsreaktion. UI-/Web-Blockade und legitime Laufzeit nicht vermessen; Herstellerdefault ist kein Produktzeitbudget. | Fehlerfallspezifische Erkennung, erforderliche Reihenfolge, Lüfternachlauf und zulässiges Zeitbudget fachlich begründen; Neustart nur nach Prüfung. Materielle Vertragsänderung separat an Owner. |
+| c) Ausgang im Reset | `HW-33-02` `NOT_RUN`; historischer Lüfter-Reset-FAIL bleibt ohne neuen PASS. | Tatsächlichen Ausgangszustand und Wärmeabfuhr für die gewählte Reaktion qualifiziert beurteilen. |
+| d) Gate-Zuordnung | W5/M4-Vorgängerstatus für C1 und `G-P2`/`G-C2` nicht belegt und nicht ausgeschlossen. | Je Kriterium und tatsächlicher Prüfbedingung begründen; Owner entscheidet, keine implizite Freigabe. |
 
-| Gruppe | Punkte | Zuständig | Für die Fachperson |
-|---|---|---|---|
-| digitale Nachweislücken | V2-1 bis V2-6 (u. a. F2 mit unveränderter laufender Basis, Integralsperre-Kette, Akkumulator integriert, Erreichbarkeit F3, Effektivkonfiguration je HEAD) | Builder/Reviewer, owning #35 (Softwaredelta nur mit eigener Freigabe) | nur Kenntnisnahme; **Frage:** welche dieser Lücken sind aus Sicht der Sicherheit Vorgänger von `G-P2` |
-| teils real | V2-4 Boot nach Trip am Gerät (`NOT_RUN`) | Fachperson/extern | ob und wie nachzuweisen (ohne Testanleitung hier) |
-| fachlich | V2-7 Latenz R-a (C3) und Einfluss auf W3, V2-9 DV3 Erkennungsdauer/Sensorzyklus (W4), V2-10 Fehlerstrategie Innenlüfter, Eignung der Reaktionen und des Peltier-Aus-Pfads, reale Brückenwirkung | Fachperson | Eignungsbeurteilung; Zahlen nur über den Owner-/E1-Pfad, keine angenommenen Werte |
+Konkretes I5-Delta erst nach den erforderlichen fachlichen Entscheidungen und ausdrücklicher Ownerfreigabe. Keine Gerätemassnahme oder Konfiguration durch diese Vorlage.
 
-### A.5 O-9 – B4 produktiver Rücksetzpfad – **entschieden (Owner): O-9 = A**
+### A.4 O-8 – V2-Restnachweise
 
-Für R1 gibt es keine zusätzliche produktive Resetfunktion; der bestehende Recovery-/Clear-Vertrag bleibt unverändert (Neustart als Rücksetzen; [Plan #234 §8.2](../tasks/issue-234-r1-c1c2-decision-package-plan.md), [Befundbericht §11](ISSUE35_SCHNITT2_BEFUNDBERICHT.md)). Es entsteht keine neue UI, API, Persistenz oder Resetmechanik.
+| Punkt | Belegter Softwarestand | Noch benötigte fachliche Qualifikation bzw. Ownerentscheidung |
+|---|---|---|
+| V2-1 bis V2-3 und V2-5 | Digitale F2-/Integralsperr-/Akkumulator- und Routenbefunde in [§10.1](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#101-v2-digital-in-der-kette-i1); R-a strukturell erreichbar, reale Latenz offen, R-b nicht nachgewiesen, R-c getestet. | Kriterienbezogen die Sicherheits- und Gate-Relevanz der noch offenen Lücken beurteilen. |
+| V2-4 und V2-6 | Host-Neuaufbau nach Trip fail-closed; Gerät `NOT_RUN`. Effektivkonfiguration des finalen Stands offen, in I8 zu erheben. | Eignung des realen Boot-/Resetverhaltens und Vorgängerrolle je C1/C2-Kriterium beurteilen. |
+| V2-7, V2-9, V2-10 | Reale R-a-Latenz, DV3/Sensorzyklus und Innenlüfter-Fehlerstrategie sowie physische Brückenwirkung nicht qualifiziert. | Erkennungs-/Reaktionsdauer, Eignung und erforderliche Nachweise samt Gate-Zuordnung fachlich beurteilen; Owner übernimmt begründete Werte. |
 
-| Teilfrage | Für die Fachperson |
+Eine V2-Konformität insgesamt ist nicht belegt.
+
+### A.5 O-9 – B4 produktiver Rücksetzpfad
+
+| Belegter Software-/Vertragsstand | Noch benötigte fachliche Qualifikation bzw. Ownerentscheidung |
 |---|---|
-| Bestätigung des Nichtbedarfs und der Eignung des Neustarts als einzigem Rücksetzweg (Auslöser, Berechtigung, Vorbedingungen, Vorgängerrolle gegenüber C2/Produktbetrieb; für C1 gilt nach Trial-Plan §7 Neustart plus erneutes `thermal set`) | Aussage mit Begründung; bis dahin `QUALIFICATION_OPEN`; Entscheid beim Owner (#35/#36) |
-| Quellenfrage Q-A: Wie ist „Ein Neustart ist kein Fehlerreset“ (`SAFETY_AND_FAULTS`, „Grundsaetze“) im R1-Umfang mit dem Neustart als einzigem Rücksetzweg zu lesen? ([Plan #234 §8.9](../tasks/issue-234-r1-c1c2-decision-package-plan.md)) | Lesart mit Begründung; keine Vertragsänderung durch diese Frage |
+| O-9=A: kein zusätzlicher produktiver Resetpfad; Host-Neuaufbau fail-closed, vorhandener Watchdog-Latch RAM-bezogen; kein neuer Produktaufruf, UI, API oder Persistenz. Neustart allein ist keine Prozessfreigabe. | Nichtbedarf und Eignung des bestehenden Rücksetzwegs für C1, C2 und Betrieb samt Auslösern und Vorbedingungen begründen (`QUALIFICATION_OPEN`); Q-A („Ein Neustart ist kein Fehlerreset“) mit geltendem R1-Vertrag klären. |
 
 ### A.6 Getrennt auszuweisen: offene Nachweise aus #230
 
