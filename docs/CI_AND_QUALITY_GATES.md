@@ -147,6 +147,24 @@ erfolgreich sind, darf
 `PRE_READY_LOCAL_GATES=PASS` dokumentiert werden. Ein nicht ausgeführter
 Teil bleibt `NOT_RUN`.
 
+### Gate-Reihenfolge
+
+Die verbindliche Reihenfolge vor einem Ready-Wechsel lautet:
+
+```text
+Independent Review abgeschlossen
+-> OPEN_BLOCKERS=0
+-> Owner autorisiert finalen lokalen Pre-Ready-Lauf
+-> lokales Pre-Ready-Gate erfuellt auf exakt finalem HEAD
+   (PRE_READY_LOCAL_GATES=PASS bzw. NOT_REQUIRED_MARKDOWN_ONLY)
+-> `pre-ready/local=success` auf exakt demselben HEAD
+-> Owner setzt Ready for review
+-> Required Status Check erfuellt
+-> Merge-Gate
+```
+
+Die Bedingungen des vollstaendigen Laufs stehen unter „Vollstaendiger lokaler Lauf“, die getrennten Statusfelder unter „Ergebnisstatus“. Die Ownerrechte (Autorisierung des Laufs, `Ready for review`, Rueckstufung auf Draft, Merge) stehen in `AGENTS.md`.
+
 ### Pre-Ready-Status und Merge-Gate
 
 `scripts/run_pre_ready_and_publish.sh` publiziert genau einen Commit-Status-
@@ -179,7 +197,8 @@ Branch-Protection-Sollzustand fuer `main`: Required Status Check
 (strict); die schwere GitHub-CI ist **kein** Required Check. Der Sollzustand
 gilt als aktiv erst nach der Owner-Umstellung und dem Nachweis
 `REQUIRED_STATUS_HEAD_MERGE_COMMIT_INTEROP=PASS` (Stand siehe
-`docs/ROADMAP.md`), da bei Heavy-CI-PRs nicht vorausgesetzt werden darf, dass
+`docs/audits/ROADMAP_ARCHIVE_20261008.md`, Issue #184 / PR #185,
+historischer Nachweis), da bei Heavy-CI-PRs nicht vorausgesetzt werden darf, dass
 der Head-Status gegenueber Checks auf dem Test-Merge-Commit massgebend ist.
 
 ### GitHub-CI
@@ -214,20 +233,12 @@ vorherigen Firmware-Pruefnachweis. Der `pre-ready/local`-Status eines frueheren
 SHA ersetzt dies nicht und gibt einen spaeteren Push nie frei.
 
 Markdown-only- und Kommentaraenderungen treffen die positive Pfadliste nicht und
-loesen die Firmware-CI daher nicht aus. Fuer den Reviewnachweis gilt bei semantischen
-Aenderungen die Materialitaetsregel: Eine lokal begrenzte Korrektur wird durch
-Fix Verification und den erforderlichen Regression Check verifiziert; eine
-materielle Aenderung oder ein breiter neuer Diff erfordert einen neuen Full
-Review. Rein redaktionelle Korrekturen ohne Bedeutungs-, Scope-, Vertrags- oder
-Akzeptanzwirkung duerfen den bisherigen Reviewnachweis behalten.
-
-Nach einem CI-Fehlschlag dokumentiert der Agent Fehler, Auswirkung und gezielte
-Korrektur. Nur der Owner entscheidet ueber eine Rueckstufung auf Draft. Nach
-einer CI-Korrektur gilt dieselbe Fix-Verification-/Materialitaetsregel: Der
-Korrekturdiff, zuvor offene Blocker sowie direkt betroffene Vertraege und
-Regressionen werden geprueft; nur bei materieller Aenderung oder breitem neuem
-Diff ist ein neuer Full Review erforderlich. Den neuen Wechsel auf `Ready for
-review` fuehrt nur der Owner aus.
+loesen die Firmware-CI daher nicht aus. Der Reviewnachweis nach Korrekturen
+(Fix Verification, Materialitaet, Ausnahme fuer rein redaktionelle Korrekturen,
+Dokumentation nach einem CI-Fehlschlag, Fix Verification nach einer
+CI-Korrektur) ist in `AGENT_WORKFLOW.md` Abschnitt 7 geregelt. Nach einem
+CI-Fehlschlag entscheiden Rueckstufung auf Draft und neuer Wechsel auf
+`Ready for review` nur beim Owner (`AGENTS.md`).
 
 Es gibt keinen `push`-Trigger und damit keinen automatischen identischen
 Wiederholungslauf nach dem Merge.

@@ -66,7 +66,7 @@ Nicht triviale Arbeit folgt `docs/AGENT_WORKFLOW.md`:
 
 1. Branch und Draft-PR erstellen.
 2. Die Planung bevorzugt im nativen Planungsmodus des verwendeten Agenten
-   durchfuehren; bei Codex ist Plan Mode der bevorzugte Planungsmodus.
+   durchfuehren.
 3. Das Ergebnis als vollstaendigen versionierten Markdown-Plan unter
    `docs/tasks/` committen und anhalten.
 4. Erst nach Freigabe des exakten Plan-Commits umsetzen.
@@ -100,36 +100,12 @@ Ein Review prueft den vollstaendigen aktuellen Diff gegen Plan, Anforderungen,
 Architektur, Tests, Dokumentation sowie SOLID, DRY und KISS; es endet nicht bei
 den auffaelligsten Befunden.
 
-Die verbindliche Reihenfolge vor einem Ready-Wechsel lautet:
-
-```text
-Independent Review abgeschlossen
--> OPEN_BLOCKERS=0
--> Owner autorisiert finalen lokalen Pre-Ready-Lauf
--> lokales Pre-Ready-Gate erfuellt auf exakt finalem HEAD
-   (PRE_READY_LOCAL_GATES=PASS bzw. NOT_REQUIRED_MARKDOWN_ONLY)
--> `pre-ready/local=success` auf exakt demselben HEAD
--> Owner setzt Ready for review
--> Required Status Check erfuellt
--> Merge-Gate
-```
-
-Ein vollstaendiger lokaler Pre-Ready-Lauf erfolgt nur nach abgeschlossenem
-Independent Full Review mit `OPEN_BLOCKERS=0`, auf dem finalen `HEAD` und nach
-ausdruecklicher Owner-Anweisung; `FOLLOW-UP` und `NO-ACTION` blockieren ihn
-nicht. `OPEN_BLOCKERS=0` allein erlaubt weder den Lauf noch den Wechsel auf
-`Ready for review`.
-
-Der lokale Lauf wird ueber `scripts/run_pre_ready_and_publish.sh` ausgefuehrt
-und als Commit Status `pre-ready/local` auf den exakt getesteten, gepushten
-PR-HEAD publiziert; erst danach setzt der Owner auf `Ready for review`. Die
-schwere GitHub-CI ist kein allgemeines Pflichtgate mehr: sie laeuft nicht im
-Draft und automatisch nur bei Aenderungen am Gate-/Build-/Toolchain-Vertrag
-oder manuell; ist sie fuer einen PR ausgeloest oder vom Owner angeordnet,
-bleibt ihr PASS Pflicht. Semantik, Pfadfilter und Branch-Protection stehen in
-`docs/CI_AND_QUALITY_GATES.md`. Bei semantischen Aenderungen gilt die im
-Workflow definierte Fix-Verification-/Materialitaetsregel; ein neuer Full
-Review ist nur bei materieller Aenderung oder breitem neuem Diff erforderlich.
+Gate-Reihenfolge vor einem Ready-Wechsel, Bedingungen des vollstaendigen lokalen
+Pre-Ready-Laufs, Wrapper, Status `pre-ready/local` und GitHub-CI-Ausloesung
+stehen ausschliesslich in `docs/CI_AND_QUALITY_GATES.md` („Gate-Reihenfolge“).
+Ownerrechte: Der Owner autorisiert den finalen lokalen Pre-Ready-Lauf
+ausdruecklich und setzt erst danach auf `Ready for review`. `OPEN_BLOCKERS=0`
+allein erlaubt weder den Lauf noch den Wechsel auf `Ready for review`.
 
 Nach CI-Fehler legt der Agent Befund und Korrekturplan vor; nur der Owner
 entscheidet ueber eine Rueckstufung auf Draft und den erneuten
