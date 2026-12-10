@@ -60,7 +60,7 @@ Die Rev.-2-Abgrenzung „V1-Schnitt 3 und W5/M4 ungestartet, eigene PRs“ entf�
 | F-1 | **Entschieden (Owner):** Vorlage in Gatepaket C1 §10, ohne dauerhaft gepflegte Kopie (S1) | – |
 | F-2 | **Entschieden (Owner):** Anlage A.1 auf Basis O-1/D-5/Verträge; Q-1/Q-2 historische Referenzlücke, nicht rekonstruiert | – |
 | F-3 | **Entschieden (Owner):** PR #235 bleibt der gemeinsame Software-Integrations-PR; **kein automatischer Teilabschluss** bei fehlenden Eingaben. Unabhängige Slices werden nach Planfreigabe bearbeitet, ausstehende Eingaben punktgenau zur Entscheidung vorgelegt. I3/I5/I7 bleiben im Umfang, bis ihre Voraussetzungen geklärt sind und der freigegebene Umfang umgesetzt oder ein fachlich begründeter Nichtbedarf **ausdrücklich** entschieden ist. Eine Reduktion des Abschlussumfangs erfordert einen separaten ausdrücklichen Ownerentscheid. Kein neuer PR, kein zwischenzeitlicher Pre-Ready oder Merge | – |
-| R-1 | Vorlage als Empfehlung oder Freigabe gelesen | Statuszeile, jede Zeile „keine Empfehlung“; Review-Fokus |
+| R-1 | Vorlage als Empfehlung oder Freigabe gelesen | Statuszeile; „Minimalvariante“ ausdrücklich keine Sicherheits- oder Eignungsempfehlung; Review-Fokus |
 | R-2 | O-1 als neue Abhängigkeit missverstanden | Plan Rev. 2 §10: aus O-1 folgt keine Abhängigkeit; bestehende Stufenfolge gilt |
 | R-3 | Organisatorische Einordnung von #230 als vorweggenommene Anrechnung, Zielbindung oder Gate-Erfüllung gelesen | A.6: eigenständige Gates, offene vertragsgebundene Abgrenzung |
 
@@ -163,8 +163,8 @@ Dokumentation (Befundbericht §11.2 präzisiert; kein weiterer Bericht); keine F
 | Entscheid | Inhalt | Wirkung |
 |---|---|---|
 | O-9 = A | für R1 keine zusätzliche produktive Resetfunktion; bestehender Recovery-/Clear-Vertrag unverändert | I7 wird Nichtbedarf-Dokumentation (§8.2) |
-| O-7, Richtung | Espressif-first, kleinstmögliches Software-Planungsdelta auf Basis von I4, Ressourcen als Auswahlkriterium; O-7 b bis d und Eignung offen | I5 Untersuchungskandidat (§8.3), keine Implementierung vorher |
-| O-5 = L2 (Stand Rev. 4; als angestrebte Richtung seit Rev. 6 durch L3 ersetzt, §9.1) | Impulsakkumulator-Kappe bleibt Serviceparameter mit firmwarefester Begrenzung, vorbehaltlich fachlicher Qualifikation; E2 = A | I3-Umfang jetzt §9.5 |
+| O-7, Richtung | Espressif-first, kleinstmögliches Software-Delta auf Basis von I4, Ressourcen als Auswahlkriterium; a: M′ bevorzugt, b/c: B mit Rückfall A, d: kriterienspezifisch; Eignung offen | I5 Untersuchungskandidat (§9.2, §9.3), keine Implementierung vorher |
+| O-5 = L3 | Impulsakkumulator-Kappe bleibt konfigurierbarer Serviceparameter; zusätzliche feste Schutzgrenze nur bei belegtem Schutzbedarf; angestrebte Richtung, geltender Vertrag unverändert; E2 = A | I3-Umfang (§9.1, §9.5) |
 | Ressourcen | `docs/RESOURCE_BUDGET_AND_MAINTENANCE.md` (R1-RAM-Referenzbasis PR #174, LVGL-Pool 49 152 B) massgebend; knappe RAM-/Stackreserven sind Auswahlkriterium | §8.3 Variantenvergleich, §8.5 I8 |
 
 **Produktkontext (Owner-Präzisierung):** Consumer-Fermentationsschrank, kein Medizintechnikprodukt. Zusätzliche Komplexität und RAM-/Stack-/Heap-Bedarf müssen durch den tatsächlichen R1-Scope begründet sein. Das ändert keine Anforderung und kein Safety-Gate; Herkunft und Geltung der berührten Anforderungen stehen in §8.9.
@@ -187,7 +187,7 @@ Dokumentation (Befundbericht §11.2 präzisiert; kein weiterer Bericht); keine F
 
 ### 8.3 I5 – W5/M4: Vertragsabdeckung und ressourcenschonender Untersuchungskandidat (Planung; keine Konfiguration, keine Zeitwerte, keine Implementierung)
 
-**Seit Rev. 6:** M′ ist der vom Owner bevorzugte Untersuchungskandidat (§9.2). Der folgende Vergleich mit M bleibt als Ressourcen- und Abdeckungsgrundlage.
+**Auswahlrichtung:** M′ ist der vom Owner bevorzugte Untersuchungskandidat (§9.2). Der folgende Vergleich der Varianten ist die Ressourcen- und Abdeckungsgrundlage.
 
 **Verbindliche Anforderung (nicht Gegenstand der Auswahl):** `SYSTEM_SAFETY_AND_RECOVERY`, „Getrennte Ueberwachung“: mindestens getrennt überwacht werden Sensorerfassung, Regelaufgabe, Sicherheits- und Fehleraufgabe, Aktoranforderungs-Watchdog, Persistenzaufgabe (soweit für den Lauf kritisch) und Hauptsystem/Task-Watchdog. O-7 a entscheidet **nicht** über die Geltung, sondern über die belegte Erfüllung und Eignung. Die Anforderung nennt keine Implementierungsform (keine Task-Zahl); ob eine Erweiterung über den Kandidaten hinaus nötig ist, ist anhand der Vertragsabdeckung zu beurteilen, nicht aus der Anzahl der Bereiche abzuleiten.
 
@@ -217,13 +217,13 @@ Basis (Quellen, Gate-Kontext angegeben): **Akzeptierte R1-RAM-Referenz (48-KiB-L
 | **S** eigene Supervisor-Task/Queue/Zustandskopie | Task-Stack aus internem RAM (mindestens ein Stack im KiB-Bereich) plus TCB, Queue und Kopie | Heap für Objekte | +1 Task | nicht untersucht | derzeit nicht vorgeschlagen: Notwendigkeit nicht belegt, belastet knappe Reserve, Eigenbau gegenüber Espressif-Mechanismus |
 | **H** Reaktion über `esp_task_wdt_isr_user_handler` oder `CONFIG_ESP_TASK_WDT_PANIC` | Handler: Code in Flash/IRAM (IRAM-Eignung nicht geprüft); Kconfig: 0 | 0 | 0 | betrifft die Reaktion, nicht die Erkennung | gehört zu O-7 b/c; nicht Teil dieses Deltas |
 
-**Stand der Auswahl:** Es gibt **keine abschließende Auswahl**. Bevorzugt untersucht wird seit Rev. 6 M′ (§9.2); weder Vertragsabdeckung noch Ressourcenbedarf sind vollständig belegt, ein Ressourcenkonflikt ist damit weder festgestellt noch ausgeschlossen. Nicht bestimmbar sind die Rahmengröße der zusätzlichen Aufrufe und der Allokator-Overhead; aktuelle Laufzeitreserven sind nicht nachgewiesen. Offen bleiben Reaktion, Effektivkonfiguration, Fehlerbehandlung und fachliche Eignung. **Vor einer Umsetzung** wird das konkrete I5-Delta gegen den unveränderten Vertrag und die qualifizierten externen Eingaben erneut beurteilt und gesondert freigegeben. Keine zusätzliche Task, keine Stackvergrößerung, keine Absenkung von Reserven, keine PSRAM-Annahme, keine Schwächung einer Sicherheitsanforderung zur Speicherersparnis. Bei Konflikt wird der Befund mit begründeten Alternativen vorgelegt.
+**Stand der Auswahl:** Es gibt **keine abschließende Auswahl**. Bevorzugt untersucht wird M′ (§9.2); weder Vertragsabdeckung noch Ressourcenbedarf sind vollständig belegt, ein Ressourcenkonflikt ist damit weder festgestellt noch ausgeschlossen. Nicht bestimmbar sind die Rahmengröße der zusätzlichen Aufrufe und der Allokator-Overhead; aktuelle Laufzeitreserven sind nicht nachgewiesen. Offen bleiben Reaktion, Effektivkonfiguration, Fehlerbehandlung und fachliche Eignung. **Vor einer Umsetzung** wird das konkrete I5-Delta gegen den unveränderten Vertrag und die qualifizierten externen Eingaben erneut beurteilt und gesondert freigegeben. Keine zusätzliche Task, keine Stackvergrößerung, keine Absenkung von Reserven, keine PSRAM-Annahme, keine Schwächung einer Sicherheitsanforderung zur Speicherersparnis. Bei Konflikt wird der Befund mit begründeten Alternativen vorgelegt.
 
 **Nachweise des Deltas (digital, Host nicht möglich):** der Aufruf liegt in ESP-IDF-Adaptercode (`main/`, `device_platform_esp_idf`), nicht in portabler Fachlogik; es wird bewusst **keine** Abstraktion nur für einen Host-Test eingeführt (KISS, keine Überabstraktion). Nachweis: beide Profile bauen mit v6.1.1, Effektivkonfiguration und Ressourcenvergleich in I8; Wirksamkeit, Timeout-Verhalten und Reaktion sind externe Laufzeitnachweise (`NOT_RUN`).
 
-### 8.4 I3 – V1: Planung für L2 und Vertragslesart zu O-3/O-4
+### 8.4 I3 – V1: Vertragslesart zu O-3/O-4 und zur Kappe
 
-**Seit Rev. 6** stehen die Zielrichtungen je Feld in §9.1 und der I3-Umfang in §9.5. **Technische Schlussfolgerungen aus dem geltenden Vertrag (`ACTUATOR_TIMING`; keine fachliche Entscheidung, keine Zahlen):**
+Die Zielrichtungen je Feld stehen in §9.1, der I3-Umfang in §9.5. **Technische Schlussfolgerungen aus dem geltenden Vertrag (`ACTUATOR_TIMING`; keine fachliche Entscheidung, keine Zahlen):**
 
 | Punkt | Vertragsstelle | Technische Schlussfolgerung | Fachlich offen |
 |---|---|---|---|
@@ -281,7 +281,7 @@ Geprüft: R1-Basis `SPECIFICATION_REVIEW`, #24-KISS-Abgrenzung (`SAFETY_AND_FAUL
 | Q-B | Welches Issue trägt die Umsetzung der getrennten Überwachung? Die Abschnittsüberschrift nennt „#24-R1“, #24 hat sie aber nicht umgesetzt. (Dieser PR führt sie unter #35.) | `SYSTEM_SAFETY_AND_RECOVERY`; #24-Plan |
 | Q-C | Was bedeutet „getrennt überwacht“ für Aufgaben, die im selben Task laufen (Regel-, Sicherheits-/Fehler-, Persistenzausführung)? | `SYSTEM_SAFETY_AND_RECOVERY` „Getrennte Ueberwachung“ |
 
-Bis zu einer gesondert qualifizierten und genehmigten Vertragsentscheidung bleiben alle Anforderungen und Safety-Gates unverändert. O-9 = A bleibt bestehen; zur Kappe ist seit Rev. 6 L3 angestrebt (§9.1).
+Bis zu einer gesondert qualifizierten und genehmigten Vertragsentscheidung bleiben alle Anforderungen und Safety-Gates unverändert. O-9 = A bleibt bestehen; zur Kappe ist L3 angestrebt (§9.1).
 
 ---
 
@@ -316,7 +316,7 @@ Quellen: [ACTUATOR_TIMING](../ACTUATOR_TIMING.md) (Phase 7B) und [SPECIFICATION_
 
 | Parameter (Workshopwahl) | Ownerrichtung | Geltender Vertrag (unverändert) | Verhältnis |
 |---|---|---|---|
-| Impulsakkumulator-Kappe (O-5=L3) | konfigurierbarer Regelungsparameter; zusätzliche feste Schutzgrenze nur bei belegtem Schutzbedarf; Kappe nicht entfernen, Akkumulator nicht umbauen | „feste Obergrenze“, darf nicht unbegrenzt wachsen | Lesart bzw. Änderung zu bestätigen |
+| Impulsakkumulator-Kappe (O-5=L3, Lesart laut [Schnitt-3-Plan Anlage A.2](issue-35-schnitt3-v1-enforcement-plan.md#a2-offene-zuordnung-der-impulsgrenze-vertragsfrage-keine-empfehlung)) | konfigurierbarer Regelungsparameter; zusätzliche feste Schutzgrenze nur bei belegtem Schutzbedarf; Kappe nicht entfernen, Akkumulator nicht umbauen | „feste Obergrenze“, darf nicht unbegrenzt wachsen | Lesart bzw. Änderung zu bestätigen |
 | Mindest-Einschaltzeit (B) | Serviceparameter; zusätzliche feste Grenze nur bei belegtem Schutzbedarf; strukturelle Validierung bleibt | „innerhalb firmwarefester Grenzen“ | ohne Schutzbedarf Vertragsänderung |
 | Mindest-Auszeit (B, präzisiert) | Regelungsparameter ohne zusätzliche feste Schutzgrenze; Parameter und Funktion bleiben | „innerhalb firmwarefester Grenzen“, firmwarefeste Untergrenze | gewünschte Vertragsänderung |
 | Polaritäts-Totzeit (A) | feste Schutzuntergrenze und Serviceparameter | Untergrenze ausdrücklich | **Ziel bestätigt**, Wert offen |
