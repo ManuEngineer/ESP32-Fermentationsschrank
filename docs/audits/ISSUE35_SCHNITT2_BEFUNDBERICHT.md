@@ -530,3 +530,119 @@ Impulsgrenze, Innenlüfter-Nachlauf, Umsetzungsfreigabe Schnitt 3) und die
 fachliche Eignungsbeurteilung. Eine V2-Konformität insgesamt ist damit nicht
 belegt. `ACTUATOR_RELEASE=NO`, `C1=NOT_RUN`, `C2=BLOCKED`.
 Die C1-Basisdokumente und die gebundene C1-App-Datei bleiben unverändert.
+
+
+## 10. Plan #234 (PR #235): digitale Nachweise V2/V1-vorbereitend und W5/M4-Entscheidungsgrundlage
+
+Grundlage: [Plan #234 Rev. 3](../tasks/issue-234-r1-c1c2-decision-package-plan.md) (freigegebene SHA `30abcc3779db7f2cd9a24d31e65fe73ed9ac371f`), Slices I1, I2, I4. Es wurden **nur Tests und
+Dokumente** geändert; Produktcode, Schutzfunktion, Werte und Geräte sind unberührt. Alle Zahlen in den Tests sind **Testeingaben, keine Vorschläge**. Die Aussagen sind die technische
+Bewertung durch den Builder, **nicht** die fachliche Sicherheitsbeurteilung, und lockern keinen Vertrag. Ausführung: gezielte Host-Läufe `pio test -e native` je Testgruppe (kein
+Pre-Ready, kein Gate-Nachweis); Gerät und Build `NOT_RUN`.
+
+### 10.1 V2-digital in der Kette (I1)
+
+Tests in `test_r1_control_chain_integration` (Kette Regler → Planner → Treiber → Mocks, Testzugriff liest Planner- und Reglerzustand; keine Produktionsschnittstelle):
+
+| Nr. | Test | Art | Aussage |
+|---|---|---|---|
+| V2-1 | `test_v2_i1_f2_arrival_rejection_writes_rejected_feedback_and_keeps_base` | (i) | Ankunftsablehnung (`StaleOnArrivalWatchdog`) schreibt das Planner-Feedback `Rejected` (Vorbedingung: vorher nicht `Rejected`); die laufende Basis `lastNewRequestAcceptedAtMonotonicMillis` ist unverändert; kein Latch |
+| V2-2 | `test_v2_i1_trip_discards_the_accumulator_and_locks_the_integral` | (i); „gehalten, nicht zurückgesetzt“ (ii) | für F2 (Gate zu) und F3 (Watchdog-Trip, Latch): `Rejected` erreicht den Regler; der Integralanteil wächst in den Folgeticks nicht (Vorbedingung: positiv, Regelabweichung bleibt positiv); er bleibt auf dem Wert vor dem Ereignis stehen (gepinnt, kein Vertragssatz) |
+| V2-3 | derselbe Test | (i) | der Akkumulator ist nach dem Ereignis 0 (Vorbedingung: vor dem Ereignis > 0) und bleibt es |
+| V2-5 / R-c | `test_v2_i1_r_c_open_gate_without_demand_never_trips_the_watchdog` | (i) | offenes Gate und Auswertung ohne Bedarf: über viele Watchdog-Perioden kein Latch, die Basis rückt fort |
+
+Ergebnis des gezielten Laufs: `test_r1_control_chain_integration` vollständig bestanden. **Gegenprobe (V2-2):** mit vorübergehend entferntem Sperrzweig im Regler
+(`allowPositiveIntegration` bei vorhandenem Feedback stets wahr; nicht committet, Quelle wiederhergestellt) schlägt der Test fehl. V2-1, V2-3 und die Latch-Aussagen stützen sich auf Planner-Verhalten,
+das bereits auf Planner-Ebene belegt ist; der Mehrwert ist die Bestätigung in der integrierten Kette.
+
+**Erreichbarkeit (V2-5, Befund):** R-a (Ankunftslatenz) ist im Produktpfad strukturell erreichbar (Code-Lesen §8.2; Mechanismustest `test_v2_p3_…`); die **Größe** der Latenz im Produkt ist
+unbekannt (Messgröße C3) und nur am Gerät messbar (`NOT_RUN`, V2-7). R-b (Kontextabweichung): im Produktpfad kein Weg gefunden (§8.2, Code-Lesen), nicht durch einen Test belegt, weil keine
+Erzeugungsmöglichkeit besteht; es entsteht deshalb **kein** Produktionscode. R-c löst nicht aus (Test oben). Damit bleibt: F3 ist im Produkt über R-a erreichbar, ob und wie oft, ist offen.
+Eine Vertragsabweichung wurde in I1 **nicht** festgestellt.
+
+Weiter offen (nicht Teil von I1): V2-4 (Ack/Boot am Gerät), V2-6 (Effektivkonfiguration je HEAD, wird in I8 erhoben), V2-7, V2-9, V2-10 und die Frage, welche V2-Lücken Vorgänger von `G-P2` sind (Fachperson, O-8).
+Eine V2-Konformität insgesamt ist nicht belegt.
+
+### 10.2 V1-vorbereitend: Run-Checkpoint-Decoder (I2, B1-F2)
+
+`test_checkpoint_decoder_rejects_structurally_invalid_planner_snapshot` in `test_run_checkpoint_codec` manipuliert die Nutzlast direkt (Layout-Vorbedingungen und Positivkontrolle geprüft) und
+belegt für P8: ein Planner-Satz mit `minimumOnMillis = 0` und einer mit nicht endlichem Schwellwert werden mit `InvalidWireValue` und ohne Snapshot abgelehnt; der Writer (P6) schreibt den Satz nicht.
+**Befund zur Struktur:** die Ablehnung im Decoder ist zweistufig (`readOptionalActuatorPlannerParameters` und die Snapshot-Validierung `run_persistence_contract.cpp`, beide über
+`classifyActuatorPlannerParameters`). Fällt die Lesestufe allein weg, bleibt der Test grün (Gegenprobe); fallen beide Stufen weg, schlägt er fehl (Gegenprobe; Quellen jeweils wiederhergestellt, nicht committet). Der Fall „nur Snapshot-Validierung entfernt“ wurde nicht einzeln geprüft. Der Test belegt daher
+das beobachtbare Verhalten des Decoder-Pfads, nicht jede Stufe einzeln. Ergebnis: `test_run_checkpoint_codec` 39 von 39 bestanden. Es werden keine Zahlen gesetzt; eine neue Pfadinventur P1–P11 wurde in I2 nicht
+durchgeführt; über B1-F2 hinaus ist keine weitere belegte Testlücke aufgenommen. B1-F1 (keine firmwarefeste Grenze) bleibt offen und ist Gegenstand von I3.
+
+### 10.3 W5/M4: Entscheidungsgrundlage (I4; Beobachtungen, keine Eignungsaussage, nichts ausgeführt)
+
+Quellen: Code (Stand dieses Branches), `components/esp_system/include/esp_task_wdt.h`, `Kconfig` und `docs/en/api-reference/system/wdts.rst` im Checkout ESP-IDF `v6.1.1`, `SYSTEM_SAFETY_AND_RECOVERY`.
+W5 gilt unverändert (§7.1); es steht **nicht** die Geltung zur Auswahl.
+
+| W5-Bereich | Code-Anker | Heutiger Mechanismus | Nachweisstand |
+|---|---|---|---|
+| Sensorerfassung | `lib/device_platform_esp_idf/src/ds18b20_sampler_task.cpp` (eigene Task, `xTaskCreatePinnedToCore`, Schleife mit `vTaskDelay`) | Frische über Probenalter; nicht im TWDT abonniert | Frische belegt; Task-Überwachung nicht nachgewiesen |
+| Regel- und Sicherheits-/Fehleraufgabe | kein eigener Task: `application.update()` in der `for (;;)`-Hauptschleife von `main/app_main.cpp` (Task „main“), je Durchlauf `vTaskDelay(kCooperativeYieldTicks)` | keine Task-Überwachung | nicht nachgewiesen |
+| Persistenzaufgabe („soweit für den Lauf kritisch“) | kein eigener Task; Persistenzkoordination im Anwendungsaufruf derselben Hauptschleife | keine Task-Überwachung | Einordnung, was laufkritisch ist, ist fachlich (O-7 a), nicht vorgenommen |
+| Aktoranforderungs-Watchdog | Planner (#23) | vorhanden | F3/F4 belegt (§8.1, §10.1) |
+| Hauptsystem | historisch §8.4 (Source-HEAD `898e228`, v6.1): TWDT 5 s mit Idle-Tasks, `CONFIG_ESP_TASK_WDT_PANIC` nicht gesetzt, IWDT 300 ms, Bootloader-WDT 9000 ms; **aktuell** nur belegt, dass die versionierten `sdkconfig.defaults*` keine Watchdog-Option setzen (Suche in `main`, `lib`, `sdkconfig.defaults*`, `CMakeLists.txt`, `platformio.ini`: kein `esp_task_wdt_*`-Aufruf, keine `TASK_WDT`/`INT_WDT`-Option); die Projekt-`sdkconfig` ist git-ignoriert und kein Nachweis | ESP-IDF-Voreinstellung | historisch belegt, **aktuell erst in I8** am Build zu erheben |
+
+Weitere Beobachtung: `EspResetCauseSource` bildet die Reset-Ursachen (u. a. `ESP_RST_TASK_WDT`, `ESP_RST_INT_WDT`, `ESP_RST_PANIC`) ab; ausgewertet werden sie im Anwendungscode nach Suche
+nur für Anzeigetext (`fermentation_ui_text.cpp`). Eine Reaktion der Sicherheitslogik auf die Reset-Ursache wurde nicht gefunden.
+
+**Herstellerfakten (v6.1.1, im Checkout gelesen):** Der TWDT abonniert beim Start die Idle-Tasks (je Kern, `CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0/1`); weitere Tasks per
+`esp_task_wdt_add`, beliebige Nutzer per `esp_task_wdt_add_user`/`esp_task_wdt_reset_user`; abonnierte Tasks müssen `esp_task_wdt_reset` aufrufen. Bei Timeout wird standardmäßig nur eine
+Warnung mit Backtrace ausgegeben; ein Panic samt Reset folgt nur mit `CONFIG_ESP_TASK_WDT_PANIC` (Voreinstellung `n`).
+
+**Herleitung (nicht getestet, `NOT_RUN`):** Die Hauptschleife yieldet in jedem Durchlauf. Eine logische Blockade innerhalb eines weiter yieldenden Durchlaufs erkennen die Idle-Task-Abonnements
+nicht; eine nicht yieldende Schleife erzeugte nur Warnung und Backtrace, also keine Sicherheitsreaktion im Sinn von `SYSTEM_SAFETY` („Peltier sofort AUS, dann Lüfterreaktion“). Daraus folgt keine
+Eignungsaussage und keine Konfigurationsempfehlung. Die Voreinstellung zu belassen ist **keine** Erfüllung von W5, sondern der heutige Lückenstand.
+
+**Optionenübersicht ohne Empfehlung (Gegenstand O-7 a bis d; keine Werte):**
+
+| Option | Wirkung (aus Herstellerfakten) | Gegenstand der Beurteilung |
+|---|---|---|
+| (1) Zustand belassen | Warnung/Backtrace bei Nicht-Yield; keine Überwachung der Aufgaben | wäre die ausdrücklich zu entscheidende Nichterfüllung; Lücke bliebe |
+| (2) Aufgaben im TWDT abonnieren (`esp_task_wdt_add` / `_add_user`) mit Reset an definierten Stellen | Aufgabenbezogene Erkennung | welcher Bereich, welcher Fortschrittsnachweis „gesund“ ist, ist fachlich (O-7 a) |
+| (3) Timeout mit Panic/Reset (`CONFIG_ESP_TASK_WDT_PANIC` oder `trigger_panic`) | Reset statt Warnung | Verhältnis zu „kein automatischer Neustart als erste Reaktion“ (O-7 b); unbekannter Ausgangszustand im Reset `HW-33-02` (O-7 c) |
+| (4) andere Gestaltung durch die Fachperson | – | O-7 d (Gate-Relevanz) |
+
+Die Umsetzung (I5) wird erst nach den Eingaben O-7 a bis d als Plan-Delta geplant. `ACTUATOR_RELEASE=NO`, `C1=NOT_RUN`, `C2=BLOCKED`.
+
+
+## 11. B4: Entscheidungsgrundlage zum produktiven Rücksetzpfad (I6; Beobachtungen, nichts ausgeführt)
+
+Grundlage: [Plan #234 Rev. 3](../tasks/issue-234-r1-c1c2-decision-package-plan.md) §7.4 (freigegebene SHA `30abcc3779db7f2cd9a24d31e65fe73ed9ac371f`). Dokumentation; weder Code noch Test noch
+Vertrag wird geändert, keine Anforderung für einen neuen Pfad wird festgelegt.
+
+### 11.1 Drei Ebenen (getrennt geführt)
+
+| Ebene | Inhalt (Quelle) | Status |
+|---|---|---|
+| **A. Geltende #24-R1-Verträge** | `SAFETY_AND_FAULTS` (verbindlicher #24-R1-KISS-Interlockvertrag): in #24 kein generischer persistenter Safety-Latch, kein Restart-Zähler, kein Resetzeitfenster, **keine Service-PIN-Pflicht**, keine automatische `SAFETY_RECOVERY`-Gegenrichtung; Ack ist Anzeige und löscht weder Ursache noch Gate; jeder Boot validiert neu. `ACTUATOR_TIMING` („Issue #24 Release-1-Grenze“): Watchdog-Latch ist RAM-Latch je Boot; Reset im selben Boot nur über `applyExternalWatchdogFaultReset()` mit frischer Evidenz und explizitem Pfad; neue Request oder Ack löschen nicht; Reboot startet erneut all-off. `SYSTEM_SAFETY_AND_RECOVERY` (`SAFE_BOOT`): „Service-PIN ist kein #24-R1-Vertrag“ | geltend, unverändert; die Dokumente sind **konsistent**, es besteht kein Vertragswiderspruch |
+| **B. Trial-Semantik** | Trial-Plan §7: Thermal-Latch flüchtig; Rearm = Neustart plus erneutes `thermal set`; Parameter nie persistent; ein produktiver Service-PIN-Reset mit Stabilitätsprüfung ist nicht Teil des Trials | geltend für den Trial, unverändert |
+| **C. Historische Legacy-Regeln** | `SAFETY_AND_FAULTS` „C2-Legacy/Future – historische Vierklassenbeschreibung, nicht #24-R1“: unter anderem Fehler zurücksetzen mit mehreren Bedingungen und Service-PIN-Berechtigung, persistente Latches, automatische Wiederfreigaben; „kein #24-R1-Vertrag“ | historisch, nur referenzierbar, **kein** R1-Vertrag |
+
+### 11.2 Vorhandene Mechanik (Code-Lesen)
+
+- `ActuationInterlock::resetRequestWatchdog` (`actuation_interlock.cpp:252–276`) löscht den Watchdog-Latch im selben Boot nur, wenn der Planner passt, ein Latch besteht, die explizite
+  Aktivierung vorliegt und Bootvalidierung, Planner-Evidenz, frische Konfigurations- und Sensorevidenz, Thermalschutz `Ok`, validierte Persistenz mit bekanntem, nicht-SAFE_BOOT-Ladestatus und
+  vertrauenswürdigem Koordinatorzustand gegeben sind und eine frische Auswertung genau `ActuatorRequestWatchdog` liefert; danach `applyExternalWatchdogFaultReset`.
+- **Produktive Aufrufer:** keine. In `lib/` und `main/` besteht kein Aufruf von `resetRequestWatchdog` oder `applyExternalWatchdogFaultReset` außerhalb ihrer Definition; Aufrufer sind Tests
+  (`test_actuation_interlock`, `test_actuator_planner`, `test_r1_trial_profile_and_commands`).
+- **Thermal-Latch:** `ThermalSafetySupervisor` (`thermal_safety.hpp`): „latched: the latch is cleared only by a restart (volatile)“; es gibt keinen produktiven Rücksetzpfad.
+- **Neustart:** In `main/` und `lib/` wurde `esp_restart` nur in `main/issue_90_slice7_harness.cpp:621` gefunden (ob dieses Harness in einem Profilbuild gelinkt wird, wurde nicht geprüft). Der
+  Neustart als Rücksetzen ist damit durch Strom-/Hardware-Reset oder externe Auslösung gegeben, nicht durch einen Produktpfad.
+- Nachgewiesene Reset-Eigenschaften: Latch bleibt bis zum expliziten Reset, neue Auswertungen löschen ihn nicht (§8.1, `test_v2_p3_…`); Reset-Voraussetzungen und RAM-Natur auf Interlock-Ebene
+  (`test_watchdog_reset_requires_fresh_evidence_and_is_ram_only`); Neuaufbau der Anwendung nach Trip startet fail-closed (§9.3, `SIM-35-06`). Neustart am Gerät: `NOT_RUN`.
+
+### 11.3 Befund
+
+Der fehlende Aufrufer und der fehlende Thermal-Rücksetzpfad sind mit Ebene A und B vereinbar: Rücksetzen geschieht per Neustart; für den Watchdog-Latch besteht im selben Boot zusätzlich der
+explizite Planner-Pfad (Ebene A) ohne produktiven Aufrufer. Es ist **kein** Defekt und **keine** Vertragsabweichung festgestellt.
+
+### 11.4 Offene Anforderung (getrennt, Gegenstand O-9 a/b)
+
+Ob ein **neuer** produktiver #35-Rücksetzpfad in R1 benötigt wird und welche Anforderung (Auslöser, Berechtigung, Vorbedingungen, Vorgängerrolle gegenüber C2/Produktbetrieb) er erfüllen müsste,
+ist **nicht definiert**. Dieser Abschnitt schafft keinen Rücksetzvertrag und keine Implementierung; die Ebenen A bis C werden nicht vermischt.
+
+**Optionen (nicht gewählt, nicht empfohlen):** (1) kein neuer produktiver Pfad; Rücksetzen bleibt der Neustart gemäß Ebene A/B; ein Nichtbedarf müsste vom Owner ausdrücklich entschieden werden
+(F-3), Software nur Dokumentation und Nachweis des Neustartverhaltens. (2) Ein neuer Pfad mit einer erst festzulegenden Anforderung (Plan-Delta I7). (3) Andere Gestaltung durch die Fachperson.
+`ACTUATOR_RELEASE=NO`, `C1=NOT_RUN`, `C2=BLOCKED`.
