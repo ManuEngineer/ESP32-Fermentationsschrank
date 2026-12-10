@@ -71,6 +71,10 @@ class FermentationApplicationTestAccess {
         const FermentationApplication& application) {
         return application.controlChain_->planner;
     }
+    static const TemperatureController& controller(
+        const FermentationApplication& application) {
+        return application.controlChain_->controller;
+    }
     static void setLoadStatus(FermentationApplication& application,
                               RunPersistenceLoadStatus status) {
         application.persistenceLoadStatus_ = status;
@@ -1481,6 +1485,160 @@ void test_v2_p3_f3_running_watchdog_trip_through_the_chain_and_f4_latch_persists
     }
 }
 
+// ---------------------------------------------------------------------------
+// Issue #234 I1 (V2-1, V2-2, V2-3, V2-5; Befundbericht §10). Test fixtures
+// only: all numbers are TEST inputs, not proposals. They characterise EXISTING
+// code and change no product code. Labels as above: (i) assertion of a quoted
+// contract sentence, (ii) observation pinned so that a change becomes visible.
+// ---------------------------------------------------------------------------
+
+// Small positive error (target 30 C, TEST sensor value 27.5 C): the quote is
+// below the minimum-pulse fraction, so the planner accumulates, and after the
+// first pulse the integral contribution is positive. Establishes the state in
+// which "Akkumulator verwerfen" and "Integralanteil sperren" are observable.
+void v2EstablishAccumulatingWithIntegral(Chain& chain) {
+    chain.installPlannerParameters(true, v2PlannerParameters());
+    chain.air.setCelsius(27.5);
+    chain.cooling.setCelsius(27.5);
+    chain.product.setCelsius(27.5);
+    chain.warmUpSensors();
+    chain.startManualRun();
+    const auto& planner =
+        FermentationApplicationTestAccess::planner(chain.application).state();
+    const auto& controller =
+        FermentationApplicationTestAccess::controller(chain.application)
+            .state();
+    bool established = false;
+    for (int i = 0; i < 40 && !established; ++i) {
+        chain.step();
+        chain.assertSafeOutputs();
+        established = controller.integralContributionQuote > 0.0 &&
+                      planner.accumulator.accumulatedMillis > 0.0;
+    }
+    TEST_ASSERT_TRUE(established);
+    TEST_ASSERT_FALSE(planner.latchedWatchdogFault.has_value());
+    const auto live = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(live.has_value());
+    TEST_ASSERT_TRUE(live->interlockPermission ==
+                     ActuatorSafetyGateStatus::Allowed);
+}
+
+// (i) V2-1 / F2 in the integrated chain. An arrival rejection writes the
+// planner feedback `Rejected` and does NOT rebase the running watchdog base
+// (a rejected arrival is not a "neue gueltige Regelanforderung"). The base is
+// read from the planner state before and after the rejected tick.
+void test_v2_i1_f2_arrival_rejection_writes_rejected_feedback_and_keeps_base() {
+    Chain chain(testChainParameters());
+    v2EstablishAccumulatingWithIntegral(chain);
+    const auto& planner =
+        FermentationApplicationTestAccess::planner(chain.application).state();
+
+    const auto baseBefore = planner.lastNewRequestAcceptedAtMonotonicMillis;
+    TEST_ASSERT_TRUE(baseBefore.has_value());
+    TEST_ASSERT_TRUE(!planner.pendingFeedback.has_value() ||
+                     planner.pendingFeedback->disposition !=
+                         PreviousControlRequestFeedback::Disposition::Rejected);
+
+    chain.stepWithLatency(1'000U, 6'000U);
+    chain.assertSafeOutputs();
+    const auto value = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(value.has_value());
+    TEST_ASSERT_TRUE(value->admissionOutcome ==
+                     ActuatorAdmissionOutcome::StaleOnArrivalWatchdog);
+    TEST_ASSERT_TRUE(planner.pendingFeedback.has_value());
+    TEST_ASSERT_TRUE(planner.pendingFeedback->disposition ==
+                     PreviousControlRequestFeedback::Disposition::Rejected);
+    TEST_ASSERT_TRUE(planner.lastNewRequestAcceptedAtMonotonicMillis ==
+                     baseBefore);
+    TEST_ASSERT_FALSE(planner.latchedWatchdogFault.has_value());
+}
+
+// (i) V2-2 and V2-3 in the integrated chain, for the closed-gate rejection (F2)
+// and for the running watchdog trip (F3): the accumulated request is
+// discarded ("... wird die angesammelte Anforderung verworfen",
+// ACTUATOR_TIMING.md, precondition accumulatedMillis > 0 is asserted), the
+// planner feedback `Rejected` reaches the controller, and the integral
+// contribution is locked: it does not grow over the following ticks although
+// the control error stays positive. (ii) Not specified by a contract sentence
+// and therefore only pinned: the locked integral is HELD, not reset.
+void test_v2_i1_trip_discards_the_accumulator_and_locks_the_integral() {
+    struct Case {
+        std::uint64_t latencyMs;
+        bool latchExpected;
+    };
+    const Case cases[] = {{6'000U, false}, {3'000U, true}};
+    for (const auto& scenario : cases) {
+        Chain chain(testChainParameters());
+        v2EstablishAccumulatingWithIntegral(chain);
+        const auto& planner =
+            FermentationApplicationTestAccess::planner(chain.application)
+                .state();
+        const auto& controller =
+            FermentationApplicationTestAccess::controller(chain.application)
+                .state();
+        const double integralBefore = controller.integralContributionQuote;
+        TEST_ASSERT_TRUE(integralBefore > 0.0);
+        TEST_ASSERT_TRUE(planner.accumulator.accumulatedMillis > 0.0);
+
+        chain.stepWithLatency(1'000U, scenario.latencyMs);
+        chain.assertSafeOutputs();
+        TEST_ASSERT_EQUAL_DOUBLE(0.0, planner.accumulator.accumulatedMillis);
+        TEST_ASSERT_TRUE(planner.pendingFeedback.has_value());
+        TEST_ASSERT_TRUE(planner.pendingFeedback->disposition ==
+                         PreviousControlRequestFeedback::Disposition::Rejected);
+        TEST_ASSERT_EQUAL_INT(scenario.latchExpected ? 1 : 0,
+                              planner.latchedWatchdogFault.has_value() ? 1 : 0);
+
+        for (int i = 0; i < 4; ++i) {
+            chain.step();
+            chain.assertSafeOutputs();
+            TEST_ASSERT_FALSE(chain.peltierOn());
+            TEST_ASSERT_TRUE(controller.integralContributionQuote <=
+                             integralBefore);
+            TEST_ASSERT_EQUAL_DOUBLE(0.0,
+                                     planner.accumulator.accumulatedMillis);
+        }
+        // (ii) pinned observation: held, not reset.
+        TEST_ASSERT_EQUAL_DOUBLE(integralBefore,
+                                 controller.integralContributionQuote);
+    }
+}
+
+// (i) V2-5 route R-c: an open gate without a candidate does not trip the
+// watchdog. Target reached (TEST sensor value equals the target): the
+// evaluation carries no demand, the planner accepts it (Phase A sets the base)
+// and the running base never expires over many watchdog periods.
+void test_v2_i1_r_c_open_gate_without_demand_never_trips_the_watchdog() {
+    Chain chain(testChainParameters());
+    chain.installPlannerParameters(true, v2PlannerParameters());
+    chain.air.setCelsius(30.0);
+    chain.cooling.setCelsius(30.0);
+    chain.product.setCelsius(30.0);
+    chain.warmUpSensors();
+    chain.startManualRun();
+    const auto& planner =
+        FermentationApplicationTestAccess::planner(chain.application).state();
+    std::optional<std::uint64_t> previousBase;
+    for (int i = 0; i < 20; ++i) {
+        chain.step();
+        chain.assertSafeOutputs();
+        TEST_ASSERT_FALSE(chain.peltierOn());
+        TEST_ASSERT_FALSE(planner.latchedWatchdogFault.has_value());
+        const auto value = chain.application.actuationObservation();
+        TEST_ASSERT_TRUE(value.has_value());
+        TEST_ASSERT_TRUE(value->interlockPermission ==
+                         ActuatorSafetyGateStatus::Allowed);
+        TEST_ASSERT_FALSE(value->watchdogFaultActive);
+        TEST_ASSERT_TRUE(
+            planner.lastNewRequestAcceptedAtMonotonicMillis.has_value());
+        if (previousBase.has_value() && i > 2) {
+            TEST_ASSERT_TRUE(*planner.lastNewRequestAcceptedAtMonotonicMillis >
+                             *previousBase);
+        }
+        previousBase = planner.lastNewRequestAcceptedAtMonotonicMillis;
+    }
+}
+
 // M3: real application ticks between UI refreshes and the exact production
 // render gate, hit test, workspace and dispatch. A successful host render
 // acknowledgement stands in for the display return value.
@@ -1805,5 +1963,9 @@ int main(int, char**) {
     RUN_TEST(
         test_v2_obs_f1_lifecycle_inner_fan_and_recovery_are_unchanged_by_the_outage);
     RUN_TEST(test_v2_obs_f3_verdict_lifecycle_and_latch_across_run_end);
+    RUN_TEST(
+        test_v2_i1_f2_arrival_rejection_writes_rejected_feedback_and_keeps_base);
+    RUN_TEST(test_v2_i1_trip_discards_the_accumulator_and_locks_the_integral);
+    RUN_TEST(test_v2_i1_r_c_open_gate_without_demand_never_trips_the_watchdog);
     return UNITY_END();
 }
