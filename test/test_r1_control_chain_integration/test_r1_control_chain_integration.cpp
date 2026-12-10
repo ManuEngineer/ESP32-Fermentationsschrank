@@ -1629,6 +1629,15 @@ void test_v2_i1_r_c_open_gate_without_demand_never_trips_the_watchdog() {
         TEST_ASSERT_TRUE(value->interlockPermission ==
                          ActuatorSafetyGateStatus::Allowed);
         TEST_ASSERT_FALSE(value->watchdogFaultActive);
+        // Observable state: the last evaluation carries a request with
+        // direction Idle and no time quote, and the planner reason is
+        // NeutralIdle. acceptedCommand is empty here and NoValidRequest is not
+        // observable, so it is not asserted.
+        TEST_ASSERT_TRUE(value->planReason == ActuatorPlanReason::NeutralIdle);
+        TEST_ASSERT_TRUE(value->evaluation.has_value());
+        TEST_ASSERT_TRUE(value->evaluation->requestDirection ==
+                         AbstractControlDirection::Idle);
+        TEST_ASSERT_EQUAL_DOUBLE(0.0, value->evaluation->requestTimeQuote);
         TEST_ASSERT_TRUE(
             planner.lastNewRequestAcceptedAtMonotonicMillis.has_value());
         if (previousBase.has_value() && i > 2) {

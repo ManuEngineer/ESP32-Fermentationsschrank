@@ -365,10 +365,10 @@ beurteilende Person und Datum, Verträglichkeit mit Mindest-Ein ≤ Schaltfenste
 
 | Nr. | Frage | Heutiger Vertrag | Offen für die Fachperson |
 |---|---|---|---|
-| O-2 | Zahlen und Sicherheitsbegründung für `polarityDeadTimeMillis` (Untergrenze verbindlich), `switchingWindowMillis` (Unter- und Obergrenze), `outerFanPostRunMillis` (Mindest- und Maximalgrenze), `minimumOnMillis`/`minimumOffMillis` | Existenz verbindlich („nur verschärft“), Zahlen `TBD_COMMISSIONING`, nie Laufzeitwert | Werte und Begründung; Messbasis (`HW-33-04` `NOT_RUN`) |
-| O-3 | **Grenzart** der Mindest-Einschaltzeit (Unter-, Obergrenze oder beide); Bestätigung der Untergrenze für Mindest-Auszeit | `ACTUATOR_TIMING` nennt „innerhalb firmwarefester Grenzen“ ohne Richtung; „Beziehungen“ nennt für Mindest-Auszeit und Totzeit Untergrenzen, der Schnitt-3-Plan führt Mindest-Aus ohne Richtung (Dokumentationsbeobachtung) | Richtung je Feld; Quellenabgleich bestätigen oder Klarstellung an #35 |
-| O-4 | Innenlüfter-Nachlauf: besteht eine **firmwarefeste Grenze** im Sinn von V1 (Obergrenze; Zulässigkeit von `0`)? | `0` zulässig; „zulässiger Einstellbereich“ `TBD_COMMISSIONING`, nicht „firmwarefest“ genannt; Fehlerstrategie Phase 8B/8C offen | ja/nein, Richtung, ggf. Wert und Begründung |
-| O-5 | Impulsakkumulator-Kappe: Lesart **L1** (firmwarefeste Konstante, Parameter entfällt: Persistenz-/Parametervertrag ändert sich), **L2** (Serviceparameter mit firmwarefester Grenze, käme in §3.1), **L3** („fest“ = begrenzt; keine V1-Grenze) | „feste Obergrenze, nicht unbegrenzt wachsend“; Zahl `TBD_COMMISSIONING`; Vertrag #35, Safety-Anteil #36 | Lesart mit Begründung; bei L1/L2 Zahl |
+| O-2 | Zahlen und Sicherheitsbegründung für `polarityDeadTimeMillis` (Untergrenze verbindlich), `switchingWindowMillis` (Unter- und Obergrenze), `outerFanPostRunMillis` (Mindest- und Maximalgrenze), `minimumOnMillis`/`minimumOffMillis`, `pulseAccumulatorCapMillis` (Begrenzung gemäß L2) | Existenz verbindlich („nur verschärft“), Zahlen `TBD_COMMISSIONING`, nie Laufzeitwert | Werte und Begründung; Messbasis (`HW-33-04` `NOT_RUN`) |
+| O-3 | **Grenzart** der Mindest-Einschaltzeit (Unter-, Obergrenze oder beide). Zum Teil „Untergrenze für Mindest-Auszeit“: technische Vertragslesart des Agenten (Phase 7B nennt firmwarefeste Untergrenzen für Mindest-Auszeit und Totzeit, nur verschärfbar; Plan #234 §8.4), **Bestätigung offen**; der Schnitt-3-Plan führt Mindest-Aus weiterhin ohne Richtung (dokumentierte Divergenz, dem Owner vorgelegt) | `ACTUATOR_TIMING` nennt für Mindest-Ein „innerhalb firmwarefester Grenzen“ ohne Richtung; strukturell besteht `Mindest-Ein ≤ Schaltfenster` bereits (keine firmwarefeste Grenze) | Richtung der Mindest-Ein-Grenze (technisch nicht aus dem Vertrag ableitbar); Bestätigung der Lesart für Mindest-Aus |
+| O-4 | Innenlüfter-Nachlauf: **Bestätigung**, dass keine firmwarefeste Grenze besteht (`0` bleibt zulässig), oder Grenze mit Begründung | Vertrag nennt für den Außenlüfter firmwarefeste Mindest- und Maximalgrenzen, für den Innenlüfter nur „konfigurierbar“ und einen PIN-geschützten Einstellbereich `TBD_COMMISSIONING`; die Lesart „keine V1-Grenze“ ist mit dem Vertrag verträglich (Plan #234 §8.4); Fehlerstrategie Phase 8B/8C offen | ja/nein; bei Grenze Richtung, Wert, Begründung |
+| O-5 | **Entschieden (Owner): Lesart L2** (Serviceparameter mit firmwarefester Grenze; bestehende Validierungs- und Persistenzstruktur, E2 = A, kein Schemawechsel) als Architekturziel, **vorbehaltlich fachlicher Qualifikation** | „feste Obergrenze, nicht unbegrenzt wachsend“; Zahlen `TBD_COMMISSIONING`; Vertrag #35, Safety-Anteil #36 | fachliche Qualifikation der L2-Wahl; Zahlen (Unter-/Obergrenze der Kappe) als Teil von O-2 |
 
 **Nicht angefragt:** Zahlenvorschläge des Agenten. **Danach:** ausdrückliche Umsetzungsfreigabe O-6 durch den Owner; V1-Erzwingung als bedingter Slice I3 im gemeinsamen PR #235 nach den erforderlichen Plan- und Fachfreigaben.
 
@@ -386,7 +386,7 @@ Bootloader-Watchdog 9000 ms (ESP-IDF-Voreinstellung, nicht versioniert gesetzt).
 | c) **Ausgangszustand im Reset** | `HW-33-02` offen (`NOT_RUN`); historischer Reset-FAIL der Lüfter, Owner-akzeptierte Abweichung (kein PASS) | Beurteilung des Zustands, soweit für die Reaktion relevant |
 | d) **Gate-Relevanz:** ist W5/M4 Vorgänger von `G-C2` (und von C1)? | weder belegt noch ausgeschlossen | Aussage mit Begründung; Entscheid beim Owner |
 
-Folge: bedingter Slice I5 im gemeinsamen PR #235; erst nach O-7 und erforderlichem Plan-Delta sowie Plan- und Fachfreigaben. Jetzt kein Entwurf, keine Konfiguration.
+Folge: bedingter Slice I5 im gemeinsamen PR #235; Planungsdelta (Mindestdelta M, Ressourcenvergleich) in [Plan #234 §8.3](../tasks/issue-234-r1-c1c2-decision-package-plan.md); Umsetzung erst nach Planfreigabe und nach O-7 a bis d (qualifizierte externe Bestätigung). Keine Konfiguration, keine Zeitwerte, keine Reaktionswahl durch den Agenten.
 
 ### A.4 O-8 – V2-Restnachweise (Gate-Relevanz: Vorgängerstatus gegenüber `G-P2` nicht belegt)
 
@@ -398,14 +398,13 @@ Quelle: Plan Rev. 2 §6 (V2-1 bis V2-10), [Befundbericht §9.3](ISSUE35_SCHNITT2
 | teils real | V2-4 Boot nach Trip am Gerät (`NOT_RUN`) | Fachperson/extern | ob und wie nachzuweisen (ohne Testanleitung hier) |
 | fachlich | V2-7 Latenz R-a (C3) und Einfluss auf W3, V2-9 DV3 Erkennungsdauer/Sensorzyklus (W4), V2-10 Fehlerstrategie Innenlüfter, Eignung der Reaktionen und des Peltier-Aus-Pfads, reale Brückenwirkung | Fachperson | Eignungsbeurteilung; Zahlen nur über den Owner-/E1-Pfad, keine angenommenen Werte |
 
-### A.5 O-9 – B4 produktiver Rücksetzpfad (Gate-Relevanz: für C1 nicht Vorgänger belegt; für C2/Produktbetrieb unbelegt)
+### A.5 O-9 – B4 produktiver Rücksetzpfad – **entschieden (Owner): O-9 = A**
 
-Quellen: Plan Rev. 2 §6, [Trial-Plan §7](../tasks/r1-sensor-display-and-control-trial-plan.md), Abhängigkeitsplan B4. Stand: Reset nur explizit, kein stilles Löschen (#23); auf Planner-/Interlock-Ebene möglich („darf“, nicht „muss“), **kein produktiver Aufrufer**.
+Für R1 gibt es keine zusätzliche produktive Resetfunktion; der bestehende Recovery-/Clear-Vertrag bleibt unverändert (Neustart als Rücksetzen; [Plan #234 §8.2](../tasks/issue-234-r1-c1c2-decision-package-plan.md), [Befundbericht §11](ISSUE35_SCHNITT2_BEFUNDBERICHT.md)). Es entsteht keine neue UI, API, Persistenz oder Resetmechanik.
 
-| Teilfrage | Zu beurteilen (Fachperson) |
+| Teilfrage | Für die Fachperson |
 |---|---|
-| a) Unter welchen Bedingungen darf ein Rearm nach Watchdog-Latch oder Thermal-Trip im Produktbetrieb erfolgen (Auslöser, Berechtigung, Vorbedingungen)? | Anforderung, nicht Implementierung |
-| b) **Vorgängerrolle** gegenüber C2 und Produktbetrieb; für C1 gilt nach Trial-Plan §7 Neustart plus erneutes `thermal set` | Aussage mit Begründung; Entscheid beim Owner (#35/#36) |
+| Bestätigung des Nichtbedarfs und der Eignung des Neustarts als einzigem Rücksetzweg (Auslöser, Berechtigung, Vorbedingungen, Vorgängerrolle gegenüber C2/Produktbetrieb; für C1 gilt nach Trial-Plan §7 Neustart plus erneutes `thermal set`) | Aussage mit Begründung; bis dahin `QUALIFICATION_OPEN`; Entscheid beim Owner (#35/#36) |
 
 ### A.6 Getrennt auszuweisen: offene Nachweise aus #230
 

@@ -548,7 +548,7 @@ Tests in `test_r1_control_chain_integration` (Kette Regler → Planner → Treib
 | V2-1 | `test_v2_i1_f2_arrival_rejection_writes_rejected_feedback_and_keeps_base` | (i) | Ankunftsablehnung (`StaleOnArrivalWatchdog`) schreibt das Planner-Feedback `Rejected` (Vorbedingung: vorher nicht `Rejected`); die laufende Basis `lastNewRequestAcceptedAtMonotonicMillis` ist unverändert; kein Latch |
 | V2-2 | `test_v2_i1_trip_discards_the_accumulator_and_locks_the_integral` | (i); „gehalten, nicht zurückgesetzt“ (ii) | für F2 (Gate zu) und F3 (Watchdog-Trip, Latch): `Rejected` erreicht den Regler; der Integralanteil wächst in den Folgeticks nicht (Vorbedingung: positiv, Regelabweichung bleibt positiv); er bleibt auf dem Wert vor dem Ereignis stehen (gepinnt, kein Vertragssatz) |
 | V2-3 | derselbe Test | (i) | der Akkumulator ist nach dem Ereignis 0 (Vorbedingung: vor dem Ereignis > 0) und bleibt es |
-| V2-5 / R-c | `test_v2_i1_r_c_open_gate_without_demand_never_trips_the_watchdog` | (i) | offenes Gate und Auswertung ohne Bedarf: über viele Watchdog-Perioden kein Latch, die Basis rückt fort |
+| V2-5 / R-c | `test_v2_i1_r_c_open_gate_without_demand_never_trips_the_watchdog` | (i) | offenes Gate und Auswertung mit Request-Richtung `Idle`, Quote 0 und Planner-Grund `NeutralIdle` (kein Bedarf): über viele Watchdog-Perioden kein Latch, die Basis rückt fort. `acceptedCommand` ist in diesem Zustand leer und die Bedarfsklasse `NoValidRequest` nicht beobachtbar; sie wird nicht behauptet. Der Befund ersetzt die Formulierung „Phase A nimmt auch eine `NoValidRequest`-Auswertung an“ aus §8.2 nicht, belegt aber nur den beobachteten Zustand |
 
 Ergebnis des gezielten Laufs: `test_r1_control_chain_integration` vollständig bestanden. **Gegenprobe (V2-2):** mit vorübergehend entferntem Sperrzweig im Regler
 (`allowPositiveIntegration` bei vorhandenem Feedback stets wahr; nicht committet, Quelle wiederhergestellt) schlägt der Test fehl. V2-1, V2-3 und die Latch-Aussagen stützen sich auf Planner-Verhalten,
@@ -622,11 +622,13 @@ Vertrag wird geändert, keine Anforderung für einen neuen Pfad wird festgelegt.
 
 ### 11.2 Vorhandene Mechanik (Code-Lesen)
 
+- `ActuatorPlanner::applyExternalWatchdogFaultReset` wird im Code ausschließlich intern von `ActuationInterlock::resetRequestWatchdog` aufgerufen; der **produktive Einstieg** in den
+  Interlock-Reset fehlt (kein Aufrufer außer Tests).
 - `ActuationInterlock::resetRequestWatchdog` (`actuation_interlock.cpp:252–276`) löscht den Watchdog-Latch im selben Boot nur, wenn der Planner passt, ein Latch besteht, die explizite
   Aktivierung vorliegt und Bootvalidierung, Planner-Evidenz, frische Konfigurations- und Sensorevidenz, Thermalschutz `Ok`, validierte Persistenz mit bekanntem, nicht-SAFE_BOOT-Ladestatus und
   vertrauenswürdigem Koordinatorzustand gegeben sind und eine frische Auswertung genau `ActuatorRequestWatchdog` liefert; danach `applyExternalWatchdogFaultReset`.
-- **Produktive Aufrufer:** keine. In `lib/` und `main/` besteht kein Aufruf von `resetRequestWatchdog` oder `applyExternalWatchdogFaultReset` außerhalb ihrer Definition; Aufrufer sind Tests
-  (`test_actuation_interlock`, `test_actuator_planner`, `test_r1_trial_profile_and_commands`).
+- **Produktive Aufrufer:** keine. In `lib/` und `main/` besteht kein Aufruf von `resetRequestWatchdog` außerhalb seiner Definition, und `applyExternalWatchdogFaultReset` wird nur von ihm aufgerufen;
+  Aufrufer sind Tests (`test_actuation_interlock`, `test_actuator_planner`, `test_r1_trial_profile_and_commands`).
 - **Thermal-Latch:** `ThermalSafetySupervisor` (`thermal_safety.hpp`): „latched: the latch is cleared only by a restart (volatile)“; es gibt keinen produktiven Rücksetzpfad.
 - **Neustart:** In `main/` und `lib/` wurde `esp_restart` nur in `main/issue_90_slice7_harness.cpp:621` gefunden (ob dieses Harness in einem Profilbuild gelinkt wird, wurde nicht geprüft). Der
   Neustart als Rücksetzen ist damit durch Strom-/Hardware-Reset oder externe Auslösung gegeben, nicht durch einen Produktpfad.

@@ -1,13 +1,14 @@
-# #234 – R1: Gemeinsamer Software-Integrations-PR zu #35 (V1, V2, W5/M4, B4) und Entscheidungsvorlage C1/C2 (Plan, Revision 3)
+# #234 – R1: Gemeinsamer Software-Integrations-PR zu #35 (V1, V2, W5/M4, B4) und Entscheidungsvorlage C1/C2 (Plan, Revision 4)
 
 Auftrag: „R1 – Anschluss an PR #229 / Issue #35“. Basis: `main` `67b79516ad818e2fabb7d44adf816309fc0285ca` (nach PR #233). Anknüpfung (keine erneute Gesamtplanung, keine neue Kampagnenmatrix):
 [Plan Rev. 2 #32/#33](issue-32-33-joint-commissioning-evidence-plan.md) (D-5, O-1 bis O-12), [Gatepaket C1 §9](../audits/R1_C1_GATE_PACKAGE.md#9-gemeinsame-evidenzzuordnung-3233),
-[#35-Abhängigkeitsplan §4](issue-35-dependency-resolution-plan.md). **Revision 3** (Korrekturstand gemäß „PR #235 – Gezielte Plankorrektur Rev. 3“, Review-Basis `ab56f9f68170d188ea4092d9be995f3becc29810`: F-3, B4-Abgrenzung, W5-Präzisierung) erweitert den Plan auf demselben Branch gemäß „PR #235 – Gemeinsamer R1-Software-Integrationsauftrag“ (Ausgangsstand `219f4eae39331024b0e7877533da17c82c2edaa2`) um den gemeinsamen Software-Integrationsumfang (§7); §1–§6 und Anlage A gelten fort, soweit §7 sie nicht ausdrücklich ändert. Revision 2 setzte das Plankorrekturdelta Rev. 1 (Review-HEAD `b964b0602e43d45130ce5bae27af19fe737272b4`: B1, F-1, F-2, Präzisierung A.6) und den Nachtrag „Ownerentscheide zu Plan Rev. 1“ um; der Nachtrag ist keine Umsetzungs-, Parameter- oder Hardwarefreigabe. Dieser Plan-PR enthält den Roadmap-Sync nach #233 und die Entscheidungsvorlage (Anlage A); er ändert keine Anforderung.
+[#35-Abhängigkeitsplan §4](issue-35-dependency-resolution-plan.md). **Revision 4** (Planungsdelta §8 gemäß „PR #235 – Workshop-Entscheide und nächstes Planungsdelta (I3/I5/I7)“, Basis reviewter HEAD `66024bae8722e614a9939b385b06e11388a7ec98`) konsolidiert die Owner-Entscheide zu I3/I5/I7 in §7.2, §7.5 und §8. **Revision 3** (Korrekturstand gemäß „PR #235 – Gezielte Plankorrektur Rev. 3“, Review-Basis `ab56f9f68170d188ea4092d9be995f3becc29810`: F-3, B4-Abgrenzung, W5-Präzisierung) erweitert den Plan auf demselben Branch gemäß „PR #235 – Gemeinsamer R1-Software-Integrationsauftrag“ (Ausgangsstand `219f4eae39331024b0e7877533da17c82c2edaa2`) um den gemeinsamen Software-Integrationsumfang (§7); §1–§6 und Anlage A gelten fort, soweit §7 sie nicht ausdrücklich ändert. Revision 2 setzte das Plankorrekturdelta Rev. 1 (Review-HEAD `b964b0602e43d45130ce5bae27af19fe737272b4`: B1, F-1, F-2, Präzisierung A.6) und den Nachtrag „Ownerentscheide zu Plan Rev. 1“ um; der Nachtrag ist keine Umsetzungs-, Parameter- oder Hardwarefreigabe. Dieser Plan-PR enthält den Roadmap-Sync nach #233 und die Entscheidungsvorlage (Anlage A); er ändert keine Anforderung.
 
 ```text
 PLAN_REV2=APPROVED (5f0fefeb15861a802fad6934b030bb909e0d840b; S1_S2_DONE, nur Dokumentation)
-PLAN_REV3=PROPOSED   PLAN_APPROVED_REV3=NO   IMPLEMENTATION_GO_REV3=PENDING   VALUES_PROPOSED=NONE   CONTRACT_RELAXATION=NONE
-INDEPENDENT_SLICES=I1,I2,I4,I6   CONDITIONAL_SLICES=I3,I5,I7 (Umsetzung nur mit fachlich qualifizierten, vom Owner übernommenen Eingaben; bleiben im Umfang)
+PLAN_REV3=APPROVED (30abcc3779db7f2cd9a24d31e65fe73ed9ac371f; I1/I2/I4/I6 umgesetzt, Zwischenreview PASS auf 66024bae8722e614a9939b385b06e11388a7ec98)
+PLAN_REV4=PROPOSED (Planungsdelta §8: I3/I5/I7)   PLAN_APPROVED_REV4=NO   IMPLEMENTATION_GO_REV4=PENDING   VALUES_PROPOSED=NONE   CONTRACT_RELAXATION=NONE
+INDEPENDENT_SLICES=I1,I2,I4,I6 (DONE)   CONDITIONAL_SLICES=I3,I5,I7 (Rev. 4: O-9=A, O-5=L2 als Architekturziel, I5 Mindestdelta; Umsetzung nur nach Plan-Freigabe und qualifizierten Eingaben; bleiben im Umfang)
 FINAL_EVIDENCE=I8 (nach Klärung aller bedingten Slices und auf endgültigem Softwarestand; §§7.2, 7.3 und 7.6)
 F-3=DECIDED (kein automatischer Teilabschluss; Reduktion des Abschlussumfangs nur per separatem Ownerentscheid)
 ACTUATOR_RELEASE=NO   C1=NOT_RUN   C2=BLOCKED   G-P1/G-T/G-C1/G-P2/G-C2=NOT_GRANTED   TARGET_IMAGE=UNBOUND_PENDING_SOFTWARE_WORK
@@ -78,16 +79,16 @@ Grundlagen (keine zweite Evidenzmatrix, keine erneute Gesamtplanung): [V1-Schnit
 |---|---|---|---|
 | I1 | **V2-digital:** V2-1 (F2: Feedback `Rejected` und unveränderte laufende Basis in der Kette, V2-Plan P2), V2-2 (Kette Planner-Feedback → Integralsperre im Watchdog-Fall), V2-3 (Akkumulator verwerfen im integrierten Aufbau), V2-5 (Auslöserouten R-a bis R-c: Erreichbarkeit im Produktpfad belegen, sonst Befund zur Erreichbarkeit). Ist ein Fall im Fixture nicht herstellbar, entsteht ein dokumentierter Befund, kein Produktionscode | Tests in `test_r1_control_chain_integration`; Befund in Befundbericht §10 | keine (unabhängig) |
 | I2 | **V1-vorbereitend:** fehlender Negativtest des Run-Checkpoint-Decoders (P8) für einen **strukturell** ungültigen Planner-Satz (Befundbericht B1-F2) und weitere nur nach Pfadinventur P1–P11 belegte Testlücken; **ohne Zahlen**, gegen das bestehende `classifyActuatorPlannerParameters` | Tests (`test_run_checkpoint_codec`, ggf. weitere der Pfadinventur) | keine (unabhängig) |
-| I3 | **V1-Erzwingung** (Schnitt-3-Plan S1, S3, S4): Konstanten je Feld getrennt nach Unter-/Obergrenze, Erweiterung von `classify` (E2 = Option A, kein neuer Zustand), Konsistenz-`static_assert`, Einheits- und Pfadtests, Fixtures, Dokumentation, neue `SIM-`-Zeilen | Produktionscode, Tests, Doku | O-2 bis O-5 fachlich qualifiziert und vom Owner übernommen **und** ausdrückliche Umsetzungsfreigabe O-6 für diesen Slice (die Freigabe dieses Plans ersetzt sie nicht) |
+| I3 | **V1-Erzwingung** (Schnitt-3-Plan S1, S3, S4) gemäß §8.4: Konstanten je Feld getrennt nach Unter-/Obergrenze, Erweiterung von `classify` (E2 = Option A, kein neuer Zustand), Konsistenz-`static_assert`, Einheits- und Pfadtests, Fixtures, Dokumentation, neue `SIM-`-Zeilen; Impulsakkumulator-Kappe bleibt Serviceparameter mit firmwarefester Begrenzung (O-5 = L2, vorbehaltlich fachlicher Qualifikation) | Produktionscode, Tests, Doku | O-2 (Zahlen mit Sicherheitsbegründung, einschließlich Kappe), O-3 (Mindest-Ein-Richtung), O-4 (Bestätigung) fachlich qualifiziert und vom Owner übernommen **und** ausdrückliche Umsetzungsfreigabe O-6 (die Freigabe dieses Plans ersetzt sie nicht) |
 | I4 | **W5/M4-Entscheidungsgrundlage** (§7.4): je W5-Bereich Code-Anker, Mechanismus und Nachweisstand, Herstellerfakten ESP-IDF v6.1.1, Optionenübersicht ohne Empfehlung | Dokumentation in Befundbericht §10 (neu, kein neues Dokument) | keine (unabhängig) |
-| I5 | **W5/M4-Umsetzung:** Inhalt wird erst nach O-7 a bis d als konkretes Plan-Delta geplant (nicht jetzt entworfen) | nach Plan-Delta | I4 und O-7 a bis d (Erfüllung/Eignung je Bereich, Reaktionsvertrag, Ausgangszustand im Reset, Gate-Relevanz) |
+| I5 | **W5/M4-Umsetzung** gemäß §8.3: Mindestdelta auf vorhandenen Herstellermechanismen (bestehender TWDT: Abonnement und `esp_task_wdt_reset` der vorhandenen Ausführungsstruktur Hauptschleife und Sampler-Task); keine neue Task, Supervisor-Schicht, Queue oder Zustandskopie; Reaktion, Reset-Ausgangszustand und Gate-Relevanz nicht Teil des Deltas (O-7 b bis d) | Produktionscode (nur nach Freigabe) | Plan Rev. 4 freigegeben **und** O-7 a bis d fachlich qualifiziert bestätigt und vom Owner übernommen; kein Code vorher |
 | I6 | **B4-Entscheidungsgrundlage** (§7.4): geltende #24-R1-Verträge, Trial-Semantik und historische Legacy-Regeln getrennt, vorhandene Mechanik, offene Anforderung an einen etwaigen neuen Pfad, Optionen ohne Empfehlung | Dokumentation in Befundbericht §11 (neu) | keine (unabhängig) |
-| I7 | **B4-Umsetzung:** nur bei O-9 a und b; konkretes Plan-Delta vorab | nach Plan-Delta | I6 und O-9 |
+| I7 | **B4: Nichtbedarf eines neuen produktiven Rücksetzpfads** (O-9 = A, Owner-Entscheid) gemäß §8.2: Begründung und Zuordnung vorhandener digitaler Nachweise; nicht belegte Vertragserfüllung und externe Eignung offen ausgewiesen; **keine** neue UI, API, Persistenz oder Resetmechanik; Status `DECIDED_NO_NEW_PATH`, `QUALIFICATION_OPEN` | Dokumentation in diesem Plan (§8.2); kein Produktionscode, kein weiterer Bericht | Plan Rev. 4 freigegeben; ein später als notwendig erkannter Pfad bräuchte Planrevision und neuen Ownerentscheid |
 | I8 | **Abschlussnachweis** (§7.6, endgültiger Softwarestand, kein Zwischenabschluss): beide Profile v6.1.1 gebaut, Artefaktidentität, Konfiguration (schließt V2-6), Ressourcenberichte, digitale Nachweise | Evidence `docs/audits/ISSUE234_R1_SOFTWARE_TARGET_STATE_EVIDENCE.md` | alle Slices des Gesamtumfangs (ausgeführt oder durch ausdrücklichen Ownerentscheid als Nichtbedarf entschieden); endgültiger Codestand |
 
 ### 7.3 Abhängigkeiten und Reihenfolge
 
-I1, I2, I4, I6 sind **unabhängig** voneinander und von fachlichen Eingaben; sie werden nicht durch offene Punkte blockiert. I3 hängt an Eingaben (O-2 bis O-6), I5 an I4 und O-7, I7 an I6 und O-9. I8 folgt als letzter Slice und bezieht sich auf den **endgültigen** Softwarestand des Gesamtumfangs, nicht auf einen Zwischenabschluss. Vorgeschlagene Reihenfolge: I2, I1, I4, I6, [I3, I5, I7, sobald ihre Voraussetzungen erfüllt sind], I8. Berührte Stellen: `test_r1_control_chain_integration` (I1, I3-Fixtures), `classifyActuatorPlannerParameters` und Konsumenten (I2, I3), `main/app_main.cpp`/`sdkconfig.defaults` (nur I5), Interlock/Application (nur I7).
+I1, I2, I4, I6 sind **unabhängig** voneinander und von fachlichen Eingaben; sie werden nicht durch offene Punkte blockiert. I3 hängt an Eingaben (O-2 bis O-6), I5 an I4, Planfreigabe Rev. 4 und O-7 a bis d, I7 ist nach O-9 = A reine Dokumentation (§8.2) ohne Produktionscode. I8 folgt als letzter Slice und bezieht sich auf den **endgültigen** Softwarestand des Gesamtumfangs, nicht auf einen Zwischenabschluss. Vorgeschlagene Reihenfolge: I2, I1, I4, I6, [I3, I5, I7, sobald ihre Voraussetzungen erfüllt sind], I8. Berührte Stellen: `test_r1_control_chain_integration` (I1, I3-Fixtures), `classifyActuatorPlannerParameters` und Konsumenten (I2, I3), `main/app_main.cpp`/`sdkconfig.defaults` (nur I5), Interlock/Application werden von I7 nicht berührt.
 
 ### 7.4 Erarbeitete digitale Entscheidungsgrundlagen (Stand `main` `67b7951`, ESP-IDF-Checkout `v6.1.1`; Beobachtungen, keine Eignungsaussage, nichts ausgeführt)
 
@@ -116,15 +117,15 @@ Herstellerfakten (v6.1.1): Der TWDT überwacht standardmäßig die Idle-Tasks un
 
 **Befund (digital):** `resetRequestWatchdog` hat im Produktpfad keinen Aufrufer (nur Tests); für den Thermal-Latch gibt es keinen produktiven Rücksetzpfad. Das ist mit Ebene A und B vereinbar: Rücksetzen geschieht per Neustart; für den Watchdog-Latch besteht im selben Boot zusätzlich der explizite Planner-Pfad (Ebene A) ohne produktiven Aufrufer.
 **Offene Anforderung (getrennt):** Ob ein **neuer** produktiver #35-Rücksetzpfad in R1 benötigt wird, und welche Anforderung (Auslöser, Berechtigung, Vorbedingungen, Vorgängerrolle gegenüber C2/Produktbetrieb) er erfüllen müsste, ist **nicht definiert** und Gegenstand von O-9 a/b. Diese Korrektur schafft keinen Rücksetzvertrag und keine Implementierung; die Ebenen A bis C werden nicht vermischt.
-**Optionen für O-9 (nicht gewählt, nicht empfohlen):** (1) kein neuer produktiver Pfad; Rücksetzen bleibt der Neustart gemäß Ebene A/B, begründeter Nichtbedarf müsste vom Owner ausdrücklich entschieden werden (F-3), Software nur Dokumentation und Nachweis des Neustartverhaltens; (2) ein neuer Pfad mit einer erst festzulegenden Anforderung (Plan-Delta I7); (3) andere Gestaltung durch die Fachperson.
+**Entscheid zu O-9:** Option (1) (kein neuer produktiver Pfad; Rücksetzen bleibt der Neustart gemäß Ebene A/B) ist vom Owner entschieden (O-9 = A, §8.2); die früher geführten Optionen (2) neuer Pfad und (3) andere Gestaltung entfallen für R1, solange kein neuer Bedarf erkannt und entschieden wird.
 
 ### 7.5 Fachliche Eingaben punktgenau (aus Gatepaket C1 §10; nichts erfunden)
 
 | Slice | Benötigte Eingabe | §10 | Folge bei Ausbleiben |
 |---|---|---|---|
-| I3 | Werte und Sicherheitsbegründung je Feld (Untergrenze/Obergrenze getrennt), Grenzart Mindest-Ein, Untergrenze Mindest-Aus, Innenlüfter-Nachlauf (Grenze ja/nein), Lesart Impulsakkumulator L1/L2/L3, dazu ausdrückliche Umsetzungsfreigabe O-6 | A.2 (O-2 bis O-5) | V1 bleibt offen; Vorgänger von `G-P2` nicht erfüllt |
-| I5 | Erfüllung/Eignung je W5-Bereich (Geltung steht nicht zur Auswahl), Reaktionsvertrag, Ausgangszustand im Reset, Gate-Relevanz | A.3 (O-7 a bis d) | W5/M4 bleibt offen; digitale Grundlage (I4) liegt vor |
-| I7 | ob ein neuer produktiver Rücksetzpfad benötigt wird und welche Anforderung (Bedingungen, Berechtigung, Vorgängerrolle gegenüber C2/Produktbetrieb) er erfüllen müsste, oder ausdrücklich entschiedener Nichtbedarf | A.5 (O-9 a, b) | B4 bleibt offen; digitale Grundlage (I6) liegt vor |
+| I3 | **O-2:** Werte und Sicherheitsbegründung je Feld (Unter-/Obergrenze getrennt), einschließlich Unter-/Obergrenze der Impulsakkumulator-Kappe (L2). **O-3:** Richtung der Mindest-Einschaltzeit-Grenze und Bestätigung der Untergrenzen-Lesart für Mindest-Aus (technische Lesart §8.4). **O-4:** Bestätigung, dass für den Innenlüfter-Nachlauf keine firmwarefeste Grenze besteht (Vertragslesart §8.4), oder Grenze mit Begründung. **O-6:** ausdrückliche Umsetzungsfreigabe. **O-5** entschieden als Architekturziel L2, fachliche Qualifikation vorbehalten | A.2 | V1 bleibt offen; Vorgänger von `G-P2` nicht erfüllt |
+| I5 | O-7 a (Erfüllung/Eignung je Bereich, Geltung steht nicht zur Auswahl; welche Persistenz laufkritisch ist), O-7 b (Reaktionsvertrag), O-7 c (Ausgangszustand im Reset), O-7 d (Gate-Relevanz); jeweils qualifizierte externe Bestätigung | A.3 | W5/M4 bleibt offen; digitale Grundlage (I4) und Mindestdelta (§8.3) liegen vor |
+| I7 | **entschieden:** O-9 = A (kein neuer produktiver Pfad). Offen bleibt nur die fachliche Bestätigung des Nichtbedarfs und die Eignung; keine neue Eingabe für eine Implementierung | A.5 | I7 bleibt `QUALIFICATION_OPEN`; kein Code |
 | (I1) | nicht Voraussetzung; offen bleiben V2-7, V2-9, V2-10 und die Frage, welche V2-Lücken Vorgänger von `G-P2` sind | A.4 (O-8) | V2-Konformität insgesamt weiter nicht belegt |
 | O-1 | **nicht behandelt**: keine Vertragsrevision beabsichtigt | A.1 | bestehende Stufenfolge gilt |
 
@@ -146,6 +147,110 @@ Herstellerfakten (v6.1.1): Der TWDT überwacht standardmäßig die Idle-Tasks un
 | R-8 | Imageänderung bricht Hash-Bindung historischer Evidenz | historische Bindung bleibt historisch (D-2); neue Bindung nur durch Owner |
 
 Synchronisiert werden mit diesem Plan-Commit: Issue #234 (Titel, Scope, Referenz zu #35), PR #235 (Titel, Beschreibung) und der Roadmap-Verweis.
+
+---
+
+## 8. Planungsdelta Rev. 4: I7, I5, I3 und Ressourcenpräzisierung I8
+
+Dokumentation (Befundbericht §11.2 präzisiert; kein weiterer Bericht); keine Firmwareänderung, kein Build, keine Geräteaktion, keine Änderung der Stufenfolge oder der Gates, keine Hardware-/Aktorfreigabe. Physische Sicherheitsbeurteilung und fachliche Grenzwertqualifikation bleiben bei einer qualifizierten erwachsenen Fachperson.
+
+### 8.1 Übernommene Owner-Entscheide (nicht erneut geöffnet)
+
+| Entscheid | Inhalt | Wirkung |
+|---|---|---|
+| O-9 = A | für R1 keine zusätzliche produktive Resetfunktion; bestehender Recovery-/Clear-Vertrag unverändert | I7 wird Nichtbedarf-Dokumentation (§8.2) |
+| O-7, Richtung | Espressif-first, kleinstmögliches Software-Delta auf Basis von I4, Ressourcen als Auswahlkriterium; O-7 b bis d und Eignung offen | I5 Mindestdelta (§8.3), keine Implementierung vorher |
+| O-5 = L2 | Impulsakkumulator-Kappe bleibt Serviceparameter mit firmwarefester Begrenzung, vorbehaltlich fachlicher Qualifikation; E2 = A | I3-Umfang (§8.4) |
+| Ressourcen | `docs/RESOURCE_BUDGET_AND_MAINTENANCE.md` (R1-RAM-Referenzbasis PR #174, LVGL-Pool 49 152 B) massgebend; knappe RAM-/Stackreserven sind Auswahlkriterium | §8.3 Variantenvergleich, §8.5 I8 |
+
+### 8.2 I7 – B4: Nichtbedarf eines neuen produktiven Rücksetzpfads (O-9 = A)
+
+**Begründung (aus geltenden Quellen, Befundbericht §11):** Ebene A (`SAFETY_AND_FAULTS`, `ACTUATOR_TIMING`, `SYSTEM_SAFETY`) verlangt für R1 weder Service-PIN noch persistenten Latch, Restart-Zähler oder Resetzeitfenster; Rücksetzen ist der Neustart (Watchdog-Latch ist RAM-Latch je Boot, Reboot startet all-off, jeder Boot validiert neu); Ebene B (Trial-Plan §7) legt Thermal-Rearm als Neustart plus `thermal set` fest. Ein zusätzlicher produktiver Pfad ist dafür nicht erforderlich. Er würde neue Bedien-, Berechtigungs- und Persistenzanforderungen erzeugen, die keine geltende Anforderung begründet (kein neuer Vertrag, Ebene C bleibt Legacy).
+
+**Zuordnung vorhandener digitaler Nachweise (Host, Stand `66024ba`; keine neuen Tests):**
+
+| Aussage | Nachweis |
+|---|---|
+| Watchdog-Latch bleibt bis zum expliziten Reset; neue Auswertungen und Ack löschen nicht | `test_watchdog_fault_is_sticky_until_explicit_reset`, `test_acknowledgement_is_presentation_only` (`test_actuation_interlock`); `test_v2_p3_…` (Kette) |
+| Reset nur mit frischer Evidenz, RAM-only | `test_watchdog_reset_requires_fresh_evidence_and_is_ram_only` |
+| Latch überdauert SAFE_BOOT-Freigabe bis zum expliziten Reset (Interlock-Ebene) | `test_watchdog_fault_survives_safe_boot_clear_until_explicit_reset` |
+| Neuaufbau der Anwendung nach Trip startet fail-closed | `test_m3_ack_is_independent_and_watchdog_survives_until_rebuild` (`SIM-35-06`) |
+| Thermal-Latch flüchtig, verweigert Konfiguration, wird nicht gelöscht | `test_latch_refuses_configuration_and_survives_clearing` (`test_thermal_safety_supervisor`); Quellkommentar `thermal_safety.hpp` („cleared only by a restart“) |
+
+**Offen ausgewiesen (nicht belegt):** Neustart nach Trip am Gerät und Verhalten der Ausgänge im Reset (`NOT_RUN`, `HW-33-02`/V2-4); externe Eignung des Neustarts als einzigem Rücksetzweg im Betrieb; die vertragliche Möglichkeit des expliziten Planner-Resets im selben Boot besteht, hat aber keinen produktiven Einstieg und ist keine nachgewiesene Produktfunktion (Befundbericht §11.2). **Status:** `DECIDED_NO_NEW_PATH`, `QUALIFICATION_OPEN`; I7 wird nicht als technisch oder fachlich qualifiziert ausgewiesen. Es entsteht keine UI, API, Persistenz oder Resetmechanik. Ein später erkannter Bedarf bräuchte Planrevision und Ownerentscheid.
+
+### 8.3 I5 – W5/M4: kleinstmögliches Software-Delta (Planung; keine Konfiguration, keine Zeitwerte, keine Implementierung)
+
+**Vorhandene Struktur (wiederverwendbar):** TWDT von ESP-IDF v6.1.1 (historisch aktiv, Idle-Tasks, aktuell in I8 zu bestätigen); Ausführungsstruktur: Task „main“ mit `for (;;)`-Schleife (`main/app_main.cpp`, enthält `application.update()` und damit Regel-, Sicherheits-/Fehler- und Persistenzausführung sowie UI/Netzwerk-Poll) und `ds18b20_sampler` (eigene Task, `Ds18b20Sampler::run`, freigegebenes Budget Stack 4096 B, Beobachtung 1376 B, #190/C3). Herstellerfakten (gelesen, v6.1.1): `esp_task_wdt_add(NULL)` abonniert die aufrufende Task; `esp_task_wdt_reset()` füttert ohne Allokation (kurze Critical Section; Quelle `task_wdt.c`); jeder Abonnement-Eintrag ist ein einmaliges `calloc` von `sizeof(twdt_entry_t)`; `esp_task_wdt_isr_user_handler` ist ein schwacher Hook; ein Panic folgt nur mit `CONFIG_ESP_TASK_WDT_PANIC` (Voreinstellung `n`).
+
+**Je W5-Bereich: Lücke, Delta, Nachweisstand**
+
+| W5-Bereich | Verbleibende Lücke heute | Mindestdelta (Variante M) | Nachweisstand nach dem Delta |
+|---|---|---|---|
+| Sensorerfassung | Task nicht überwacht | Abonnement der Sampler-Task zu Beginn von `run()` und ein Reset je Schleifendurchlauf | Build/Konfiguration digital (I8); Funktion und Zeitverhalten extern (`NOT_RUN`) |
+| Regel-, Sicherheits-/Fehleraufgabe | keine Überwachung des Fortschritts der Hauptschleife | Abonnement der Task „main“ vor der Schleife und ein Reset je Schleifendurchlauf (Stelle ist Gegenstand O-7 a) | wie oben; die drei Ausführungsbereiche der Schleife sind mit **einem** Eintrag nicht einzeln unterscheidbar |
+| Persistenzaufgabe (soweit laufkritisch) | wie Regelaufgabe; laufkritische Einordnung fachlich (O-7 a) | durch denselben Schleifeneintrag mitüberwacht, keine eigene Task vorhanden | Einordnung offen |
+| Aktoranforderungs-Watchdog | – | unverändert (Planner #23) | belegt (§8.1 Befundbericht, §10.1) |
+| Hauptsystem / Task-Watchdog | Voreinstellung (Idle-Tasks) erkennt keine blockierte, aber yieldende Schleife | die obigen Abonnements ergänzen die Idle-Überwachung; keine Konfigurationsänderung im Delta | Effektivkonfiguration beider Profile in I8 |
+
+**Wirkung ohne Reaktion:** Mit der Voreinstellung (kein Panic) erzeugt ein Ausbleiben des Resets nur Warnung und Backtrace, **keine** Sicherheitsreaktion im Sinn von `SYSTEM_SAFETY`. Das Mindestdelta schafft die Erkennung, nicht die Reaktion. Reaktionsvertrag (O-7 b), Ausgangszustand im Reset (O-7 c), Gate-Relevanz (O-7 d), Timeout-Werte und Konfiguration bleiben offen; das Delta setzt sie weder voraus noch nimmt es sie vorweg. Die Voreinstellung zu belassen ist keine Erfüllung.
+
+**Variantenvergleich vor Auswahl (Ressourcen gegenüber der aktuellen Basis; Schätzung, Quellen und nicht bestimmbare Anteile gekennzeichnet; keine Bytegenauigkeit):**
+
+Basis (Quellen, Gate-Kontext angegeben): **Statisch (Build-Evidenz):** DRAM Release v6.1.1 93 739 B belegt, 86 997 B statische Regionsreserve, IRAM 102 535 B (`ISSUE230_…_EVIDENCE.md`, Build B der Stufe v6.1.1 auf dem dort dokumentierten Source-Stand, nicht der aktuelle PR-Stand; keine Heap-Aussage); LVGL-Pool 49 152 B (R1-RAM-Referenzbasis PR #174). **Laufzeit (historische Hardwaremessungen, extern, für den aktuellen Stand und den Umfang von #235 nicht erbracht, keine Dauerminima):** jüngste dokumentierte Messung #222 (Lauf 2, `REVIEWED_HEAD` `0fe145e5894c61e7f6f1370a0211210d6806cde1`, Trial-App, bediente Sitzungen, nicht mit unberührten Boots vergleichbar): Stack-Reserve 5 536 B (Vergleichswert #192, vom Owner akzeptiert: 5 432 B), Heap-Tiefststand 15 248 B, größter Block ab 22 528 B; ältere S8-Werte (PR #174: Heap 12 288 B, größter Block 7 168 B, Low-Water-Mark 4 124 B, Main-Stack-HWM 5 936 B von 24 576 B) stammen aus einem früheren Integrationsstand und gelten hier nur als Historie. **Konfiguriert:** Main-Task-Stack 24 576 B, Sampler-Stack 4 096 B (freigegebenes Budget, beobachteter Bedarf 1 376 B bei Bring-up, #190/C3). Diese Reserven werden **nicht** abgesenkt, der LVGL-Pool nicht verkleinert, PSRAM nicht vorausgesetzt.
+
+| Variante | Statisch DRAM/IRAM | Dauerhafter/dynamischer Heap | Task/Stack/RTOS-Objekte | Abdeckung | Beurteilung |
+|---|---|---|---|---|---|
+| **V0** Zustand belassen | 0 | 0 | 0 | Lücke bleibt | keine Erfüllung |
+| **M** (Mindestdelta, Abonnement + Reset an zwei vorhandenen Tasks) | 0 B neue Variablen (nur wenige Aufrufstellen in Flash, Größe nicht bestimmbar vorab) | 2 einmalige Allokationen à `sizeof(twdt_entry_t)` = 16 B (3 Zeiger + `bool`, 32-Bit-Layout aus dem Quelltext abgeleitet) zuzüglich Allokator-Overhead (nicht bestimmbar); **keine** wiederkehrende Allokation (Reset ohne Allokation, aus Quelle gelesen); Abonnement früh beim Start, vor Netzwerkbetrieb | 0 neue Tasks, 0 RTOS-Objekte; zusätzliche Aufruftiefe von `esp_task_wdt_reset` auf dem Stack von „main“ und Sampler (Rahmengröße nicht vorab bestimmbar; Reserven siehe Basis, aktueller Stand extern nicht erbracht) | Sensor, Schleife (Regel/Sicherheit/Persistenz gemeinsam), Idle bleibt | **kleinstmögliche Variante mit Erkennungswirkung**; ohne Reaktion siehe oben |
+| **F** M + `esp_task_wdt_add_user` je Bereich der Schleife | +4 B Handle je Nutzer (statisch) | +16 B je Nutzer, einmalig | 0 | Diagnose, welcher Schleifenschritt zuletzt nicht lief (sequentielle Schleife, kein unabhängiger Fortschrittsnachweis) | nur wenn O-7 a getrennte Nachweise je Bereich verlangt; Notwendigkeit nicht belegt, daher nicht gewählt |
+| **S** eigene Supervisor-Task/Queue/Zustandskopie | Task-Stack aus internem RAM (mindestens ein Stack im KiB-Bereich) plus TCB, Queue und Kopie | Heap für Objekte | +1 Task | – | nicht gewählt: Notwendigkeit nicht belegt, belastet knappe Reserve, Eigenbau gegenüber Espressif-Mechanismus |
+| **H** Reaktion über `esp_task_wdt_isr_user_handler` oder `CONFIG_ESP_TASK_WDT_PANIC` | Handler: Code in Flash/IRAM (IRAM-Eignung nicht geprüft); Kconfig: 0 | 0 | 0 | betrifft die Reaktion, nicht die Erkennung | gehört zu O-7 b/c; nicht Teil dieses Deltas |
+
+**Auswahl für die Planung:** Variante **M** ist die kleinste Variante mit Erkennungswirkung und konfliktfrei zu den Ressourcenvorgaben: keine zusätzliche Task, keine Stackvergrößerung, keine Absenkung bestehender Reserven, keine PSRAM-Annahme, keine Schwächung einer Sicherheitsanforderung. Ein Ressourcenkonflikt wurde digital nicht festgestellt; **nicht bestimmbar** sind die Rahmengröße der zusätzlichen Aufrufe und der Allokator-Overhead; das wird in I8 digital (Frame-/Größenvergleich, soweit der Build es ohne neue Werkzeuge liefert) und extern (Heap-Minimum, größter freier Block, Stack-HWM; `NOT_RUN`, nicht als erbracht dargestellt) getrennt ausgewiesen. Ergibt sich bei Umsetzung ein Konflikt, wird angehalten und der Befund mit begründeten Alternativen vorgelegt.
+
+**Nachweise des Deltas (digital, Host nicht möglich):** der Aufruf liegt in ESP-IDF-Adaptercode (`main/`, `device_platform_esp_idf`), nicht in portabler Fachlogik; es wird bewusst **keine** Abstraktion nur für einen Host-Test eingeführt (KISS, keine Überabstraktion). Nachweis: beide Profile bauen mit v6.1.1, Effektivkonfiguration und Ressourcenvergleich in I8; Wirksamkeit, Timeout-Verhalten und Reaktion sind externe Laufzeitnachweise (`NOT_RUN`).
+
+### 8.4 I3 – V1: Planung für L2 und Vertragslesart zu O-3/O-4
+
+**Technische Schlussfolgerungen aus dem geltenden Vertrag (`ACTUATOR_TIMING`; keine fachliche Entscheidung, keine Zahlen):**
+
+| Punkt | Vertragsstelle | Technische Schlussfolgerung | Fachlich offen |
+|---|---|---|---|
+| Mindest-Auszeit | „Mindest-Auszeit und Polaritätswechsel-Totzeit müssen vor einer neuen Richtung beide erfüllt sein; firmwarefeste **Untergrenzen** dürfen durch Konfiguration nur verschärft werden“ (Phase 7B); „Beide Werte … innerhalb firmwarefester Grenzen“ | Technische Lesart: Der Vertragstext stützt die Richtung Untergrenze (Totzeit zusätzlich ausdrücklich „niemals unterschritten“). Der Schnitt-3-Plan führt Mindest-Aus ohne Richtung (dokumentierte Divergenz); sie wird dem Owner vorgelegt und nicht still aufgelöst | Bestätigung der Lesart (O-3 zweiter Teil); Zahl und Sicherheitsbegründung (O-2) |
+| Mindest-Einschaltzeit | „innerhalb firmwarefester Grenzen“ ohne Richtung; strukturelle Beziehung `minimumOn ≤ Schaltfenster` besteht bereits in `classify` | Die Richtung einer **firmwarefesten** Grenze lässt sich aus dem Vertrag nicht ableiten; die Obergrenze durch das Schaltfenster ist strukturell, nicht firmwarefest | Richtung (Unter/Ober/beide) und Zahl (O-3 erster Teil, O-2) |
+| Innenlüfter-Nachlauf | „konfigurierbar“; „zulässiger Einstellbereich … `TBD_COMMISSIONING`“; `0` zulässig; für den Außenlüfter dagegen ausdrücklich „firmwarefeste Mindest- und Maximalgrenzen“ | Der Vertrag nennt für den Innenlüfter keine firmwarefeste Grenze; die Lesart „keine V1-Grenze, `0` bleibt zulässig“ ist mit dem Vertrag verträglich. Der Einstellbereich bleibt eine PIN-geschützte Serviceeinstellung und ist nicht dasselbe wie eine firmwarefeste Grenze | ob eine Grenze aus Sicherheitsgründen dennoch nötig ist (Fehlerstrategie Phase 8B/8C offen) → Bestätigung ja/nein (O-4) |
+| Impulsakkumulator-Kappe (O-5 = L2) | „feste Obergrenze, nicht unbegrenzt wachsend“; Kappe ist bereits Servicefeld (`pulseAccumulatorCapMillis`) mit Beziehung `Kappe ≥ minimumOn` | L2 ändert weder Parameter- noch Persistenzvertrag (kein Schemawechsel, E2 = A); V1 ergänzt die firmwarefeste Begrenzung des bestehenden Felds; keine neue Konstante als Parameterersatz (L1 entfällt) | Zahlen der Begrenzung mit Begründung (Teil von O-2) |
+
+**I3-Umfang nach Freigabe (Schnitt-3-Plan S1, S3, S4 unverändert gültig):** Konstanten je Feld getrennt nach Unter-/Obergrenze, Erweiterung von `classifyActuatorPlannerParameters`, Konsistenz-`static_assert`, Einheits- und Pfadtests P1–P11 (P8 durch I2 vorbereitet), Fixtures, Doku. Bestehende Validierungs- und Persistenzstruktur bleibt. Folge für bereits gespeicherte Sätze außerhalb neuer Grenzen: Ablehnung wie im Schnitt-3-Plan (E2 = A; Befundbericht B1-F4) mit dort definierter Folge; keine neue Semantik.
+
+**Ressourcen I3 (Schätzung):** konstante Grenzen in Flash (Größenordnung zweistellige Bytes je Konstante, nicht bestimmbar vorab), 0 DRAM, 0 Heap, kein neuer Task; `classify` bleibt eine reine Funktion ohne Allokation, Stackrahmen unverändert in der Größenordnung (nicht bestimmbar vorab, im I8-Vergleich).
+
+**Offene fachliche Eingaben für I3:** O-2 (Zahlen mit Sicherheitsbegründung je Feld, einschließlich Kappe; Messbasis `HW-33-04` `NOT_RUN`), O-3 (Richtung Mindest-Ein; Bestätigung der Mindest-Aus-Lesart), O-4 (Bestätigung der Lesart, keine Innenlüfter-Grenze), fachliche Qualifikation der L2-Wahl, O-6. Es werden keine Grenzwerte erfunden; vor diesen Freigaben keine Implementierung.
+
+### 8.5 I8 – Ressourcenpräzisierung (keine neue Ressourcen-SSOT, keine Messkampagne)
+
+Der vorgesehene Profilvergleich (§7.6) wird präzisiert: je Profil Vergleich der statischen Anteile (DRAM, IRAM, Flash) gegen den dokumentierten Vorstand (`ISSUE230_…_EVIDENCE.md`, `esp_idf_size`); die tatsächlich betroffenen Stackpfade (nicht nur `app_main`: bei I5 zusätzlich `Ds18b20Sampler::run`, soweit der Build den Rahmen ohne neue Werkzeuge liefert, sonst „nicht bestimmbar“); die Task-/Stackbudgets als Tabelle (Main 24 576 B, Sampler 4 096 B, unverändert; keine Vergrößerung); dokumentierbare zusätzliche Heapkosten als Rechnung (Anzahl Allokationen × `sizeof`, Allokator-Overhead als nicht bestimmbar). **Getrennt** davon werden externe Laufzeitnachweise (Heap-Minimum, größter freier Block, Stack-HWM) als `NOT_RUN` ausgewiesen und nicht als erbracht dargestellt. Die Ergebnisse stehen in der I8-Evidence, nicht in einem neuen Ressourcendokument; die Basiszahlen in `RESOURCE_BUDGET_AND_MAINTENANCE.md` bleiben unverändert.
+
+### 8.6 Tatsächlich noch offene fachliche Eingaben (Stand Rev. 4)
+
+Maßgebend ist die Tabelle in §7.5 (je Slice, mit Verweis auf Gatepaket C1 §10). **Entschieden** sind nur O-5 = L2 (Architekturziel, fachliche Qualifikation vorbehalten) und O-9 = A (kein neuer produktiver Pfad, Qualifikation offen); alle Vertragslesarten dieses Plans (§8.4) sind technische Schlussfolgerungen mit offener Bestätigung. I8 folgt auf dem endgültigen Softwarestand; Zielbindung nur durch den Owner (O-10). Unverändert getrennt offen: O-8, #230-Qualifikation, externe C1/C2-Nachweise, D-1, #177. F-3 gilt unverändert.
+
+### 8.7 Erledigte kleine Review-Follow-ups
+
+R-c-Test: die Aussage ist auf den beobachteten Zustand beschränkt: Request-Richtung `Idle`, Quote 0, Planner-Grund `NeutralIdle` (jetzt asserted). `acceptedCommand` ist in diesem Zustand leer, `NoValidRequest` nicht beobachtbar und wird nicht behauptet; Befundbericht §10.1 entsprechend präzisiert. Befundbericht §11.2: `applyExternalWatchdogFaultReset` wird nur intern von `ActuationInterlock::resetRequestWatchdog` aufgerufen, der produktive Einstieg fehlt. Keine Produktionsschnittstelle für Tests ergänzt.
+
+### 8.8 Risiken
+
+| Nr. | Risiko | Gegenmaßnahme |
+|---|---|---|
+| R-9 | Mindestdelta M wird als Erfüllung von W5 gelesen | §8.3 „Wirkung ohne Reaktion“; I5 erst nach O-7 a bis d; Status bleibt Lücke bis zur externen Bestätigung |
+| R-10 | Falsche Legitimation: Hauptschleife füttert den TWDT trotz inhaltlich blockiertem Teil | Stelle des Resets ist Gegenstand von O-7 a; kein Reset in Fehlerzweigen; Nachweis extern |
+| R-11 | Reset-Timeout kollidiert mit legitimen langen Schleifenschritten oder mit der Sampler-Kadenz (die Sampler-Task schläft bis `nextDueMillis`, auch in Fehlerpfaden; ihre Kadenz ist an einen künftigen Timeout gekoppelt) | Timeout-Werte nicht Teil dieses Plans; werden mit O-7 b/c fachlich festgelegt; Randbedingung für O-7 b: der Reset muss auch bei blockiertem Sampler innerhalb des Timeouts erfolgen können; keine eigene Messkampagne |
+| R-13 | Voraussetzungen von Variante M: der TWDT muss in der aktuellen Effektivkonfiguration initialisiert sein (nur historisch belegt; sonst liefert `esp_task_wdt_add` `ESP_ERR_INVALID_STATE`); Verhalten bei fehlgeschlagenem Abonnement | Effektivkonfiguration in I8; Verhalten bei fehlgeschlagenem Abonnement ist **offene Entwurfsfrage** (fail-closed gilt), nicht entschieden; im Plan-Delta zu I5 nach O-7 zu klären |
+| R-12 | Ressourcenkonflikt bei Umsetzung | Anhalten, Befund mit Alternativen; I8-Vergleich |
+
+Synchronisiert werden mit diesem Plan-Commit: PR #235 (Beschreibung), Issue #234, Gatepaket C1 §10 (A.2, A.5), Roadmap.
 
 ---
 
