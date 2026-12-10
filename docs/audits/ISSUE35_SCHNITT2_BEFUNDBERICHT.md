@@ -676,56 +676,85 @@ der offenen Erkennungsdauer (V2-9, Fachperson) und wird nicht als neue Anforderu
 ### 12.2 I3: Was die Software ohne neue Zahlen abdeckt
 
 - **Folgegrenzen aus bestehenden Relationen** (gelten nur, wenn die jeweilige Ausgangsgrenze existiert): Schaltfenster-Obergrenze begrenzt Mindest-Ein nach oben; Mindest-Ein-Untergrenze begrenzt die Kappe nach unten.
-- **Akkumulator (Code-Lesart, Induktion):** es gibt genau eine Gutschriftstelle (`startFreshWindow`), und sie wird nur bei einer Anforderung **unter** Mindest-Ein erreicht; bei Erreichen von Mindest-Ein wird genau ein Mindest-Ein
-  abgezogen; alle übrigen Zugriffe setzen zurück. Damit gilt nach jedem Fenster Akkumulator < Mindest-Ein, zwischenzeitlich < 2 × Mindest-Ein, unabhängig vom Kappenwert. Die Anforderung „nicht unbegrenzt wachsend“ erfüllt
-  bereits der Algorithmus; ein eigener Test dieser Invariante fehlt.
-- **Kappe unter L2:** Software-Präferenz ist die firmwarefeste Relation **Kappe ≤ Schaltfenster** statt einer eigenen Konstante. Sie erbt die numerische Obergrenze des Schaltfensters, ist mit `Kappe ≥ Mindest-Ein` verträglich und
-  braucht keine zusätzliche Zahl. Ob das als „firmwarefeste Begrenzung“ genügt, ist Teil der L2-Qualifikation.
+- **Algorithmische Beobachtung zum Akkumulator (Code-Lesart, Induktion; kein Vertragsnachweis):** es gibt genau eine Gutschriftstelle (`startFreshWindow`), und sie wird nur bei einer Anforderung **unter** Mindest-Ein erreicht; bei Erreichen von Mindest-Ein
+  wird genau ein Mindest-Ein abgezogen; alle übrigen Zugriffe setzen zurück. Damit gilt nach jedem Fenster Akkumulator < Mindest-Ein, zwischenzeitlich < 2 × Mindest-Ein, unabhängig vom Kappenwert. Ein eigener Test dieser Invariante fehlt. Die Beobachtung ersetzt die
+  Vertragsanforderung „feste Obergrenze“ nicht.
+- **Vertragslesart zur Kappe unter L2 (noch zu bestätigen):** als firmwarefeste Begrenzung käme die Relation **Kappe ≤ Schaltfenster** statt einer eigenen Konstante in Betracht. Sie erbt die numerische Obergrenze des Schaltfensters, ist mit `Kappe ≥ Mindest-Ein` verträglich und
+  braucht keine zusätzliche Zahl. Ob sie die Vertragsanforderung erfüllt, ist offen (E-3, L2-Qualifikation).
 - **Mechanismus:** das vorhandene Muster `kThermalSafetyMin…/Max…` (`thermal_safety.hpp`, `constexpr` plus Prüfung) in `classifyActuatorPlannerParameters`. Kein neuer Zustand, kein Schema, 0 B DRAM, 0 B Heap, kein zusätzlicher Stackbedarf
   erwartet (Vergleich in I8).
 
-Damit bleiben **bis zu sieben Zahlen**: Totzeit-Untergrenze, Schaltfenster-Unter- und -Obergrenze, Mindest-Aus-Untergrenze, Mindest-Ein-Untergrenze, Außenlüfter-Nachlauf-Minimum und -Maximum.
+Wird diese Lesart bestätigt, bleiben **bis zu sieben Zahlen**: Totzeit-Untergrenze, Schaltfenster-Unter- und -Obergrenze, Mindest-Aus-Untergrenze, Mindest-Ein-Untergrenze, Außenlüfter-Nachlauf-Minimum und -Maximum.
 
-### 12.3 I5: vorhandene Mechanismen je W5-Bereich
+### 12.3 I5: technische Abdeckung je W5-Bereich
 
-| W5-Bereich | Vorhandene Erkennung | Vorhandene sichere Reaktion | Softwaredelta |
-|---|---|---|---|
-| Aktoranforderungs-Watchdog | Planner, belegt (Host) | Peltier aus, Latch | keines |
-| Sensorerfassung | **Probenalter:** der Zeitstempel entsteht bei der Erfassung im Sampler; hängt der Sampler, bleibt er stehen, die Pipeline ignoriert die Wiederholung, nach `maxStaleAgeMs` wird die Rolle `Stale`; zusätzlich Probenalter des Thermalschutzes. Der Sampler hält den Mutex nur zum Kopieren, nicht während des 1-Wire-Zugriffs, blockiert also die Hauptschleife nicht | Gate schließt, Peltier aus (Code-Lesen; Kettentest mit **eingefrorenem Zeitstempel** fehlt, `test_v2_p1_…` deckt nur ausbleibende Publikation ab) | keines; ein Host-Test als Nachweis |
-| Regel-, Sicherheits-/Fehleraufgabe, Persistenz (alle in der Hauptschleife) | **keine** für eine hängende Schleife: der Request-Watchdog läuft in derselben Schleife; die TWDT-Idle-Überwachung sieht eine blockierte, wartende Task nicht | **keine**: die Ausgänge bleiben im letzten Zustand (`gpio_set_level`, kein Hardware-Zeitablauf). Kritische Persistenzfehler (keine Hänger) schalten bereits ab | **ein** TWDT-Abonnement der Task „main“ und ein Reset je Durchlauf, plus Reaktion (12.4) |
-| Hauptsystem | Interrupt-Watchdog (blockierte Interrupts); TWDT-Idle | IWDT: laut Herstellerdokumentation standardmäßig Panic, mit Hardware-Reset als zweiter Stufe; TWDT: nur Warnung | die Reaktion aus 12.4 gilt auch für die Idle-Überwachung |
+Maßstab ist `SYSTEM_SAFETY_AND_RECOVERY`, „Getrennte Ueberwachung“. Ein gemeinsam überwachter Schleifenfortschritt ist **nicht** schon eine getrennte Überwachung der einzelnen Verantwortlichkeiten, und frische Proben sind **nicht** schon ein
+Nachweis des Fortschritts der Sensoraufgabe. Hier steht nur die technische Abdeckung; die fachliche Eignung ist eine eigene Frage.
 
-Gegenüber Plan §8.3 ist die Software-Präferenz damit **kleiner als Kandidat M**: nur **ein** Abonnement (Hauptschleife); der Sampler wird nicht abonniert, weil sein Ausfall bereits fail-closed wirkt und ein Reset des ganzen Reglers
-wegen eines Sensorbusfehlers eine schärfere Reaktion wäre. Das entfernt auch die Kopplung an die Sampler-Kadenz (Plan R-11). Kosten: ein einmaliger Eintrag von 16 B Heap zuzüglich Allokator-Overhead (nicht bestimmbar), 0 B statisches
-DRAM, keine Task, keine Zustandskopie. Ob Probenalter und ein gemeinsamer Schleifeneintrag die „getrennte Überwachung“ erfüllen, ist **nicht belegt** (Q-C, O-7 a).
+| W5-Bereich | Heute erkannter Ausfall | Nicht erkannter Ausfall | Wovon die Erkennung abhängt | Vorhandener Nachweis |
+|---|---|---|---|---|
+| Sensorerfassung | ausbleibende neue Proben (Sampler oder Bus steht): der Erfassungszeitstempel bleibt stehen, nach `maxStaleAgeMs` wird die Rolle `Stale` (zusätzlich Probenalter des Thermalschutzes), Gate zu, Peltier aus | Zustand der Sampler-Task selbst (z. B. Teilfunktionen hängen, während Proben weiter erscheinen); Ausfall einer für die aktuelle Regelart nicht benötigten Rolle | laufende Hauptschleife (die Auswertung findet dort statt), konfigurierte Sensorqualität, Rolle ist für das Gate erforderlich | Code-Lesen; Pipeline-Duplikattest; ausbleibende Publikation in der Kette (`test_v2_p1_…`). **Offen:** Kettentest mit eingefrorenem Probenzeitstempel |
+| Regelaufgabe | bei laufendem Planner-Tick: ausbleibende angenommene Auswertungen (Request-Watchdog) | hängende Hauptschleife; Durchlauf ohne Planner-Tick (`tickControlChain()` kehrt ohne Laufzustand oder Zeitquelle früh zurück, ohne die Ausgänge anzusteuern; ob das mit eingeschalteten Ausgängen im Produkt erreichbar ist, nicht geprüft) | derselbe Task und derselbe Aufruf, den er überwacht | Host-Tests des Request-Watchdogs; für Hänger keiner |
+| Sicherheits-/Fehleraufgabe | keine eigene Erkennung | hängende Schleife; nicht ausgeführte Bewertung bei weiterlaufender Schleife | – | keiner |
+| Aktoranforderungs-Watchdog | veraltete oder fehlende Regelanforderung bei offenem Gate | alles, was den Planner-Tick selbst verhindert | laufender Planner-Tick | Host-Tests (§8.1, §10.1) |
+| Persistenz (soweit laufkritisch) | gemeldete Persistenzfehler (Peltier aus) | blockierender oder nie ausgeführter Persistenzaufruf | Aufruf kehrt zurück; derselbe Task | Fehlerpfade host-getestet; Fortschritt: keiner |
+| Hauptsystem | blockierte Interrupts (Interrupt-Watchdog: laut Herstellerdokumentation standardmäßig Panic, Hardware-Reset als zweite Stufe); ausgehungerte Idle-Task (TWDT: nur Warnung) | wartende oder verklemmte Task bei laufender Idle-Task | Voreinstellung; aktuelle Effektivkonfiguration erst in I8 | historisch (§8.4) |
+
+**Gemeinsame Hauptschleife und blockierte Anzeige oder Webzugriffe:** dieselbe Schleife führt Plattform-, Zeit-, UI-/Anzeige-, Netzwerk- und Diagnosearbeit aus, und `update()` wartet auf den Anwendungs-Serializer, den auch Web-Zugriffe anderer Tasks
+nutzen. Ein TWDT-Abonnement dieser Schleife würde also auch dann ansprechen, wenn eine langsame Anzeige oder ein Webzugriff sie länger als die Zeitgrenze aufhält. Der Vertrag verlangt, dass „ein blockierter Webserver, fehlendes WLAN oder eine
+langsame Anzeige“ den sicher laufenden Regler nicht unnötig neu startet. Die Verträglichkeit ist **nicht belegt**: dagegen spricht nur, dass der Regler während einer solchen Blockade nicht tickt; die Dauer der Schleifenschritte ist nicht vermessen. **Offene Lücke.**
+
+**Vergleich der Varianten nach tatsächlicher Abdeckung** (Variante S mit eigener Task wird nicht vorgeschlagen; keine zusätzliche Task oder Abstraktion nur wegen der Anzahl der Einträge):
+
+| Variante | Erkennt zusätzlich | Bleibt unerkannt | Getrennte Überwachung belegt | Kosten (Heap, einmalig) |
+|---|---|---|---|---|
+| **M′** ein Abonnement der Hauptschleife | hängende Schleife | Durchlauf ohne Regel-/Sicherheitsausführung; Sampler-Zustand nur indirekt über Frische | **nein**: Regel, Sicherheit und Persistenz gemeinsam; Sensor nur über Probenalter | 1 × 16 B + Overhead |
+| **M** zusätzlich Sampler abonniert | Hängen der Sampler-Task unabhängig von der Hauptschleife; ihre Kadenz koppelt an die Zeitgrenze | wie M′ im Übrigen | **nur** Sensorerfassung | 2 × 16 B + Overhead |
+| **F** M plus Nutzer-Einträge je Schleifenschritt | ein ausgelassener Schritt, sofern der Reset an die tatsächliche Ausführung gebunden wird; Zuordnung des Hängers | nicht unabhängig: ein Hänger blockiert alle folgenden Einträge | **nicht belegt** (Auslegung Q-C) | je Eintrag 16 B + Overhead |
+
+M′ ist der kleinste Ansatz für die größte Lücke (hängende Schleife mit eingeschalteten Ausgängen), **erfüllt die getrennte Überwachung aber nicht nachweislich**. Ob M′, M oder F den Vertrag erfüllt, ist offen; würde nur eine Auslegung genügen, die vom
+Wortlaut abweicht, wäre das eine Vertragsentscheidung des Owners und keine bloße Eignungsbestätigung.
 
 ### 12.4 I5: Reaktion bei hängender Hauptschleife
 
-| Option | Aufwand | Wirkung | Spannung mit dem Vertrag |
-|---|---|---|---|
-| **A** TWDT-Panic (`CONFIG_ESP_TASK_WDT_PANIC`) | eine Konfigurationszeile, kein Code, 0 B | Neustart; Boot ist all-off und ohne Aktorfreigabe. Bis der Reset ausgeführt ist, bleiben die Pegel stehen; Pegel im Reset: `HW-33-02` (Teil der Kampagne) | Der Neustart schaltet auch die Lüfter aus (kein Außenlüfter-Nachlauf). `ACTUATOR_TIMING`: ein Fehler darf den Außenlüfter nicht automatisch mit abschalten, „wenn … ein Nachlauf erforderlich ist“. #24: „kontrollierter automatischer Restart“ ist nicht im R1-Pfad; zugleich nennt „Erste Reaktion“ „bei Bedarf normal fail-closed booten“. Derselbe Zustand entsteht bei jedem Netzausfall |
-| **B** eigener ISR-Hook (`esp_task_wdt_isr_user_handler`): Peltier aus, Lüfter an, kein Neustart | eigener Code im Interrupt mit direktem Ausgangszugriff und Verriegelung gegen Wiedereinschalten; IRAM-Eignung nicht geprüft | Peltier sofort aus, Nachlauf möglich; Gerät bleibt bis zum Aus-/Einschalten stehen | folgt der Reihenfolge „Peltier AUS, dann Lüfterreaktion“; ist Eigenentwicklung |
-| **C** nur Warnung (heute) | – | keine | Anforderung nicht erfüllt |
+Verbindliche Reihenfolge (`SYSTEM_SAFETY_AND_RECOVERY`, „Erste Reaktion“): Peltier sofort AUS → beide Richtungen deaktivieren → sichere Lüfterreaktion ausführen → diagnostisch melden, soweit möglich → **bei Bedarf** normal fail-closed booten.
+Dazu `ACTUATOR_TIMING`: ein Fehler darf den Außenlüfter nicht automatisch mit dem Peltier abschalten, wenn für die Abfuhr vorhandener Wärme ein Nachlauf erforderlich ist. #24-R1: „kontrollierter automatischer Restart“ ist nicht Teil des Produktpfads.
 
-**Software-Präferenz: A** (Herstellermechanismus, kein eigener Interrupt-Code), sofern die Fachperson den Verlust des Lüfternachlaufs und den automatischen Neustart akzeptiert; sonst B.
-**Zeitablauf:** Software-Präferenz ist, die vorhandene ESP-IDF-Voreinstellung (5 s) nicht zu ändern; ob diese Erkennungsdauer genügt, ist fachlich. Zu beachten: in #222 gab es einmal eine Heartbeat-Lücke von 3980 ms mit ungeklärter Ursache; sie liegt nah an diesem Wert.
-**Fehlgeschlagenes Abonnement:** Software-Präferenz ist, dann keine Aktor-Ports anzubinden (vorhandener fail-closed-Zustand), statt eines Abbruchs mit Neustartschleife.
+| Option | Was sie technisch tut | Gegen den Vertrag |
+|---|---|---|
+| **A** TWDT-Panic (`CONFIG_ESP_TASK_WDT_PANIC`), eine Konfigurationszeile | Neustart ohne vorherige Ausgangs- oder Lüfterreaktion durch die Software; Ausgänge werden nur durch den Reset-Zustand inaktiv (`HW-33-02`, offen); Boot ist all-off | Die Reihenfolge wird **nicht** ausgeführt; der Lüfternachlauf entfällt; der Neustart erfolgt automatisch. **Ohne Vertragsänderung ist nicht belegt, dass A zulässig ist** |
+| **B** eigener ISR-Hook (`esp_task_wdt_isr_user_handler`) | könnte vor einem Neustart oder statt dessen Ausgänge setzen | **nicht als geeignet nachgewiesen.** Voraussetzungen offen: Ausgangszugriff im Interruptkontext (IRAM-Eignung, Zugriff auf den Brückenadapter), Lüfter-Einschalten, Verriegelung gegen Wiedereinschalten bei wieder anlaufender Schleife, Meldung, Verhalten ohne funktionierende Interrupts, jeder Nachweis. Eigenentwicklung |
+| **C** nur Warnung (heute) | keine Reaktion | Anforderung nicht erfüllt |
+
+**Versorgungsausfall und Software-Neustart sind nicht gleichwertig:** beim Ausfall fehlt die Versorgung von Peltier und Lüftern; beim Neustart liegt sie weiter an, der Zustand der Leistungsstufe hängt von den Pegeln im Reset ab, und die Lüfter
+stehen trotz vorhandener Restwärme. Aus dem Netzausfall folgt keine Vertragskonformität eines Neustarts.
+
+**Ergebnis:** Ob der Reaktionsvertrag ohne Änderung erfüllbar ist, ist **offen**. Weder A noch B ist dafür belegt. Wäre eine Revision nötig (etwa Neustart ohne vorherige Lüfterreaktion), ist das ein **separater Ownerentscheid** mit fachlicher
+Begründung; dieses Dokument lockert nichts. Nach dem Aufwand allein wäre A der kleinste Weg; das ist keine Empfehlung zur Zulässigkeit.
+
+**Zeitgrenze:** Die 5 s sind die **Herstellervoreinstellung** (aktuelle Effektivkonfiguration erst in I8), **kein** begründetes Zeitbudget. Ein Budget müsste aus zulässiger Erkennungsdauer (fachlich) und längster legitimer Schleifendauer (technisch,
+nicht vermessen) folgen. Die in #222 einmal beobachtete Heartbeat-Lücke von 3980 ms (Ursache ungeklärt) ist weder ein nachgewiesener Worst Case noch ein Nachweis ausreichender Reserve. Es wird kein Wert festgelegt.
+
+**Fehlgeschlagenes Abonnement (Software-Präferenz):** dann keine Aktor-Ports anbinden (vorhandener fail-closed-Zustand), statt eines Abbruchs mit Neustartschleife.
 
 ### 12.5 Reihenfolge gegenüber C1/C2
 
 Der Softwareabschluss **vor** der gemeinsamen C1/C2-Kampagne setzt voraus, dass die firmwarefesten Grenzen (12.2) **ohne** deren Messungen festgelegt werden, also aus Bauteildaten und fachlichem Urteil; die messgestützte Wahl der
 Betriebswerte innerhalb der Grenzen folgt in der Kampagne. Die Messbasis der Totzeit (`HW-33-04`) ist `NOT_RUN`. Kann die Fachperson ohne Messung keine Grenze begründen, ist I3 vor der Kampagne nicht abschließbar; `TBD` ist nie ein
-gültiger Laufzeitwert. I5 hängt von keiner Messung ab.
+gültiger Laufzeitwert. I5 braucht für seine Zeitbegründung die längste legitime Schleifendauer (12.4), die nicht vermessen ist.
 
 ### 12.6 Verbleibende Entscheidungen
 
-| Nr. | Entscheidung | Wer | Software-Präferenz |
-|---|---|---|---|
-| E-1 | Firmwarefeste Grenzen vor der Kampagne aus Bauteildaten und Urteil festlegen? | Owner mit Fachperson | ja (sonst kein Softwareabschluss vor C1/C2) |
-| E-2 | Bis zu sieben Grenzzahlen mit Begründung (12.2) | Fachperson, Übernahme Owner (O-2) | keine Zahlenvorschläge |
-| E-3 | Lesarten bestätigen: Mindest-Aus und Mindest-Ein jeweils Untergrenze; Kappe ≤ Schaltfenster (L2); keine Grenze für den Innenlüfter | Fachperson, Owner (O-3, O-4, L2) | alle vier so |
-| E-4 | Genügen Probenalter (Sensorerfassung) und ein gemeinsamer Schleifeneintrag (Regel, Sicherheit, Persistenz) als getrennte Überwachung? | Fachperson (O-7 a, Q-C) | ja |
-| E-5 | Reaktion bei hängender Schleife (A oder B) samt Ausgangszustand im Reset und Zeitablauf | Fachperson, Owner (O-7 b, c) | A, 5 s unverändert |
-| E-6 | Umsetzungsfreigaben: I3 (O-6) und das konkrete I5-Delta | Owner | nach E-1 bis E-5 |
+Eine fachliche Freigabe allein ersetzt keinen Vertragsnachweis; wo der geltende Vertrag nicht nachweislich erfüllt wird, braucht es entweder den Nachweis oder eine ausdrückliche Vertragsentscheidung des Owners.
 
-Die Gate-Relevanz (O-7 d) bleibt formal offen, ändert aber die Reihenfolge nicht, wenn die gesamte Software vor der Kampagne abgeschlossen wird. Q-A (Neustart und Fehlerreset) berührt E-5, Option A. `ACTUATOR_RELEASE=NO`, `C1=NOT_RUN`, `C2=BLOCKED`.
+| Nr. | Entscheidung | Wer | Software-Sicht | Offene Quellenfragen (Plan §8.9) |
+|---|---|---|---|---|
+| E-1 | Firmwarefeste Grenzen vor der Kampagne aus Bauteildaten und Urteil festlegen? | Owner mit Fachperson | Präferenz ja (sonst kein I3-Abschluss vor C1/C2) | – |
+| E-2 | Bis zu sieben Grenzzahlen mit Begründung (12.2) | Fachperson, Übernahme Owner (O-2) | keine Zahlenvorschläge | – |
+| E-3 | Vertragslesarten: Mindest-Aus und Mindest-Ein jeweils Untergrenze; Kappe ≤ Schaltfenster als L2-Begrenzung; keine Grenze für den Innenlüfter | Fachperson, Owner (O-3, O-4, L2) | Präferenz: alle vier so; keine ist bestätigt | – |
+| E-4 | Welche Abdeckung erfüllt die getrennte Überwachung (M′, M, F), und wie wird die Verträglichkeit mit blockierter Anzeige oder Webzugriffen belegt? | technischer Nachweis; Auslegung Owner mit Fachperson (O-7 a) | M′ ist der kleinste Kandidat, Erfüllung **nicht** belegt | Q-B (zuständiges Issue), Q-C (Bedeutung „getrennt“) |
+| E-5 | Ist der Reaktionsvertrag ohne Änderung erfüllbar, und wodurch? Falls nicht: Vertragsrevision ja/nein. Ausgangszustand im Reset und begründetes Zeitbudget | Owner (Vertrag) mit Fachperson (O-7 b, c) | keine Variante belegt; Herstellervoreinstellung ist kein Zeitbudget | Q-A (Neustart und Fehlerreset) |
+| E-6 | Gate-Relevanz von W5/M4 | Owner mit Fachperson (O-7 d) | ändert die Reihenfolge nicht, wenn alle Software vor der Kampagne abgeschlossen wird; bleibt formal offen | – |
+| E-7 | Umsetzungsfreigaben: I3 (O-6) und das konkrete I5-Delta | Owner | nach E-1 bis E-6 | – |
+
+Offene Nachweise: Kettentest mit eingefrorenem Probenzeitstempel; Test der Akkumulator-Invariante; Erreichbarkeit eines Durchlaufs ohne Planner-Tick bei eingeschalteten Ausgängen. `ACTUATOR_RELEASE=NO`, `C1=NOT_RUN`, `C2=BLOCKED`.
