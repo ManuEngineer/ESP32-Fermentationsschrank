@@ -648,3 +648,84 @@ ist **nicht definiert**. Dieser Abschnitt schafft keinen Rücksetzvertrag und ke
 **Optionen (nicht gewählt, nicht empfohlen):** (1) kein neuer produktiver Pfad; Rücksetzen bleibt der Neustart gemäß Ebene A/B; ein Nichtbedarf müsste vom Owner ausdrücklich entschieden werden
 (F-3), Software nur Dokumentation und Nachweis des Neustartverhaltens. (2) Ein neuer Pfad mit einer erst festzulegenden Anforderung (Plan-Delta I7). (3) Andere Gestaltung durch die Fachperson.
 `ACTUATOR_RELEASE=NO`, `C1=NOT_RUN`, `C2=BLOCKED`.
+
+
+## 12. Entscheidungsgrundlage I3/I5 aus Software- und Regelungssicht
+
+Grundlage: [Plan #234 Rev. 4](../tasks/issue-234-r1-c1c2-decision-package-plan.md) (freigegebene SHA `fde9d44a6485d8428cd5076435079fea23a8e2aa`) §7.5, §8.3, §8.4. Code-Lesen und Herstellerdokumentation (ESP-IDF v6.1.1);
+nichts ausgeführt, kein Code geändert. „Software-Präferenz“ bezeichnet die technische Einschätzung des Builders; sie ist **keine** Sicherheits- oder Eignungsbeurteilung und ändert keine Anforderung.
+Es werden keine Zahlen vorgeschlagen.
+
+### 12.1 I3: Einordnung der Planner-Parameter
+
+| Parameter | Heute strukturell (`classify`) | Firmwarefeste Grenze laut SSOT | Einordnung (Zweck laut SSOT) | Eigene Zahl nötig |
+|---|---|---|---|---|
+| Polaritäts-Totzeit | > 0 | Untergrenze, ausdrücklich | **Schutz** („darf durch keine Einstellung unterschritten werden“) | Untergrenze |
+| Schaltfenster | > 0, ≤ 2^53 | „innerhalb firmwarefester Grenzen“ | Untergrenze **Schutz** („nicht … faktisch zu hochfrequentem Peltier-PWM“); Obergrenze Regelung („freigegebener Bereich“) | Unter- und Obergrenze |
+| Mindest-Aus | > 0 | „innerhalb firmwarefester Grenzen“; Phase 7B nennt Untergrenzen | **Schutz-nah**; ein Zweck ist nicht ausdrücklich genannt | Untergrenze (Lesart, zu bestätigen) |
+| Außenlüfter-Nachlauf | > 0 | Mindest- und Maximalgrenze, ausdrücklich | **Schutz** (Minimum: „Abfuhr vorhandener Wärme“) | Mindest- und Maximalgrenze |
+| Mindest-Ein | > 0, ≤ Schaltfenster | „innerhalb firmwarefester Grenzen“, ohne Richtung | **Regelung** (keine extrem kurzen Impulse) | Untergrenze, falls diese Richtung bestätigt wird |
+| Akkumulator-Kappe (L2) | ≥ Mindest-Ein | „feste Obergrenze, nicht unbegrenzt wachsend“ | **Regelung** | keine eigene (12.2) |
+| Gegenrichtung (Quote, Dauer) | (0, 1] bzw. > 0 | keine | **Regelung** | keine |
+| Request-Watchdog-Zeit | > 0 | keine | Überwachungsparameter, aus Zyklus und Latenz abgeleitet (W4) | keine in I3 (Hinweis unten) |
+| Innenlüfter-Nachlauf | keine (0 zulässig) | keine genannt | **Prozess/Komfort** | keine (O-4 zu bestätigen) |
+
+Hinweis außerhalb von I3: eine beliebig große Request-Watchdog-Zeit ist strukturell zulässig und macht dessen Erkennung praktisch wirkungslos. Der Vertrag verlangt dort keine firmwarefeste Grenze; das bleibt bei
+der offenen Erkennungsdauer (V2-9, Fachperson) und wird nicht als neue Anforderung eingeführt.
+
+### 12.2 I3: Was die Software ohne neue Zahlen abdeckt
+
+- **Folgegrenzen aus bestehenden Relationen** (gelten nur, wenn die jeweilige Ausgangsgrenze existiert): Schaltfenster-Obergrenze begrenzt Mindest-Ein nach oben; Mindest-Ein-Untergrenze begrenzt die Kappe nach unten.
+- **Akkumulator (Code-Lesart, Induktion):** es gibt genau eine Gutschriftstelle (`startFreshWindow`), und sie wird nur bei einer Anforderung **unter** Mindest-Ein erreicht; bei Erreichen von Mindest-Ein wird genau ein Mindest-Ein
+  abgezogen; alle übrigen Zugriffe setzen zurück. Damit gilt nach jedem Fenster Akkumulator < Mindest-Ein, zwischenzeitlich < 2 × Mindest-Ein, unabhängig vom Kappenwert. Die Anforderung „nicht unbegrenzt wachsend“ erfüllt
+  bereits der Algorithmus; ein eigener Test dieser Invariante fehlt.
+- **Kappe unter L2:** Software-Präferenz ist die firmwarefeste Relation **Kappe ≤ Schaltfenster** statt einer eigenen Konstante. Sie erbt die numerische Obergrenze des Schaltfensters, ist mit `Kappe ≥ Mindest-Ein` verträglich und
+  braucht keine zusätzliche Zahl. Ob das als „firmwarefeste Begrenzung“ genügt, ist Teil der L2-Qualifikation.
+- **Mechanismus:** das vorhandene Muster `kThermalSafetyMin…/Max…` (`thermal_safety.hpp`, `constexpr` plus Prüfung) in `classifyActuatorPlannerParameters`. Kein neuer Zustand, kein Schema, 0 B DRAM, 0 B Heap, kein zusätzlicher Stackbedarf
+  erwartet (Vergleich in I8).
+
+Damit bleiben **bis zu sieben Zahlen**: Totzeit-Untergrenze, Schaltfenster-Unter- und -Obergrenze, Mindest-Aus-Untergrenze, Mindest-Ein-Untergrenze, Außenlüfter-Nachlauf-Minimum und -Maximum.
+
+### 12.3 I5: vorhandene Mechanismen je W5-Bereich
+
+| W5-Bereich | Vorhandene Erkennung | Vorhandene sichere Reaktion | Softwaredelta |
+|---|---|---|---|
+| Aktoranforderungs-Watchdog | Planner, belegt (Host) | Peltier aus, Latch | keines |
+| Sensorerfassung | **Probenalter:** der Zeitstempel entsteht bei der Erfassung im Sampler; hängt der Sampler, bleibt er stehen, die Pipeline ignoriert die Wiederholung, nach `maxStaleAgeMs` wird die Rolle `Stale`; zusätzlich Probenalter des Thermalschutzes. Der Sampler hält den Mutex nur zum Kopieren, nicht während des 1-Wire-Zugriffs, blockiert also die Hauptschleife nicht | Gate schließt, Peltier aus (Code-Lesen; Kettentest mit **eingefrorenem Zeitstempel** fehlt, `test_v2_p1_…` deckt nur ausbleibende Publikation ab) | keines; ein Host-Test als Nachweis |
+| Regel-, Sicherheits-/Fehleraufgabe, Persistenz (alle in der Hauptschleife) | **keine** für eine hängende Schleife: der Request-Watchdog läuft in derselben Schleife; die TWDT-Idle-Überwachung sieht eine blockierte, wartende Task nicht | **keine**: die Ausgänge bleiben im letzten Zustand (`gpio_set_level`, kein Hardware-Zeitablauf). Kritische Persistenzfehler (keine Hänger) schalten bereits ab | **ein** TWDT-Abonnement der Task „main“ und ein Reset je Durchlauf, plus Reaktion (12.4) |
+| Hauptsystem | Interrupt-Watchdog (blockierte Interrupts); TWDT-Idle | IWDT: laut Herstellerdokumentation standardmäßig Panic, mit Hardware-Reset als zweiter Stufe; TWDT: nur Warnung | die Reaktion aus 12.4 gilt auch für die Idle-Überwachung |
+
+Gegenüber Plan §8.3 ist die Software-Präferenz damit **kleiner als Kandidat M**: nur **ein** Abonnement (Hauptschleife); der Sampler wird nicht abonniert, weil sein Ausfall bereits fail-closed wirkt und ein Reset des ganzen Reglers
+wegen eines Sensorbusfehlers eine schärfere Reaktion wäre. Das entfernt auch die Kopplung an die Sampler-Kadenz (Plan R-11). Kosten: ein einmaliger Eintrag von 16 B Heap zuzüglich Allokator-Overhead (nicht bestimmbar), 0 B statisches
+DRAM, keine Task, keine Zustandskopie. Ob Probenalter und ein gemeinsamer Schleifeneintrag die „getrennte Überwachung“ erfüllen, ist **nicht belegt** (Q-C, O-7 a).
+
+### 12.4 I5: Reaktion bei hängender Hauptschleife
+
+| Option | Aufwand | Wirkung | Spannung mit dem Vertrag |
+|---|---|---|---|
+| **A** TWDT-Panic (`CONFIG_ESP_TASK_WDT_PANIC`) | eine Konfigurationszeile, kein Code, 0 B | Neustart; Boot ist all-off und ohne Aktorfreigabe. Bis der Reset ausgeführt ist, bleiben die Pegel stehen; Pegel im Reset: `HW-33-02` (Teil der Kampagne) | Der Neustart schaltet auch die Lüfter aus (kein Außenlüfter-Nachlauf). `ACTUATOR_TIMING`: ein Fehler darf den Außenlüfter nicht automatisch mit abschalten, „wenn … ein Nachlauf erforderlich ist“. #24: „kontrollierter automatischer Restart“ ist nicht im R1-Pfad; zugleich nennt „Erste Reaktion“ „bei Bedarf normal fail-closed booten“. Derselbe Zustand entsteht bei jedem Netzausfall |
+| **B** eigener ISR-Hook (`esp_task_wdt_isr_user_handler`): Peltier aus, Lüfter an, kein Neustart | eigener Code im Interrupt mit direktem Ausgangszugriff und Verriegelung gegen Wiedereinschalten; IRAM-Eignung nicht geprüft | Peltier sofort aus, Nachlauf möglich; Gerät bleibt bis zum Aus-/Einschalten stehen | folgt der Reihenfolge „Peltier AUS, dann Lüfterreaktion“; ist Eigenentwicklung |
+| **C** nur Warnung (heute) | – | keine | Anforderung nicht erfüllt |
+
+**Software-Präferenz: A** (Herstellermechanismus, kein eigener Interrupt-Code), sofern die Fachperson den Verlust des Lüfternachlaufs und den automatischen Neustart akzeptiert; sonst B.
+**Zeitablauf:** Software-Präferenz ist, die vorhandene ESP-IDF-Voreinstellung (5 s) nicht zu ändern; ob diese Erkennungsdauer genügt, ist fachlich. Zu beachten: in #222 gab es einmal eine Heartbeat-Lücke von 3980 ms mit ungeklärter Ursache; sie liegt nah an diesem Wert.
+**Fehlgeschlagenes Abonnement:** Software-Präferenz ist, dann keine Aktor-Ports anzubinden (vorhandener fail-closed-Zustand), statt eines Abbruchs mit Neustartschleife.
+
+### 12.5 Reihenfolge gegenüber C1/C2
+
+Der Softwareabschluss **vor** der gemeinsamen C1/C2-Kampagne setzt voraus, dass die firmwarefesten Grenzen (12.2) **ohne** deren Messungen festgelegt werden, also aus Bauteildaten und fachlichem Urteil; die messgestützte Wahl der
+Betriebswerte innerhalb der Grenzen folgt in der Kampagne. Die Messbasis der Totzeit (`HW-33-04`) ist `NOT_RUN`. Kann die Fachperson ohne Messung keine Grenze begründen, ist I3 vor der Kampagne nicht abschließbar; `TBD` ist nie ein
+gültiger Laufzeitwert. I5 hängt von keiner Messung ab.
+
+### 12.6 Verbleibende Entscheidungen
+
+| Nr. | Entscheidung | Wer | Software-Präferenz |
+|---|---|---|---|
+| E-1 | Firmwarefeste Grenzen vor der Kampagne aus Bauteildaten und Urteil festlegen? | Owner mit Fachperson | ja (sonst kein Softwareabschluss vor C1/C2) |
+| E-2 | Bis zu sieben Grenzzahlen mit Begründung (12.2) | Fachperson, Übernahme Owner (O-2) | keine Zahlenvorschläge |
+| E-3 | Lesarten bestätigen: Mindest-Aus und Mindest-Ein jeweils Untergrenze; Kappe ≤ Schaltfenster (L2); keine Grenze für den Innenlüfter | Fachperson, Owner (O-3, O-4, L2) | alle vier so |
+| E-4 | Genügen Probenalter (Sensorerfassung) und ein gemeinsamer Schleifeneintrag (Regel, Sicherheit, Persistenz) als getrennte Überwachung? | Fachperson (O-7 a, Q-C) | ja |
+| E-5 | Reaktion bei hängender Schleife (A oder B) samt Ausgangszustand im Reset und Zeitablauf | Fachperson, Owner (O-7 b, c) | A, 5 s unverändert |
+| E-6 | Umsetzungsfreigaben: I3 (O-6) und das konkrete I5-Delta | Owner | nach E-1 bis E-5 |
+
+Die Gate-Relevanz (O-7 d) bleibt formal offen, ändert aber die Reihenfolge nicht, wenn die gesamte Software vor der Kampagne abgeschlossen wird. Q-A (Neustart und Fehlerreset) berührt E-5, Option A. `ACTUATOR_RELEASE=NO`, `C1=NOT_RUN`, `C2=BLOCKED`.

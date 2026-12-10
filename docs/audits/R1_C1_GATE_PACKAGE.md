@@ -370,6 +370,8 @@ beurteilende Person und Datum, Verträglichkeit mit Mindest-Ein ≤ Schaltfenste
 | O-4 | Innenlüfter-Nachlauf: **Bestätigung**, dass keine firmwarefeste Grenze besteht (`0` bleibt zulässig), oder Grenze mit Begründung | Vertrag nennt für den Außenlüfter firmwarefeste Mindest- und Maximalgrenzen, für den Innenlüfter nur „konfigurierbar“ und einen PIN-geschützten Einstellbereich `TBD_COMMISSIONING`; die Lesart „keine V1-Grenze“ ist mit dem Vertrag verträglich (Plan #234 §8.4); Fehlerstrategie Phase 8B/8C offen | ja/nein; bei Grenze Richtung, Wert, Begründung |
 | O-5 | **Entschieden (Owner): Lesart L2** (Serviceparameter mit firmwarefester Grenze; bestehende Validierungs- und Persistenzstruktur, E2 = A, kein Schemawechsel) als Architekturziel, **vorbehaltlich fachlicher Qualifikation** | „feste Obergrenze, nicht unbegrenzt wachsend“; Zahlen `TBD_COMMISSIONING`; Vertrag #35, Safety-Anteil #36 | fachliche Qualifikation der L2-Wahl; Zahlen (Unter-/Obergrenze der Kappe) als Teil von O-2 |
 
+Kompakte Einordnung der Parameter, verbleibende Zahlen und Entscheidungen E-1 bis E-6: [Befundbericht §12](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#12-entscheidungsgrundlage-i3i5-aus-software--und-regelungssicht).
+
 **Nicht angefragt:** Zahlenvorschläge des Agenten. **Danach:** ausdrückliche Umsetzungsfreigabe O-6 durch den Owner; V1-Erzwingung als bedingter Slice I3 im gemeinsamen PR #235 nach den erforderlichen Plan- und Fachfreigaben.
 
 ### A.3 O-7 – W5/M4 (unabhängige Überwachung; Gate-Relevanz: Vorgängerstatus gegenüber `G-C2` unbelegt)
@@ -386,7 +388,7 @@ Bootloader-Watchdog 9000 ms (ESP-IDF-Voreinstellung, nicht versioniert gesetzt).
 | c) **Ausgangszustand im Reset** | `HW-33-02` offen (`NOT_RUN`); historischer Reset-FAIL der Lüfter, Owner-akzeptierte Abweichung (kein PASS) | Beurteilung des Zustands, soweit für die Reaktion relevant |
 | d) **Gate-Relevanz:** ist W5/M4 Vorgänger von `G-C2` (und von C1)? | weder belegt noch ausgeschlossen | Aussage mit Begründung; Entscheid beim Owner |
 
-Folge: bedingter Slice I5 im gemeinsamen PR #235; Planungsdelta (Untersuchungskandidat M ohne belegte W5-Erfüllung, Ressourcenvergleich) in [Plan #234 §8.3](../tasks/issue-234-r1-c1c2-decision-package-plan.md); Umsetzung erst nach O-7 a bis d (qualifizierte externe Bestätigung) und erneuter Beurteilung und Freigabe des konkreten Deltas. O-7 a betrifft die belegte Erfüllung/Eignung, nicht die Geltung. Offene Quellenfragen Q-B und Q-C: Plan #234 §8.9. Keine Konfiguration, keine Zeitwerte, keine Reaktionswahl durch den Agenten.
+Folge: bedingter Slice I5 im gemeinsamen PR #235; Planungsdelta (Untersuchungskandidat M ohne belegte W5-Erfüllung, Ressourcenvergleich) in [Plan #234 §8.3](../tasks/issue-234-r1-c1c2-decision-package-plan.md); Umsetzung erst nach O-7 a bis d (qualifizierte externe Bestätigung) und erneuter Beurteilung und Freigabe des konkreten Deltas. O-7 a betrifft die belegte Erfüllung/Eignung, nicht die Geltung. Offene Quellenfragen Q-B und Q-C: Plan #234 §8.9. Vorhandene Mechanismen je Bereich und Reaktionsoptionen: [Befundbericht §12.3–§12.4](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#123-i5-vorhandene-mechanismen-je-w5-bereich). Keine Konfiguration, keine Zeitwerte, keine Reaktionswahl durch den Agenten.
 
 ### A.4 O-8 – V2-Restnachweise (Gate-Relevanz: Vorgängerstatus gegenüber `G-P2` nicht belegt)
 
