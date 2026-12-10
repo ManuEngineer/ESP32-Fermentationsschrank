@@ -45,8 +45,7 @@ Plan-first-Workflow.
 
 Fuer nicht triviale Arbeit werden ein Branch und ein Draft-PR erstellt. Bietet
 der verwendete Agent einen nativen Planungsmodus, wird dieser fuer
-Repositoryanalyse, Rueckfragen und Planerstellung bevorzugt verwendet; bei
-Codex ist dies Plan Mode. Der native Planungsmodus ist ein Arbeitsmodus und
+Repositoryanalyse, Rueckfragen und Planerstellung bevorzugt verwendet. Der native Planungsmodus ist ein Arbeitsmodus und
 kein eigenes Freigabeartefakt. Er ersetzt weder `docs/tasks/`, den Plan-Commit
 noch das Owner-Gate.
 
@@ -125,8 +124,9 @@ Die Umsetzung folgt dem freigegebenen Plan in kleinen, pruefbaren Schnitten.
   ausgefuehrt.
 - Bei gemeinsamen Vertraegen werden zusaetzlich die direkt betroffenen
   Konsumententests ausgefuehrt.
-- Plan, PR-Beschreibung und `docs/ROADMAP.md` werden nur bei tatsaechlicher
-  Status- oder Scopewirkung aktualisiert.
+- Plan, PR-Beschreibung und `docs/ROADMAP.md` werden waehrend der Umsetzung nur
+  bei tatsaechlicher Status- oder Scopewirkung aktualisiert; die Pflegeanlaesse
+  in `AGENTS.md` und `docs/ROADMAP.md` („Pflege“) bleiben unberuehrt.
 - Nicht ausgefuehrte Nachweise werden nicht als bestanden bezeichnet.
 
 ## 6. Materielle Abweichung
@@ -154,7 +154,7 @@ Parallelvertrag zu erzeugen.
 
 ## 7. Builder und unabhängiger Full Review
 
-Codex beziehungsweise der ausführende Repository-Agent ist der Builder. Zu
+Der ausführende Repository-Agent ist der Builder. Zu
 seinen Aufgaben gehören Planerstellung, Implementierung, gezielte Tests,
 notwendige Diagnose, CI- und Evidence-Aufbereitung sowie die Aktualisierung
 des PR.
@@ -168,14 +168,12 @@ Runner-Aufruf aus:
 bash scripts/run_pre_ready_gates.sh self-check
 ```
 
-Im Plan-only-Stand wird kein Implementation-Self-Check ausgeführt. Der Runner
-entscheidet für den konkreten PR selbst, ob clang-format und/oder clang-tidy
-`REQUIRED` oder `NOT_REQUIRED` sind; der Builder führt dafür keine manuelle
-Tidy-Relevanz-Vorselektion ein. Der Self-Check bleibt ein gezielter
-Draft-Nachweis gegen den freigegebenen Plan und die unmittelbar betroffenen
-Nachweise. Er ersetzt weder gezielte Fach- oder Konsumententests noch den
-unabhängigen Full Review oder den vollständigen Pre-Ready-Lauf. Danach hält der
-Builder für den externen Owner-/Reviewer-Schritt an.
+Im Plan-only-Stand wird kein Implementation-Self-Check ausgeführt. Der Self-Check
+ist ein gezielter Draft-Nachweis; er ersetzt weder gezielte Fach- oder
+Konsumententests noch den unabhängigen Full Review oder den vollständigen
+Pre-Ready-Lauf. Runner-Entscheidung und Umfang stehen in
+`CI_AND_QUALITY_GATES.md` („Builder-Static-Analysis-Self-Check“). Danach hält
+der Builder für den externen Owner-/Reviewer-Schritt an.
 
 Ein vom Owner gewünschter Slice-/Zwischenreview einzelner Umsetzungsschnitte ist
 eine gezielte Code-, Vertrags- und Evidence-Prüfung des jeweiligen Schnitts. Er
@@ -194,10 +192,10 @@ erkennbar. Ein Gate-Status wird nur mit dem tatsächlich verifizierten Nachweis
 ohne eigenen Nachweis werden nicht einzeln als `PASS` geführt.
 
 Der formale Independent Review erfolgt grundsätzlich unabhängig vom Builder.
-Der aktuelle Owner-Reviewkanal liegt ausserhalb von ChatGPT Work/Codex; aktuell
-wird dafür normales ChatGPT mit GPT-5.6 Sol verwendet. Diese konkrete
-Modellauswahl ist eine operative Owner-Einstellung und keine dauerhafte
-Architekturabhängigkeit.
+Der formale Review erfolgt über einen vom Owner festgelegten Reviewkanal
+ausserhalb der Builder-Sitzung (unabhängig vom Builder). Welcher Kanal und
+welches Modell verwendet werden, ist eine operative Ownereinstellung und keine
+dauerhafte Architekturabhängigkeit.
 
 Der Independent Reviewer prüft den gesamten relevanten aktuellen PR gegen den
 freigegebenen Plan und das Issue sowie gegen Anforderungen und relevante ADRs
@@ -239,7 +237,16 @@ Nach lokal begrenzten Korrekturen erfolgt grundsätzlich Fix Verification:
 Ein neuer Full Review ist nur erforderlich, wenn die Korrektur Scope,
 Architektur, öffentliche Verträge, Persistenz/Wireformat,
 Safety/Security/Recovery oder Laufzeitverhalten materiell verändert oder einen
-breiten neuen Diff erzeugt. Die gleiche Regel gilt nach einer CI-Korrektur.
+breiten neuen Diff erzeugt. Nur rein redaktionelle Korrekturen ohne Bedeutungs-,
+Scope-, Vertrags- oder Akzeptanzwirkung dürfen den bisherigen Reviewnachweis
+behalten.
+
+Die gleiche Regel gilt nach einer CI-Korrektur. Nach einem CI-Fehlschlag
+dokumentiert der Agent Fehler, Auswirkung und gezielte Korrektur; nach der
+Korrektur werden die zuvor offenen Blocker, der Korrekturdiff sowie direkt
+betroffene Verträge und Regressionen per Fix Verification geprüft. Die
+Rückstufung auf Draft und den erneuten Wechsel auf `Ready for review` führt nur
+der Owner aus (`AGENTS.md`).
 
 ## 8. Convergence Gate
 
@@ -252,30 +259,15 @@ fuer `INDEPENDENT_REVIEW=PASS`; er ist das naechste, separat autorisierte
 Owner-Gate.
 
 Das ist noch keine Freigabe fuer `Ready for review`. Die verbindliche
-Reihenfolge lautet:
-
-```text
-Independent Review abgeschlossen
--> OPEN_BLOCKERS=0
--> Owner autorisiert finalen lokalen Pre-Ready-Lauf
--> lokales Pre-Ready-Gate erfuellt auf exakt finalem HEAD
-   (PRE_READY_LOCAL_GATES=PASS bzw. NOT_REQUIRED_MARKDOWN_ONLY)
--> `pre-ready/local=success` auf exakt demselben HEAD
--> Owner setzt Ready for review
--> Required Status Check erfuellt
--> Merge-Gate
-```
-
-Nach Erreichen von `OPEN_BLOCKERS=0` dürfen `FOLLOW-UP` oder `NO-ACTION` den
-autorisierten lokalen Lauf nicht blockieren. `Ready for review` bleibt aber
-bis zum erfuellten lokalen Pre-Ready-Gate samt `pre-ready/local=success` auf
-dem finalen HEAD ausgeschlossen (Details in `CI_AND_QUALITY_GATES.md`). Das bestehende
-Owner-Gate für Ready, Merge und Issue-Abschluss bleibt unverändert.
+Gate-Reihenfolge, die Bedingungen des vollstaendigen lokalen Laufs und die
+Ergebnisstatus stehen in `CI_AND_QUALITY_GATES.md` („Gate-Reihenfolge“). Das
+bestehende Owner-Gate für Ready, Merge und Issue-Abschluss bleibt unverändert
+(`AGENTS.md`).
 
 ## 9. Modell-/Compute-Governance
 
-Der Standard-Builder ist die projektlokale Codex-Konfiguration. Ein deutlich
-kostenintensiveres Builder-Modell, insbesondere Terra, ist kein normaler
+Der Standard-Builder ist die vom Owner konfigurierte kosteneffiziente
+Builder-Konfiguration. Ein deutlich kostenintensiveres Modell ist kein normaler
 nächster Schritt und darf nicht vorsorglich verlangt werden.
 
 Eine Eskalation darf dem Owner vorgeschlagen werden, wenn der Standard-Builder
@@ -293,51 +285,18 @@ Problemumfang; danach gilt wieder der Standard-Builder.
 
 ## 10. Tests und GitHub-CI
 
-Waehrend der Draft-Phase werden nur passende gezielte lokale Tests ausgefuehrt.
-Der Independent Review bewertet Scope, Implementation und diese gezielten
-Nachweise. Der Builder-Static-Analysis-Self-Check ist ein solcher gezielter
-Nachweis; er ersetzt weder den unabhaengigen Full Review noch den
-vollstaendigen Pre-Ready-Lauf und verschiebt keine vollständige Native-Suite,
-ESP-IDF-Profile oder esp-clang-Gesamtausfuehrung in die Draft-Phase.
-Zeitpunkt, Voraussetzungen und Toolvertraege stehen in
-`CI_AND_QUALITY_GATES.md`; die vollstaendigen ausfuehrbaren Gatebefehle und
-die clang-tidy-Dateiliste stehen ausschliesslich im dort referenzierten
-`scripts/run_pre_ready_gates.sh`.
+Waehrend der Draft-Phase werden nur passende gezielte lokale Tests ausgefuehrt
+(siehe `CI_AND_QUALITY_GATES.md`, „Draft-Umsetzung“). Der Independent Review
+bewertet Scope, Implementation und diese gezielten Nachweise. Die
+vollstaendigen ausfuehrbaren Gatebefehle und die clang-tidy-Dateiliste stehen
+ausschliesslich im dort referenzierten `scripts/run_pre_ready_gates.sh`.
 
-Ein vollstaendiger lokaler Pre-Ready-Lauf erfolgt nur nach abgeschlossenem
-Independent Full Review mit `OPEN_BLOCKERS=0`, auf dem finalen `HEAD` und nach
-ausdruecklicher Owner-Anweisung. Klassifizierte `FOLLOW-UP` und `NO-ACTION`
-blockieren den Lauf nicht. Der Lauf verwendet die beiden Phasen des gemeinsamen
-versionierten Runners aus `CI_AND_QUALITY_GATES.md`, ausgefuehrt ueber
-`scripts/run_pre_ready_and_publish.sh`; erst beide Phasen ergeben
-`PRE_READY_LOCAL_GATES=PASS`. Bei einem rein Markdown-only Diff gilt
-`NOT_REQUIRED_MARKDOWN_ONLY` (Klassifikation automatisch, siehe
-`CI_AND_QUALITY_GATES.md`).
-
-GitHub-CI fuehrt waehrend eines Draft-PR keine Firmwaretests aus. Der Owner setzt
-den PR erst nach erfuelltem lokalem Pre-Ready-Gate und `pre-ready/local=success`
-auf dem finalen HEAD auf `Ready for review`. Die schwere GitHub-CI ist kein
-allgemeines Pflichtgate; sie startet nur gemaess ihrem Pfadfilter oder manuell
-und ist dann Pflicht, wenn sie fuer den PR ausgeloest wurde oder der Owner sie
-anordnet. Spaetere semantische Pushes auf einen nicht als Draft markierten PR
-starten sie nur bei Treffer des Pfadfilters erneut; jeder neue HEAD benoetigt
-einen neuen `pre-ready/local`-Status.
-
-Markdown-only- und Kommentaraenderungen loesen keine Firmware-CI aus.
-Fuer den Reviewnachweis gilt bei semantischen Aenderungen die
-Fix-Verification-/Materialitaetsregel: Eine lokal begrenzte Korrektur wird mit
-Fix Verification und dem erforderlichen Regression Check abgeschlossen; eine
-materielle Aenderung oder ein breiter neuer Diff erfordert einen neuen Full
-Review. Nur rein redaktionelle Korrekturen ohne Bedeutungs-, Scope-, Vertrags-
-oder Akzeptanzwirkung duerfen den bisherigen Reviewnachweis behalten.
-
-Nach einem CI-Fehlschlag dokumentiert der Agent Fehler, Auswirkung und gezielte
-Korrektur. Nur der Owner entscheidet, ob der PR wieder als Draft gefuehrt wird.
-Nach einer CI-Korrektur werden die zuvor offenen Blocker, der
-Korrekturdiff sowie direkt betroffene Vertraege und Regressionen per Fix
-Verification geprueft. Ein neuer Full Review ist nur nach einer materiellen
-Aenderung oder einem breiten neuen Diff erforderlich; den neuen Wechsel auf
-`Ready for review` fuehrt ebenfalls nur der Owner aus.
+Gate-Reihenfolge, Bedingungen des vollstaendigen lokalen Pre-Ready-Laufs,
+Wrapper, Status `pre-ready/local`, Voraussetzungen fuer `Ready for review` sowie
+Ausloesung und Pflichtcharakter der schweren GitHub-CI stehen ausschliesslich in
+`CI_AND_QUALITY_GATES.md` („Gate-Reihenfolge“, „Vollstaendiger lokaler Lauf“,
+„Pre-Ready-Status und Merge-Gate“, „GitHub-CI“). Der Reviewnachweis nach
+Korrekturen, einschliesslich CI-Korrekturen, folgt Abschnitt 7.
 
 ## 11. Handover
 
@@ -363,10 +322,9 @@ moeglich, wird der fertige Text im Chat als nicht veroeffentlicht ausgegeben.
 
 ## 12. Abschluss und Ownerrechte
 
-Der Agent aktualisiert Nachweise und haelt fuer das Ownerreview an. Er setzt
-einen PR nicht selbst auf `Ready for review` oder Draft, mergt nicht, aktiviert
-kein Auto-Merge, verwendet keinen Force-Push, loescht keinen Branch und
-schliesst kein Issue eigenmaechtig.
+Der Agent aktualisiert Nachweise und haelt fuer das Ownerreview an. Die
+Ownerrechte und die Verbote fuer den Agenten (Ready/Draft, Merge, Auto-Merge,
+Force-Push, Branch loeschen, Issue schliessen) stehen in `AGENTS.md`.
 
 Nach einem Owner-Merge wird `docs/ROADMAP.md` auf dem naechsten passenden Branch
 aktualisiert, bevor neue Arbeit gestartet wird.
