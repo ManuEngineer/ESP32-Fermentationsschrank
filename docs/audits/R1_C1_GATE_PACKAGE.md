@@ -336,7 +336,7 @@ Ebenen: (a) berechnet, (b) digital/Host, (c) real extern.
 
 ## 10. Entscheidungsvorlage für die Fachperson (Plan #234, Anlage A)
 
-*Verschoben aus Anlage A des freigegebenen Plans #234 (Plan Rev. 2, Commit `5f0fefeb15861a802fad6934b030bb909e0d840b`, Branch `agent/issue-234-r1-c1c2-decision-package`); dieser Abschnitt ist die einzige gepflegte Fassung. Abweichungen vom freigegebenen Wortlaut: ausschließlich relative Linkpräfixe und zwei Ortsbezüge (A.0 „Plan #234 §3“, A.2 „Schnitt-3-Plan Anlage A.3“). Die Vorlage ist unbeantwortet; Antworten gelten erst, wenn sie fachlich qualifiziert vorliegen und der Owner sie ausdrücklich übernommen hat.*
+*Verschoben aus Anlage A des freigegebenen Plans #234 (Plan Rev. 2, Commit `5f0fefeb15861a802fad6934b030bb909e0d840b`, Branch `agent/issue-234-r1-c1c2-decision-package`); dieser Abschnitt ist die einzige gepflegte Fassung. Bei der Übernahme wurden relative Linkpräfixe und zwei Ortsbezüge angepasst (A.0 „Plan #234 §3“, A.2 „Schnitt-3-Plan Anlage A.3“). Nach Rev. 2 wurden A.2/A.3 an den gemeinsamen PR #235 und dessen bedingte Slices I3/I5 angepasst sowie in A.3 die Persistenzpflicht und der historische Konfigurationsstand präzisiert; siehe [Plan Rev. 3 §7](../tasks/issue-234-r1-c1c2-decision-package-plan.md). Die Vorlage ist unbeantwortet; Antworten gelten erst, wenn sie fachlich qualifiziert vorliegen und der Owner sie ausdrücklich übernommen hat.*
 
 **Rolle und Grenzen.** Die Vorlage benennt je Punkt Frage, bestehende Verträge und den heutigen Stand. **Sie enthält keinen Wert, keine Empfehlung, keine Freigabe und keine Geräte- oder Testanleitung.** Beurteilung, Zahlen und
 Sicherheitsbegründung liefert ausschliesslich die Fachperson; der Owner übernimmt oder lehnt ab. Fehlt eine Antwort, bleibt der Punkt offen. Quellen sind verlinkt, nicht kopiert.
@@ -370,23 +370,23 @@ beurteilende Person und Datum, Verträglichkeit mit Mindest-Ein ≤ Schaltfenste
 | O-4 | Innenlüfter-Nachlauf: besteht eine **firmwarefeste Grenze** im Sinn von V1 (Obergrenze; Zulässigkeit von `0`)? | `0` zulässig; „zulässiger Einstellbereich“ `TBD_COMMISSIONING`, nicht „firmwarefest“ genannt; Fehlerstrategie Phase 8B/8C offen | ja/nein, Richtung, ggf. Wert und Begründung |
 | O-5 | Impulsakkumulator-Kappe: Lesart **L1** (firmwarefeste Konstante, Parameter entfällt: Persistenz-/Parametervertrag ändert sich), **L2** (Serviceparameter mit firmwarefester Grenze, käme in §3.1), **L3** („fest“ = begrenzt; keine V1-Grenze) | „feste Obergrenze, nicht unbegrenzt wachsend“; Zahl `TBD_COMMISSIONING`; Vertrag #35, Safety-Anteil #36 | Lesart mit Begründung; bei L1/L2 Zahl |
 
-**Nicht angefragt:** Zahlenvorschläge des Agenten. **Danach (nicht Teil dieses PR):** ausdrückliche Umsetzungsfreigabe O-6 durch den Owner; erst dann Schnitt 3 als eigener PR.
+**Nicht angefragt:** Zahlenvorschläge des Agenten. **Danach:** ausdrückliche Umsetzungsfreigabe O-6 durch den Owner; V1-Erzwingung als bedingter Slice I3 im gemeinsamen PR #235 nach den erforderlichen Plan- und Fachfreigaben.
 
 ### A.3 O-7 – W5/M4 (unabhängige Überwachung; Gate-Relevanz: Vorgängerstatus gegenüber `G-C2` unbelegt)
 
 Quellen: [Befundbericht §8.4](ISSUE35_SCHNITT2_BEFUNDBERICHT.md), Plan Rev. 2 §6, [`SYSTEM_SAFETY_AND_RECOVERY`](../SYSTEM_SAFETY_AND_RECOVERY.md) (Abschnitt „Software-Watchdogs und kein automatischer Neustart in #24-R1“).
 
-**Heutiger Stand (digital, keine Eignungsaussage):** Aktor-Request-Watchdog vorhanden; Effektivkonfiguration beider Profile: Task-Watchdog 5 s mit Idle-Tasks, `CONFIG_ESP_TASK_WDT_PANIC` nicht gesetzt, Interrupt-Watchdog 300 ms,
-Bootloader-Watchdog 9000 ms (ESP-IDF-Voreinstellung, nicht versioniert gesetzt). Abdeckung von W5 insgesamt nicht nachgewiesen; Reaktion bei blockierter Hauptschleife `NOT_RUN`.
+**Stand (digital, keine Eignungsaussage):** Aktor-Request-Watchdog vorhanden. Die Effektivkonfiguration beider Profile am historischen #226-Source-HEAD `898e228`: Task-Watchdog 5 s mit Idle-Tasks, `CONFIG_ESP_TASK_WDT_PANIC` nicht gesetzt, Interrupt-Watchdog 300 ms,
+Bootloader-Watchdog 9000 ms (ESP-IDF-Voreinstellung, nicht versioniert gesetzt). Die aktuelle Effektivkonfiguration wird erst in I8 nachgewiesen; zum Befundstand je Bereich siehe [Plan §7.4](../tasks/issue-234-r1-c1c2-decision-package-plan.md). Abdeckung von W5 insgesamt nicht nachgewiesen; Reaktion bei blockierter Hauptschleife `NOT_RUN`.
 
 | Teilfrage | Bestehender Vertrag | Zu beurteilen (Fachperson) |
 |---|---|---|
-| a) **Erfüllung, Eignung und Nachweise** je W5-Bereich. Die verbindliche Überwachung **aller sechs** Bereiche (Sensorerfassung, Regelaufgabe, Sicherheits-/Fehleraufgabe, Aktor-Watchdog, Persistenz, Hauptsystem/Task-Watchdog) steht **nicht** zur Auswahl; ihre Geltung ist durch Plan Rev. 2 #32/#33 §6 und `SYSTEM_SAFETY_AND_RECOVERY` festgelegt | W5 verbindlich für alle sechs Bereiche; Nachweisstand je Bereich siehe oben (Abdeckung insgesamt nicht nachgewiesen) | Beurteilung, wie und mit welchen Nachweisen jeder Bereich die bestehende Anforderung erfüllt und ob die Mechanismen dafür geeignet sind (Herstellerdokumentation); keine neue Anforderung, keine Lockerung, keine Konfiguration oder operative Anleitung |
+| a) **Erfüllung, Eignung und Nachweise** je W5-Bereich. Die verbindliche Überwachung **aller sechs** Bereiche (Sensorerfassung, Regelaufgabe, Sicherheits-/Fehleraufgabe, Aktor-Watchdog, Persistenzaufgabe, soweit für den Lauf kritisch, Hauptsystem/Task-Watchdog) steht **nicht** zur Auswahl; ihre Geltung ist durch Plan Rev. 2 #32/#33 §6 und `SYSTEM_SAFETY_AND_RECOVERY` festgelegt | W5 verbindlich für alle sechs Bereiche; Nachweisstand je Bereich siehe Plan §7.4 (Abdeckung insgesamt nicht nachgewiesen) | Beurteilung, wie und mit welchen Nachweisen jeder Bereich die bestehende Anforderung erfüllt und ob die Mechanismen dafür geeignet sind (Herstellerdokumentation); keine neue Anforderung, keine Lockerung, keine Konfiguration oder operative Anleitung |
 | b) **Reaktionsvertrag:** definierter Reset oder kein automatischer Neustart als erste Reaktion | SYSTEM_SAFETY: „kein automatischer Neustart als erste Reaktion; Peltier sofort AUS zuerst“ | Reaktion und Reihenfolge; ob und wann Reset zulässig ist |
 | c) **Ausgangszustand im Reset** | `HW-33-02` offen (`NOT_RUN`); historischer Reset-FAIL der Lüfter, Owner-akzeptierte Abweichung (kein PASS) | Beurteilung des Zustands, soweit für die Reaktion relevant |
 | d) **Gate-Relevanz:** ist W5/M4 Vorgänger von `G-C2` (und von C1)? | weder belegt noch ausgeschlossen | Aussage mit Begründung; Entscheid beim Owner |
 
-Folge: eigener #35-Plan (O-7); in diesem PR kein Entwurf, keine Konfiguration.
+Folge: bedingter Slice I5 im gemeinsamen PR #235; erst nach O-7 und erforderlichem Plan-Delta sowie Plan- und Fachfreigaben. Jetzt kein Entwurf, keine Konfiguration.
 
 ### A.4 O-8 – V2-Restnachweise (Gate-Relevanz: Vorgängerstatus gegenüber `G-P2` nicht belegt)
 

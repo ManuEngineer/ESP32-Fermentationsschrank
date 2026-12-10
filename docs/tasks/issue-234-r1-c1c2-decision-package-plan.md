@@ -7,7 +7,8 @@ Auftrag: „R1 – Anschluss an PR #229 / Issue #35“. Basis: `main` `67b79516a
 ```text
 PLAN_REV2=APPROVED (5f0fefeb15861a802fad6934b030bb909e0d840b; S1_S2_DONE, nur Dokumentation)
 PLAN_REV3=PROPOSED   PLAN_APPROVED_REV3=NO   IMPLEMENTATION_GO_REV3=PENDING   VALUES_PROPOSED=NONE   CONTRACT_RELAXATION=NONE
-INDEPENDENT_SLICES=I1,I2,I4,I6,I8   CONDITIONAL_SLICES=I3,I5,I7 (Umsetzung nur mit fachlich qualifizierten, vom Owner übernommenen Eingaben; bleiben im Umfang)
+INDEPENDENT_SLICES=I1,I2,I4,I6   CONDITIONAL_SLICES=I3,I5,I7 (Umsetzung nur mit fachlich qualifizierten, vom Owner übernommenen Eingaben; bleiben im Umfang)
+FINAL_EVIDENCE=I8 (nach Klärung aller bedingten Slices und auf endgültigem Softwarestand; §§7.2, 7.3 und 7.6)
 F-3=DECIDED (kein automatischer Teilabschluss; Reduktion des Abschlussumfangs nur per separatem Ownerentscheid)
 ACTUATOR_RELEASE=NO   C1=NOT_RUN   C2=BLOCKED   G-P1/G-T/G-C1/G-P2/G-C2=NOT_GRANTED   TARGET_IMAGE=UNBOUND_PENDING_SOFTWARE_WORK
 ```
