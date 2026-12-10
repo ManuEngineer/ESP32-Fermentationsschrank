@@ -40,7 +40,12 @@ nicht als Release-1-#24-Laufzeitvertrag umgesetzt.
 - Ein Fehler darf niemals durch Komfortfunktionen, Mindestlaufzeiten oder einen
   alten Aktorbefehl ueberstimmt werden.
 - `Quittieren` und `Fehler zuruecksetzen` sind fachlich getrennte Aktionen.
-- Ein Neustart ist kein Fehlerreset.
+- Neustart, Fehlerquittierung, Ursachenbehebung und Wiederfreigabe sind
+  verschiedene Vorgaenge.
+- Ein Neustart ist kein Fehlerreset: Er behebt keine Ursache, quittiert nichts
+  und gibt weder Prozess noch Aktoren frei. Ein fluechtiger RAM-Latch geht dabei
+  verloren; jeder Boot startet fail-closed, validiert vollstaendig neu und gibt
+  nur ueber die bestehenden Aktivierungs- und Clear-Bedingungen wieder frei.
 - Automatische Wiederfreigabe ist kein allgemeiner Fehlerklassenvertrag; ein
   Clear ist nur ueber den positiven Pfad des konkreten FaultCodes erlaubt.
 - Bei unsicherem Zustand wird nicht geraten.
