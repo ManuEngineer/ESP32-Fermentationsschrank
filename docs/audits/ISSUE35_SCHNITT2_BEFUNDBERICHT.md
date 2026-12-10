@@ -747,7 +747,7 @@ gültiger Laufzeitwert. I5 braucht für seine Zeitbegründung die längste legit
 
 ### 12.6 Aktuelle Entscheidungen und noch offene Fachfragen
 
-Die Richtungsentscheide beider Workshops (E-1 bis E-7; Workshop 2 mit O-6 = B) stehen in [Plan Rev. 6 §9](../tasks/issue-234-r1-c1c2-decision-package-plan.md#9-rev-6--workshopentscheide-und-vertragsvorschläge-10122026); die frühere Fragenliste ist historisch im Commit `44075ddadc76ffc526dbce64942faf3fe38666bf` einsehbar. Die verbleibende Entscheidungsliste mit fehlender Grundlage, Minimalvariante bzw. Konflikt und nötiger Freigabe steht ausschliesslich in [C1 §10 A.2–A.5](R1_C1_GATE_PACKAGE.md#10-entscheidungsvorlage-für-die-fachperson-plan-234-anlage-a). Keine Richtung ändert die geltenden Verträge oder erteilt eine I3-/I5-Umsetzungsfreigabe. `ACTUATOR_RELEASE=NO`, `C1=NOT_RUN`, `C2=BLOCKED`.
+Die Richtungsentscheide beider Workshops und der Abschlusskonsolidierung (K0, Q-A, Q-B, Q-C = A, Schutzparameter-Vorgehen A) stehen in [Plan Rev. 6 §9](../tasks/issue-234-r1-c1c2-decision-package-plan.md#9-rev-6--workshopentscheide-und-vertragsvorschläge-10122026); die frühere Fragenliste ist historisch im Commit `44075ddadc76ffc526dbce64942faf3fe38666bf` einsehbar. Die verbleibenden Fragen mit vorhandenem Beleg, fehlender fachlicher Aussage, Vertragswirkung und nötiger Freigabe stehen ausschliesslich in [C1 §10 A.2–A.5](R1_C1_GATE_PACKAGE.md#10-entscheidungsvorlage-für-die-fachperson-plan-234-anlage-a). Kein Entscheid erteilt eine I3-/I5-Umsetzungsfreigabe. `ACTUATOR_RELEASE=NO`, `C1=NOT_RUN`, `C2=BLOCKED`.
 
 ### 12.7 Gezielte Restnachweise nach Rev. 5
 
@@ -787,6 +787,8 @@ Bisher war der Laufwechsel nicht durch einen Test belegt. `test_i3_run_change_di
 
 #### 12.8.2 Optionaler Höchstwert für das Schaltfenster
 
+**Ownerentscheid K0:** kein separater Höchstwert; K1/K2 werden nicht weiterverfolgt, kein Feld und kein Schemawechsel. Die folgende Analyse ist die Entscheidungsgrundlage. K0 entscheidet **nur** über das zusätzliche Feld; die in der K0-Zeile genannte Vertragsänderung zur festen Obergrenze ist davon getrennt und offen ([C1 §10 A.2](R1_C1_GATE_PACKAGE.md#a2-schutzparameter--ein-paket-o-2-bis-o-5)).
+
 **Ist-Vertrag:** `ACTUATOR_TIMING` verlangt das Schaltfenster als PIN-geschützte Serviceeinstellung „innerhalb firmwarefester Grenzen“. **Ist-Code:** `classifyActuatorPlannerParameters` prüft nur `> 0`, `≥` Mindest-Einschaltzeit und die Darstellbarkeit `≤ 2^53`; eine fachliche Obergrenze wird nicht durchgesetzt. Einziger Schreibweg der Planner-Parameter ausserhalb der Tests ist `applyActuatorPlannerParameters()`, aufgerufen nur von der Trial-Konsole (`planner set`); es gibt keine Web- oder Touch-Eingabe.
 
 **Wirkung eines grossen Fensters (Code-Lesen):** Die Zeitquote wird einmal beim Fensterstart in eine Einschaltdauer übersetzt. Eine kleinere Anforderung gleicher Richtung, auch `AirLimitReducedDemand`, wirkt erst im nächsten Fenster (Fensterbesitz belegt in `test_window_ownership_and_variant_b_feedback_are_separate`). Früher wirken: keine Anforderung bzw. Luftblockade und bestätigte Gegenrichtung (nach der Mindest-Einschaltzeit) sowie geschlossenes Gate und Fehler (sofort).
@@ -801,7 +803,7 @@ Bisher war der Laufwechsel nicht durch einen Test belegt. `test_i3_run_change_di
 
 **Vereinbarkeit:** In die bestehende zentrale Parameterarchitektur passt K1. **Nicht** schema-kompatibel sind K1 und K2. Der V1-Schnitt schliesst bisher ein neues Persistenzformat und eine Schema-Migration aus ([Schnitt-3-Plan](../tasks/issue-35-schnitt3-v1-enforcement-plan.md), §1 und E2 = A; E2 entschied über gespeicherte Werte ausserhalb neuer Grenzen, nicht über neue Felder). Ein Präzedenzfall besteht: Der Decoder liest Schema 2 weiterhin und behandelt den dort fehlenden Sensorabschnitt als nicht vorhanden. Für vorhandene Schema-3-Dokumente wäre zu entscheiden: lesbar halten und das fehlende Feld als `0` lesen (entspricht dem heutigen Verhalten; ob das mit „keine erfundenen Defaults“ in [CONFIGURATION_PERSISTENCE](../CONFIGURATION_PERSISTENCE.md) vereinbar ist, ist zu bestätigen) oder ablehnen (betrifft die gesamte ServiceConfiguration einschliesslich der Sensorzuordnung). Die Darstellbarkeitsgrenze `2^53` bleibt in jeder Variante.
 
-**Offene Sachfrage:** Höchstwert und Fenster würden über denselben Serviceweg geschrieben. Der Höchstwert schützt daher vor einer widersprüchlichen Eingabe, nicht vor einem bewusst geänderten Höchstwert. Welcher Fehlerfall verhindert werden soll, ist nicht benannt.
+**Sachfrage (mit K0 gegenstandslos):** Höchstwert und Fenster würden über denselben Serviceweg geschrieben. Der Höchstwert schützt daher vor einer widersprüchlichen Eingabe, nicht vor einem bewusst geänderten Höchstwert. Welcher Fehlerfall verhindert werden soll, ist nicht benannt.
 
 #### 12.8.3 Durchlauf ohne Planner-Tick: reguläre Erreichbarkeit
 
@@ -840,7 +842,7 @@ Ergänzt §12.3 um die Zuordnung unter M′ (Hauptschleife am TWDT). „Erkannt�
 
 **UI-, Web- und Serializer-Blockaden:** Anzeige, Touch, Netzwerk-Poll und lokale Befehle laufen im Main-Task und verlängern den Durchlauf. Web-Befehle und -Lesezugriffe laufen im HTTP-Task und halten den Serializer, auf den `update()` wartet. Die langsame Passwortableitung läuft bewusst ausserhalb des Serializers. Die realen Dauern sind nicht gemessen. Solange der TWDT nur warnt, führt eine lange Blockade zu keinem Neustart; jede Reset-Reaktion müsste den Vertragssatz zu blockiertem Webserver und langsamer Anzeige erfüllen.
 
-**Folge für M und F:** Aus dieser Zuordnung ergibt sich keine konkrete digitale Lücke, die M oder F schliessen würde. Offen bleibt der Vertragswortlaut: eine **getrennte** Überwachung ist mit M′ nicht nachgewiesen (Q-C; Vertragsvorschlag Plan §9.2). Das ist keine Aussage über eine vollständige Schutzabdeckung.
+**Folge für M und F:** Eine konkrete Lücke, die jetzt eine Erweiterung auf M oder F begründet, ist nicht belegt. Ob die verbleibenden Unterschiede (§12.3) funktional relevant sind – M erkennt einen Hänger der Sampler-Task auch dann, wenn noch Proben erscheinen; F ordnet einen Hänger bzw. ausgelassenen Schritt zu – ist **nicht abschliessend geklärt** (Review-Follow-up). Keine vorsorgliche Erweiterung und keine Aussage vollständiger Abdeckung. Eine **getrennte** Überwachung ist mit M′ nicht nachgewiesen; das funktionale Abdeckungsziel ist angenommen (Q-C = A, Plan §9.2), der Wortlaut gilt bis zur Vertragsfreigabe.
 
 #### 12.8.5 Fakten zu den Reaktionsoptionen (Quellenlesen ESP-IDF v6.1.1, ESP32)
 

@@ -1,6 +1,6 @@
-# #234 – R1: Gemeinsamer Software-Integrations-PR zu #35 (V1, V2, W5/M4, B4) und Entscheidungsvorlage C1/C2 (Plan, Revision 6, zur Prüfung)
+# #234 – R1: Gemeinsamer Software-Integrations-PR zu #35 (V1, V2, W5/M4, B4) und Entscheidungsvorlage C1/C2 (Plan, Revision 6, konsolidiert)
 
-**Rev. 6 (zur Prüfung, nicht freigegeben):** Planungsdelta nach Owner-Fachworkshop 2 (O-6 = B). §9 ist in place auf diesen Stand fortgeschrieben (Abgrenzung zu Rev. 5 in §9.0, vorgeschlagenes Umsetzungsdelta in §9.5). Rev. 5 ist auf `44075ddadc76ffc526dbce64942faf3fe38666bf` als Entscheidungsgrundlage freigegeben und dort nachvollziehbar. Bei Abweichungen gilt §9 vor §§1–8. Bis zu gesonderter Vertragsfreigabe gelten die kanonischen Verträge unverändert.
+**Rev. 6, konsolidiert:** Planungsdelta nach Owner-Fachworkshop 2 (O-6 = B), ergänzt um die Abschlusskonsolidierung nach dem Review (Ownerentscheide K0, Q-A, Q-B, Q-C = A, Schutzparameter-Vorgehen A). Drei Dinge sind getrennt: (1) der **unabhängige Delta-Review** der Rev. 6 auf `2c589ff563293db622b3b2a1285c46e4959c426e` ergab `PASS` als Entscheidungsgrundlage und deckt das Konsolidierungsdelta nicht ab; (2) eine **formelle Ownerfreigabe** einer exakten Rev.-6-SHA ist nicht dokumentiert; (3) materielle **Vertrags- und Umsetzungsfreigaben** stehen aus. §9 ist in place fortgeschrieben (Abgrenzung zu Rev. 5 in §9.0, Umsetzungsdelta in §9.5). Rev. 5 ist auf `44075ddadc76ffc526dbce64942faf3fe38666bf` als Entscheidungsgrundlage freigegeben. Bei Abweichungen gilt §9 vor §§1–8. Bis zu gesonderter Vertragsfreigabe gelten die kanonischen Verträge unverändert.
 
 Auftrag: „R1 – Anschluss an PR #229 / Issue #35“. Basis: `main` `67b79516ad818e2fabb7d44adf816309fc0285ca` (nach PR #233). Anknüpfung (keine erneute Gesamtplanung, keine neue Kampagnenmatrix):
 [Plan Rev. 2 #32/#33](issue-32-33-joint-commissioning-evidence-plan.md) (D-5, O-1 bis O-12), [Gatepaket C1 §9](../audits/R1_C1_GATE_PACKAGE.md#9-gemeinsame-evidenzzuordnung-3233),
@@ -11,7 +11,9 @@ PLAN_REV2=APPROVED (5f0fefeb15861a802fad6934b030bb909e0d840b; S1_S2_DONE, nur Do
 PLAN_REV3=APPROVED (30abcc3779db7f2cd9a24d31e65fe73ed9ac371f; I1/I2/I4/I6 umgesetzt, Zwischenreview PASS auf 66024bae8722e614a9939b385b06e11388a7ec98)
 PLAN_REV4=APPROVED (fde9d44a6485d8428cd5076435079fea23a8e2aa)
 PLAN_REV5=APPROVED_AS_DECISION_BASIS (44075ddadc76ffc526dbce64942faf3fe38666bf)
-PLAN_REV6=PROPOSED   O-6=B   CONTRACT_CHANGES=PROPOSED_NOT_APPROVED   IMPLEMENTATION_GO_I3_I5=PENDING   VALUES_PROPOSED=NONE
+PLAN_REV6=CONSOLIDATED   REV6_INDEPENDENT_DELTA_REVIEW=PASS (2c589ff)   REV6_OWNER_APPROVAL=NOT_RECORDED
+CONTRACT_CHANGES=NOT_APPROVED (nur begriffliche Klarstellung Q-A nachgeführt)   IMPLEMENTATION_GO_I3_I5=PENDING   VALUES_PROPOSED=NONE
+K0=DECIDED   Q-A=ACCEPTED_CLARIFICATION   Q-B=ACCEPTED(#35)   Q-C=A (Vertragsziel; Vertragsfreigabe offen)   PROTECTION_PARAMETERS=BUNDLED(A)
 INDEPENDENT_SLICES=I1,I2,I4,I6 (DONE)   CONDITIONAL_SLICES=I3,I5,I7 (Richtungen §9: O-5=L3 angestrebt, O-7a=M′ bevorzugt, O-7b/c=B mit Rückfall A, O-7d=B, O-8=B, O-9=A; Umsetzung nur nach Plan-, Vertrags- und Umsetzungsfreigabe; bleiben im Umfang)
 FINAL_EVIDENCE=I8 (nach Klärung aller bedingten Slices und auf endgültigem Softwarestand; §§7.2, 7.3 und 7.6)
 F-3=DECIDED (kein automatischer Teilabschluss; Reduktion des Abschlussumfangs nur per separatem Ownerentscheid)
@@ -60,7 +62,7 @@ Die Rev.-2-Abgrenzung „V1-Schnitt 3 und W5/M4 ungestartet, eigene PRs“ entf�
 | F-1 | **Entschieden (Owner):** Vorlage in Gatepaket C1 §10, ohne dauerhaft gepflegte Kopie (S1) | – |
 | F-2 | **Entschieden (Owner):** Anlage A.1 auf Basis O-1/D-5/Verträge; Q-1/Q-2 historische Referenzlücke, nicht rekonstruiert | – |
 | F-3 | **Entschieden (Owner):** PR #235 bleibt der gemeinsame Software-Integrations-PR; **kein automatischer Teilabschluss** bei fehlenden Eingaben. Unabhängige Slices werden nach Planfreigabe bearbeitet, ausstehende Eingaben punktgenau zur Entscheidung vorgelegt. I3/I5/I7 bleiben im Umfang, bis ihre Voraussetzungen geklärt sind und der freigegebene Umfang umgesetzt oder ein fachlich begründeter Nichtbedarf **ausdrücklich** entschieden ist. Eine Reduktion des Abschlussumfangs erfordert einen separaten ausdrücklichen Ownerentscheid. Kein neuer PR, kein zwischenzeitlicher Pre-Ready oder Merge | – |
-| R-1 | Vorlage als Empfehlung oder Freigabe gelesen | Statuszeile; „Minimalvariante“ ausdrücklich keine Sicherheits- oder Eignungsempfehlung; Review-Fokus |
+| R-1 | Vorlage als Empfehlung oder Freigabe gelesen | Statuszeile; Vorlage ohne Wert, Empfehlung oder Freigabe; Review-Fokus |
 | R-2 | O-1 als neue Abhängigkeit missverstanden | Plan Rev. 2 §10: aus O-1 folgt keine Abhängigkeit; bestehende Stufenfolge gilt |
 | R-3 | Organisatorische Einordnung von #230 als vorweggenommene Anrechnung, Zielbindung oder Gate-Erfüllung gelesen | A.6: eigenständige Gates, offene vertragsgebundene Abgrenzung |
 
@@ -115,7 +117,7 @@ Herstellerfakten (v6.1.1): Der TWDT überwacht standardmäßig die Idle-Tasks un
 
 | Ebene | Inhalt | Status |
 |---|---|---|
-| **A. Geltende #24-R1-Verträge** | `SAFETY_AND_FAULTS` (verbindlicher #24-R1-KISS-Interlockvertrag, Z. 26–28): kein generischer persistenter Safety-Latch, kein Restart-Zähler, kein Resetzeitfenster, **keine Service-PIN-Pflicht**, Ack ist Anzeige und löscht weder Ursache noch Gate, jeder Boot validiert neu und erzeugt weder `Allowed` noch automatisch aktivierendes Resume. `ACTUATOR_TIMING` (#24-Grenze): Watchdog-Latch ist RAM-Latch je Boot; Reset im selben Boot nur über `applyExternalWatchdogFaultReset()` mit frischer Evidenz und explizitem Pfad; neue Request oder Ack löschen nicht; Reboot startet erneut all-off. `SYSTEM_SAFETY` (`SAFE_BOOT`): „Service-PIN ist kein #24-R1-Vertrag“. Diese drei Stellen sind untereinander **konsistent**; die Lesart des Satzes „Ein Neustart ist kein Fehlerreset“ (`SAFETY_AND_FAULTS`, „Grundsaetze“) ist als Quellenfrage Q-A offen (§8.9) | geltend, unverändert |
+| **A. Geltende #24-R1-Verträge** | `SAFETY_AND_FAULTS` (verbindlicher #24-R1-KISS-Interlockvertrag, Z. 26–28): kein generischer persistenter Safety-Latch, kein Restart-Zähler, kein Resetzeitfenster, **keine Service-PIN-Pflicht**, Ack ist Anzeige und löscht weder Ursache noch Gate, jeder Boot validiert neu und erzeugt weder `Allowed` noch automatisch aktivierendes Resume. `ACTUATOR_TIMING` (#24-Grenze): Watchdog-Latch ist RAM-Latch je Boot; Reset im selben Boot nur über `applyExternalWatchdogFaultReset()` mit frischer Evidenz und explizitem Pfad; neue Request oder Ack löschen nicht; Reboot startet erneut all-off. `SYSTEM_SAFETY` (`SAFE_BOOT`): „Service-PIN ist kein #24-R1-Vertrag“. Diese drei Stellen sind untereinander **konsistent**; zur Lesart des Satzes „Ein Neustart ist kein Fehlerreset“ (`SAFETY_AND_FAULTS`, „Grundsaetze“) gilt die angenommene Klarstellung Q-A (§9.4) | geltend, unverändert |
 | **B. Trial-Semantik** | Trial-Plan §7: Thermal-Latch flüchtig; Rearm = Neustart und erneutes `thermal set`; Parameter nie persistent; ein produktiver Service-PIN-Reset mit Stabilitätsprüfung ist **nicht** Teil des Trials | geltend für den Trial, unverändert |
 | **C. Historische Legacy-Regeln** | `SAFETY_AND_FAULTS` „C2-Legacy/Future“ (ab Z. 86–92 ausdrücklich „kein #24-R1-Vertrag“): u. a. Fehler zurücksetzen mit fünf Bedingungen und Service-PIN-Berechtigung | historisch, **nicht** R1-Vertrag; nur referenzierbar |
 
@@ -127,7 +129,7 @@ Herstellerfakten (v6.1.1): Der TWDT überwacht standardmäßig die Idle-Tasks un
 
 | Slice | Benötigte Eingabe | §10 | Folge bei Ausbleiben |
 |---|---|---|---|
-| I3 | Richtungen je Parameter entschieden (§9.1). Offen: die je Punkt fehlende Grundlage, die Werte der beiden bestätigten Schutzuntergrenzen, die Vertragsfreigaben der gewünschten Änderungen, der Entscheid zum optionalen Fensterhöchstwert und die I3-Umsetzungsfreigabe | A.2 | V1 bleibt offen; Vorgänger von `G-P2` nicht erfüllt |
+| I3 | Richtungen je Parameter entschieden (§9.1). Offen: die je Punkt fehlende Grundlage, die Werte der beiden bestätigten Schutzuntergrenzen, die Vertragsfreigaben der gewünschten Änderungen und die I3-Umsetzungsfreigabe | A.2 | V1 bleibt offen; Vorgänger von `G-P2` nicht erfüllt |
 | I5 | Richtungen entschieden (§9.2, §9.3). Offen: Abdeckung, Reaktion und Zeitbudget, Zustand im Reset, Gate-Zuordnung, Vertragsrevision und I5-Umsetzungsfreigabe; außerdem Effektivkonfiguration und Fehlerbehandlung beim Abonnement | A.3 | W5/M4 bleibt offen; digitale Grundlagen liegen vor |
 | I7 | **entschieden:** O-9 = A (kein neuer produktiver Pfad). Offen bleibt nur die fachliche Bestätigung des Nichtbedarfs und die Eignung; keine neue Eingabe für eine Implementierung | A.5 | I7 bleibt `QUALIFICATION_OPEN`; kein Code |
 | (I1) | nicht Voraussetzung; O-8 = B: Restkriterien ohne separate Kampagne in den vorhandenen Arbeitspaketen geführt (§9.4) | A.4 (O-8) | V2-Konformität insgesamt weiter nicht belegt |
@@ -171,7 +173,7 @@ Dokumentation (Befundbericht §11.2 präzisiert; kein weiterer Bericht); keine F
 
 ### 8.2 I7 – B4: Nichtbedarf eines neuen produktiven Rücksetzpfads (O-9 = A)
 
-**Begründung (aus geltenden Quellen, Befundbericht §11):** Ebene A (`SAFETY_AND_FAULTS`, `ACTUATOR_TIMING`, `SYSTEM_SAFETY`) verlangt für R1 weder Service-PIN noch persistenten Latch, Restart-Zähler oder Resetzeitfenster; der Watchdog-Latch ist ein RAM-Latch je Boot und geht beim Neustart verloren; der Reboot startet all-off und jeder Boot validiert neu (zur Aussage „Ein Neustart ist kein Fehlerreset“ siehe offene Quellenfrage Q-A in §8.9); Ebene B (Trial-Plan §7) legt Thermal-Rearm als Neustart plus `thermal set` fest. Ein zusätzlicher produktiver Pfad ist dafür nicht erforderlich. Er würde neue Bedien-, Berechtigungs- und Persistenzanforderungen erzeugen, die keine geltende Anforderung begründet (kein neuer Vertrag, Ebene C bleibt Legacy).
+**Begründung (aus geltenden Quellen, Befundbericht §11):** Ebene A (`SAFETY_AND_FAULTS`, `ACTUATOR_TIMING`, `SYSTEM_SAFETY`) verlangt für R1 weder Service-PIN noch persistenten Latch, Restart-Zähler oder Resetzeitfenster; der Watchdog-Latch ist ein RAM-Latch je Boot und geht beim Neustart verloren; der Reboot startet all-off und jeder Boot validiert neu (zur Aussage „Ein Neustart ist kein Fehlerreset“ siehe Klarstellung Q-A in §9.4); Ebene B (Trial-Plan §7) legt Thermal-Rearm als Neustart plus `thermal set` fest. Ein zusätzlicher produktiver Pfad ist dafür nicht erforderlich. Er würde neue Bedien-, Berechtigungs- und Persistenzanforderungen erzeugen, die keine geltende Anforderung begründet (kein neuer Vertrag, Ebene C bleibt Legacy).
 
 **Zuordnung vorhandener digitaler Nachweise (Host, Stand `66024ba`; keine neuen Tests):**
 
@@ -273,13 +275,13 @@ Geprüft: R1-Basis `SPECIFICATION_REVIEW`, #24-KISS-Abgrenzung (`SAFETY_AND_FAUL
   - Fehlender Nachweis: Sicherheits-/Fehleraufgabe; Hauptsystem/Task-Watchdog über die Voreinstellung hinaus.
 - **I7 (Rücksetzen):** **aktiv** – #24-KISS (kein persistenter Latch, keine Service-PIN-Pflicht, Resetursache ist Diagnose, jeder Boot validiert neu), #23-Reset nur explizit im selben Boot. **Historisch, nicht R1:** „C2-Legacy/Future“ (Service-PIN-Reset, persistente Latches).
 
-**Offene Quellenfragen (an Owner und unabhängig qualifizierte Fachperson; keine wird hier aufgelöst):**
+**Quellenfragen und Ownerentscheide:**
 
-| Nr. | Frage | Quellen |
-|---|---|---|
-| Q-A | `SAFETY_AND_FAULTS` „Grundsaetze“ (nicht als Legacy gekennzeichnet) sagt „Ein Neustart ist kein Fehlerreset“; zugleich geht der RAM-Latch beim Neustart verloren und es gibt für den Thermal-Latch keinen anderen Rücksetzweg. Wie ist der Satz im R1-Umfang mit O-9 = A vereinbar zu lesen? | `SAFETY_AND_FAULTS` „Grundsaetze“; `ACTUATOR_TIMING` „Issue #24 Release-1-Grenze“; Trial-Plan §7 |
-| Q-B | Welches Issue trägt die Umsetzung der getrennten Überwachung? Die Abschnittsüberschrift nennt „#24-R1“, #24 hat sie aber nicht umgesetzt. (Dieser PR führt sie unter #35.) | `SYSTEM_SAFETY_AND_RECOVERY`; #24-Plan |
-| Q-C | Was bedeutet „getrennt überwacht“ für Aufgaben, die im selben Task laufen (Regel-, Sicherheits-/Fehler-, Persistenzausführung)? | `SYSTEM_SAFETY_AND_RECOVERY` „Getrennte Ueberwachung“ |
+| Nr. | Frage | Quellen | Stand |
+|---|---|---|---|
+| Q-A | `SAFETY_AND_FAULTS` sagt „Ein Neustart ist kein Fehlerreset“; zugleich geht der RAM-Latch beim Neustart verloren und es gibt für den Thermal-Latch keinen anderen Rücksetzweg. Wie ist der Satz mit O-9 = A vereinbar zu lesen? | `SAFETY_AND_FAULTS` „Grundsaetze“; `ACTUATOR_TIMING` „Issue #24 Release-1-Grenze“; Trial-Plan §7 | **Angenommen:** Klarstellung in „Grundsaetze“ (§9.4); reale Eignung offen |
+| Q-B | Welches Issue trägt die Umsetzung der getrennten Überwachung? Die Abschnittsüberschrift nennt „#24-R1“, #24 hat sie aber nicht umgesetzt | `SYSTEM_SAFETY_AND_RECOVERY`; #24-Plan | **Angenommen:** #35; Herkunft der Anforderung ist #24; kein neues Issue |
+| Q-C | Was bedeutet „getrennt überwacht“ für Aufgaben, die im selben Task laufen? | `SYSTEM_SAFETY_AND_RECOVERY` „Getrennte Ueberwachung“ | **Q-C = A:** funktionale Abdeckung als Vertragsziel (§9.2); fachliche Bestätigung und Vertragsfreigabe offen |
 
 Bis zu einer gesondert qualifizierten und genehmigten Vertragsentscheidung bleiben alle Anforderungen und Safety-Gates unverändert. O-9 = A bleibt bestehen; zur Kappe ist L3 angestrebt (§9.1).
 
@@ -290,6 +292,8 @@ Bis zu einer gesondert qualifizierten und genehmigten Vertragsentscheidung bleib
 **Grundlage:** HEAD `6905e6d259cf8b0b17e43fb8ac01685ba74d76ea`, Rev. 5 `44075ddadc76ffc526dbce64942faf3fe38666bf`, Owner-Fachworkshop 2. Digitale Befunde: [Befundbericht §12.7](../audits/ISSUE35_SCHNITT2_BEFUNDBERICHT.md#127-gezielte-restnachweise-nach-rev-5) und [§12.8](../audits/ISSUE35_SCHNITT2_BEFUNDBERICHT.md#128-digitale-restuntersuchungen-nach-workshop-2-plan-rev-6). Die verbleibende Entscheidungsliste steht nur in [Gatepaket C1 §10 A.2–A.5](../audits/R1_C1_GATE_PACKAGE.md#10-entscheidungsvorlage-für-die-fachperson-plan-234-anlage-a).
 
 **Drei Ebenen, getrennt geführt:** *Ownerrichtung* (gewünschtes Ziel), *geltender Vertrag* (verbindlich bis zu gesonderter Freigabe), *Befund* (digital belegt, keine Eignungsaussage). Eine Ownerrichtung ändert weder Vertrag noch Safety-Gate.
+
+**Abschlusskonsolidierung (Owner, nach dem Review):** **K0** – kein separater optionaler Schaltfenster-Höchstwert, bestehender Serviceparameter bleibt, kein Feld und kein Schemawechsel; die bestehende Pflicht zur festen Obergrenze ist davon getrennt. **Q-A** angenommen (§9.4). **Q-B** angenommen: #35 ist zuständig für die verbleibende Watchdog-Integration. **Q-C = A:** §9.2 als Vertragsziel. **Schutzparameter-Vorgehen A:** offene Schutzparameterfragen gebündelt in A.2 mit minimal nötigem Qualifikationsaufwand; die Richtungen je Parameter werden nicht erneut gefragt.
 
 **Autorisierung (O-6 = B):** Planungsdelta, Code-Lesen und eng begrenzte Host-/Mock-Nachweise. Keine produktive I3-/I5-Implementierung, keine Vertragsfreigabe, kein Gerätezugriff.
 
@@ -303,11 +307,11 @@ Bis zu einer gesondert qualifizierten und genehmigten Vertragsentscheidung bleib
 | Totzeit, Fenster-Minimum, Innenlüfter | Vorschläge | als Ziel bestätigt; Werte offen |
 | Mindest-Ein | Grenze entfällt nur bei belegtem Regelungszweck (Vorschlag) | Ownerrichtung: Serviceparameter, feste Grenze nur bei belegtem Schutzbedarf |
 | Mindest-Aus | Untergrenze zunächst beibehalten | Owner wünscht keine feste Schutzgrenze; Bestätigung offen |
-| Fenstermaximum | feste Pflicht ggf. entfallen lassen | zusätzlich optionaler Service-Höchstwert gewünscht; nur analysiert |
+| Fenstermaximum | feste Pflicht ggf. entfallen lassen | optionaler Höchstwert analysiert und mit K0 verworfen; ob die feste Obergrenze entfallen kann, bleibt Fachfrage |
 | Aussenlüfter-Nachlauf | Mindestgrenze beibehalten, Maximum ggf. entfallen | Owner wünscht keine feste Mindest- und Maximalgrenze; Schutzzweck bleibt verbindlich |
 | W5-Kandidat | M′ minimaler Vorschlag, M/F Gegenprobe | M′ bevorzugt; M/F nur bei belegter Lücke |
 | Reaktion | Vertragsvorschlag | B bevorzugt, A als Rückfalloption; Vorschlagstext unverändert |
-| Gate, V2, B4 | offen | O-7d=B, O-8=B, O-9=A bestätigt, Q-A als Klarstellungsvorschlag |
+| Gate, V2, B4 | offen | O-7d=B, O-8=B, O-9=A bestätigt, Q-A angenommen |
 | Digitale Fragen | Akkumulatorschranke nur stichprobenhaft; Erreichbarkeit des fehlenden Ticks offen | geklärt in Befundbericht §12.8 |
 
 ### 9.1 I3 – Prüfung und vorgeschlagene Vertragsdeltas
@@ -321,7 +325,7 @@ Quellen: [ACTUATOR_TIMING](../ACTUATOR_TIMING.md) (Phase 7B) und [SPECIFICATION_
 | Mindest-Auszeit (B, präzisiert) | Regelungsparameter ohne zusätzliche feste Schutzgrenze; Parameter und Funktion bleiben | „innerhalb firmwarefester Grenzen“, firmwarefeste Untergrenze | gewünschte Vertragsänderung |
 | Polaritäts-Totzeit (A) | feste Schutzuntergrenze und Serviceparameter | Untergrenze ausdrücklich | **Ziel bestätigt**, Wert offen |
 | Schaltfenster Minimum (A, präzisiert) | feste Schutzuntergrenze und Servicekonfiguration | „innerhalb firmwarefester Grenzen“, kein faktisch hochfrequentes PWM | **Ziel bestätigt**, Wert offen |
-| Schaltfenster Maximum (B, präzisiert) | keine zusätzliche feste Schutzobergrenze; optionaler Service-Höchstwert, `0` = keine zusätzliche Obergrenze | „innerhalb firmwarefester Grenzen“ | gewünschte Vertragsänderung **und neue Produktanforderung** |
+| Schaltfenster Maximum (B, präzisiert; K0) | keine zusätzliche feste Schutzobergrenze; **kein** separater optionaler Höchstwert, der bestehende Serviceparameter bleibt | „innerhalb firmwarefester Grenzen“ | gewünschte Vertragsänderung |
 | Aussenlüfter-Nachlauf Minimum (Präzisierung zu A) | ausschliesslich Serviceparameter | firmwarefeste Mindest- und Maximalgrenzen; zwingender Nachlauf zur Wärmeabfuhr | gewünschte Vertragsänderung; Restwärmeabfuhr bleibt verbindlich |
 | Aussenlüfter-Nachlauf Maximum (B, präzisiert) | ausschliesslich der bestehende Serviceparameter, keine neue Höchstwert-Konfiguration | wie oben | gewünschte Vertragsänderung |
 | Innenlüfter-Nachlauf (A) | Serviceparameter ohne feste Grenzen; dieselbe Parameterarchitektur auch für den Aussenlüfter | keine feste Grenze genannt | **bestätigt**; keine Gleichsetzung von Fehlerreaktionen oder Schutzzielen |
@@ -335,13 +339,13 @@ Ausdrücklich bestätigt sind als Ziel genau zwei firmwarefeste Schutzuntergrenz
 
 **Ownerrichtung (O-7 a):** **M′** (ein Abonnement der Hauptschleife am vorhandenen ESP-IDF-TWDT, an tatsächlichen Schleifenfortschritt gebunden) ist der bevorzugte **Untersuchungskandidat**, zusammen mit der vorhandenen Sensorfrische-/Thermalschutz-Auswertung und dem Planner-Request-Watchdog. M und F werden nur bei konkret belegter verbleibender Lücke weiterverfolgt; keine neue Überwachungsarchitektur auf Vorrat.
 
-**Vertragsvorschlag** zu `SYSTEM_SAFETY_AND_RECOVERY` „Getrennte Ueberwachung“: „Für Sensorerfassung, Regelung, Sicherheits-/Fehlerfunktion, Aktoranforderungs-Watchdog, laufkritische Persistenz und Hauptsystem sind die relevanten Ausfälle und ihre rechtzeitige sichere Reaktion nachzuweisen. Ein Mechanismus darf mehrere Bereiche abdecken, wenn seine funktionale Abdeckung und gemeinsame Ausfallabhängigkeiten für jeden betroffenen Fehlerfall nachgewiesen und fachlich akzeptiert sind.“ Die bisherige Formulierung der getrennten Überwachung gilt bis zur separaten Freigabe; insbesondere ist dies eine materielle Änderung der geforderten Form, keine blosse Interpretation von Q-C. `ACTUATOR_TIMING` „Aktualisierungs-Watchdog“ und `SPECIFICATION_REVIEW` Watchdogpflicht sind auf Konsistenz zu prüfen; keine dortige Schutzpflicht entfällt implizit.
+**Vertragsziel (Q-C = A; Wortlaut noch nicht freigegeben)** zu `SYSTEM_SAFETY_AND_RECOVERY` „Getrennte Ueberwachung“: „Für Sensorerfassung, Regelung, Sicherheits-/Fehlerfunktion, Aktoranforderungs-Watchdog, laufkritische Persistenz und Hauptsystem sind die relevanten Ausfälle und ihre rechtzeitige sichere Reaktion nachzuweisen. Ein Mechanismus darf mehrere Bereiche abdecken, wenn seine funktionale Abdeckung und gemeinsame Ausfallabhängigkeiten für jeden betroffenen Fehlerfall nachgewiesen und fachlich akzeptiert sind.“ Die bisherige Formulierung der getrennten Überwachung gilt bis zur fachlichen Bestätigung und ausdrücklichen Vertragsfreigabe; es ist eine materielle Änderung der geforderten Form. Gemeinsame Ausfallabhängigkeiten und sichere Reaktion bleiben nachweispflichtig. Zuständig ist #35 (Q-B; Herkunft der Anforderung #24). `ACTUATOR_TIMING` „Aktualisierungs-Watchdog“ und `SPECIFICATION_REVIEW` Watchdogpflicht sind auf Konsistenz zu prüfen; keine dortige Schutzpflicht entfällt implizit.
 
 **Digitaler Stand:**
 
 - Eingefrorener Probenzeitstempel: Host-Kettentest liegt vor (Befundbericht §12.7).
 - Durchlauf ohne Planner-Tick: Mock-Befund bestätigt, **kein regulärer Softwarepfad** gefunden, physische Wirkung nicht untersucht (§12.8.3). Kein Änderungsdelta.
-- Zuordnung der sechs Bereiche, laufkritische Persistenz, gemeinsame Abhängigkeiten und UI-/Web-/Serializer-Blockaden: §12.8.4. Daraus folgt keine konkrete digitale Lücke für M oder F. Offen bleibt, dass M′ die geltende **getrennte** Überwachung nicht nachweist.
+- Zuordnung der sechs Bereiche, laufkritische Persistenz, gemeinsame Abhängigkeiten und UI-/Web-/Serializer-Blockaden: §12.8.4. Eine konkrete Lücke, die jetzt eine Erweiterung auf M oder F begründet, ist nicht belegt; die **funktionale Relevanz der verbleibenden Unterschiede ist nicht abschließend geklärt** (Review-Follow-up). M′ weist die geltende getrennte Überwachung nicht nach und ist auch gegenüber dem angenommenen Ziel nicht qualifiziert.
 
 Task-Fortschritt allein belegt keine vollständige Schutzabdeckung. Der vom Owner gewünschte **Dauertest** ist ein gemeinsamer Nachweis der Betriebsstabilität (einschließlich Fehlalarmfreiheit) und ersetzt keine gezielten Fehlerfallnachweise. Physische Reaktion und zulässiges Zeitbudget bleiben externe Qualifikationsfragen; keine Watchdog-Konfiguration wird geändert.
 
@@ -351,9 +355,9 @@ Task-Fortschritt allein belegt keine vollständige Schutzabdeckung. Der vom Owne
 
 Für `SYSTEM_SAFETY_AND_RECOVERY` „Erste Reaktion“ und „SAFE_BOOT“, `ACTUATOR_TIMING` „Betrieb und Nachlauf“/„Aktualisierungs-Watchdog“ sowie `SAFETY_AND_FAULTS` „Grundsaetze“ wird folgende punktuelle Zielrichtung zur separaten Freigabe vorgeschlagen: „Für jeden relevanten Fehlerfall werden Erkennung, erreichbarer sicherer Zustand und zulässige Reaktionsfolge anhand des Schutzziels nachgewiesen. Peltier und beide Richtungen sind bei fehlender verlässlicher Freigabeevidenz sicher zu deaktivieren; veraltete Anforderungen dürfen keine Wiederaktivierung bewirken. Erforderliche Wärmeabfuhr ist auch im Fehlerfall zu gewährleisten, soweit der betroffene Pfad dies leisten kann. Diagnose erfolgt soweit möglich. Die Wiederherstellung der Gerätefunktion und die erneute Prozess-/Aktorfreigabe sind getrennte Schritte; Boot und Reset bleiben fail-closed, Neustart allein behebt keine Ursache und gibt keinen Prozess frei. Bestehende Fehlerverriegelung und ihre Clear-Bedingungen bleiben wirksam.“
 
-Dies würde die heute feste Reihenfolge nur insoweit fehlerfallspezifisch ersetzen, wie eine qualifizierte Fachprüfung eine gleichwertige Schutzwirkung und die konkrete Abweichung begründet und der Owner sie ausdrücklich freigibt. **Schutzwirkung offen:** Bei blockierter Firmware kann die vorgeschlagene Reihenfolge möglicherweise nicht aktiv ausgeführt werden; ein Reset kann die Lüfterreaktion unterbrechen und bei versorgter Leistungsstufe andere Risiken als ein Versorgungsausfall erzeugen. Daher sind vor jeder Änderung nach §12.4 ausdrücklich zu qualifizieren: erreichbare Reaktionsreihenfolge bei blockierter Firmware, tatsächlicher Ausgangszustand während Reset (`HW-33-02`), Restwärme und erforderlicher Lüfternachlauf, zulässiges Erkennungs-/Reaktionszeitbudget einschliesslich legitimer UI-/Web-Latenz sowie Zulässigkeit und Zeitpunkt eines Neustarts. TWDT-Panic/Reset, ISR-Hook und Warnung sind nicht als geeignet nachgewiesen; kein Herstellerdefault ist Produktgrenzwert. Keine universelle Safety-/Recovery-Abstraktion, Fehlerklassen-FSM oder Restart-Zählung vorsehen. Q-A zur Neustart-/Fehlerreset-Lesart bleibt offen; R1-RAM-Latch und physischer Neustart sind nicht mit Prozessfreigabe gleichzusetzen.
+Dies würde die heute feste Reihenfolge nur insoweit fehlerfallspezifisch ersetzen, wie eine qualifizierte Fachprüfung eine gleichwertige Schutzwirkung und die konkrete Abweichung begründet und der Owner sie ausdrücklich freigibt. **Schutzwirkung offen:** Bei blockierter Firmware kann die vorgeschlagene Reihenfolge möglicherweise nicht aktiv ausgeführt werden; ein Reset kann die Lüfterreaktion unterbrechen und bei versorgter Leistungsstufe andere Risiken als ein Versorgungsausfall erzeugen. Daher sind vor jeder Änderung nach §12.4 ausdrücklich zu qualifizieren: erreichbare Reaktionsreihenfolge bei blockierter Firmware, tatsächlicher Ausgangszustand während Reset (`HW-33-02`), Restwärme und erforderlicher Lüfternachlauf, zulässiges Erkennungs-/Reaktionszeitbudget einschliesslich legitimer UI-/Web-Latenz sowie Zulässigkeit und Zeitpunkt eines Neustarts. TWDT-Panic/Reset, ISR-Hook und Warnung sind nicht als geeignet nachgewiesen; kein Herstellerdefault ist Produktgrenzwert. Keine universelle Safety-/Recovery-Abstraktion, Fehlerklassen-FSM oder Restart-Zählung vorsehen. Die Klarstellung Q-A (§9.4) ändert daran nichts; R1-RAM-Latch und physischer Neustart sind nicht mit Prozessfreigabe gleichzusetzen.
 
-Offen für beide Optionen sind der tatsächliche Zustand während Reset bzw. Halt, die erforderliche Wärmeabfuhr und die Einhaltung der bestehenden Wiederfreigabebedingungen (Gatepaket C1 §10 A.3 b/c; Quelltextfakten Befundbericht §12.8.5: Neustart führt die Reihenfolge nicht aus und setzt den Lüfternachlauf nicht fort; ein Panic-Halt schaltet Ausgänge nicht ab). Q-B und Q-C bleiben offen; keine Schutzanforderung wird abgeschwächt.
+Offen für beide Optionen sind der tatsächliche Zustand während Reset bzw. Halt, die erforderliche Wärmeabfuhr und die Einhaltung der bestehenden Wiederfreigabebedingungen (Gatepaket C1 §10 A.3 b/c; Quelltextfakten Befundbericht §12.8.5: Neustart führt die Reihenfolge nicht aus und setzt den Lüfternachlauf nicht fort; ein Panic-Halt schaltet Ausgänge nicht ab). Keine Schutzanforderung wird abgeschwächt.
 
 ### 9.4 Abhängigkeiten, V2, I7 und Q-A
 
@@ -361,9 +365,9 @@ Offen für beide Optionen sind der tatsächliche Zustand während Reset bzw. Hal
 - **O-7 d = B:** Abhängigkeiten werden je Kriterium geführt; keine pauschalen neuen Vorgängerkanten und keine pauschale Verschiebung von W5/M4. Belegbares und Offenes steht in A.3 d.
 - **O-8 = B:** keine separate V2-Kampagne. Erbrachte digitale Nachweise werden mit ihren Aussagegrenzen angerechnet, offene Kriterien in den vorhandenen Arbeitspaketen geführt (A.4). Jedes Akzeptanzkriterium bleibt eigenständig; keine Nachweiskampagne wird allein wegen der Zusammenführung wiederholt. Die Gate-Relevanz je Restkriterium ist nicht entschieden.
 - **O-9 = A / I7:** `DECIDED_NO_NEW_PATH`; kein zusätzlicher produktiver Resetpfad, keine neue UI, API, Persistenz oder Recovery-Mechanik; interner Resetpfad und Bootverhalten unverändert. I7 bleibt `QUALIFICATION_OPEN`.
-- **Q-A, Klarstellungsvorschlag** für `SAFETY_AND_FAULTS` „Grundsaetze“ (nicht freigegeben): „Neustart, Fehlerquittierung, Ursachenbehebung und Wiederfreigabe sind verschiedene Vorgänge. Ein Neustart ist kein Fehlerreset: Er behebt keine Ursache, quittiert nichts und gibt weder Prozess noch Aktoren frei. Ein flüchtiger RAM-Latch geht dabei verloren; jeder Boot startet fail-closed, validiert vollständig neu und gibt nur über die bestehenden Aktivierungs- und Clear-Bedingungen wieder frei.“ Daraus folgt keine neue Resetfunktion. Fachliche Eignung und reale Reset-Nachweise bleiben offen.
+- **Q-A angenommen:** Neustart, Fehlerquittierung, Ursachenbehebung und Wiederfreigabe sind verschiedene Vorgänge; der Wortlaut steht in [SAFETY_AND_FAULTS „Grundsaetze“](../SAFETY_AND_FAULTS.md#grundsaetze). Begriffliche Klarstellung: Resetverhalten und Freigabebedingungen bleiben unverändert, es entsteht keine neue Resetfunktion. Fachliche Eignung und reale Reset-Nachweise bleiben offen (A.3 c, A.5).
 - **Organisatorisch:** Gemeinsamer PR und gemeinsame Kampagnenvorbereitung begründen keine zusätzliche technische Vorgängerkante. I1/I2/I4/I6 sind erledigt. C1 vor C2 und alle Sicherheitsfreigaben bleiben unverändert. Keine automatische Scope-Ausgliederung (F-3). I8 ist der einmalige Abschlussnachweis auf dem endgültigen Softwarestand.
-- **Freigabefolge:** Owner prüft Rev. 6 anhand der exakten Plan-SHA; danach fachlich begründete Einzelentscheide und ausdrückliche Ownerfreigabe materieller Vertragsänderungen; dann gesonderte Umsetzungsfreigaben je Slice. Bei unzureichender Grundlage bleibt der Slice offen. `ACTUATOR_RELEASE=NO`, `C1=NOT_RUN`, `C2=BLOCKED`, `TARGET_IMAGE=UNBOUND_PENDING_SOFTWARE_WORK`.
+- **Freigabefolge:** Der unabhängige Delta-Review der Rev. 6 liegt vor. Davon getrennt folgen die formelle Ownerfreigabe der exakten Plan-SHA, die fachlichen Antworten zu A.2–A.5, die ausdrückliche Ownerfreigabe materieller Vertragsänderungen und gesonderte Umsetzungsfreigaben je Slice. Bei unzureichender Grundlage bleibt der Slice offen. `ACTUATOR_RELEASE=NO`, `C1=NOT_RUN`, `C2=BLOCKED`, `TARGET_IMAGE=UNBOUND_PENDING_SOFTWARE_WORK`.
 
 ### 9.5 Vorgeschlagenes Umsetzungsdelta I3/I5 (nicht freigegeben)
 
@@ -377,7 +381,7 @@ Nur soweit aus den digitalen Befunden ableitbar; fehlende qualifizierte Eingaben
 | Mindest-Ein, Mindest-Aus, Fenstermaximum, Aussenlüfter-Nachlauf min/max | bei freigegebener Vertragsänderung nur Dokumentation (`ACTUATOR_TIMING`). Ohne Freigabe gilt die Pflicht fort; dann je Feld eine Konstante nach demselben Muster | je Zeile fachliche Bestätigung und Vertragsentscheid (bzw. Wert) |
 | Kappe (L3) | kein Code, sofern die konfigurierte Kappe als ausreichende Obergrenze bestätigt wird | Lesart bzw. Vertragsentscheid |
 | Innenlüfter | kein Code | – |
-| Optionaler Fensterhöchstwert | **nicht enthalten.** Kleinste Variante K1 braucht ServiceConfiguration Schema 4 und ist **nicht schema-kompatibel** (Befundbericht §12.8.2) | Ownerentscheid K0/K1; bei K1 eigene Planfreigabe |
+| Optionaler Fensterhöchstwert | **entfällt (K0):** kein Feld, keine Änderung an Persistenz, Laufschnappschuss oder Schnittstellen | – |
 
 **I5 (M′)**
 
@@ -387,7 +391,7 @@ Nur soweit aus den digitalen Befunden ableitbar; fehlende qualifizierte Eingaben
 - Allein erkennt M′ nur; der TWDT warnt. **Reaktion, Zeitgrenze und Panic-Konfiguration sind nicht ableitbar** und bleiben bis zu O-7 b/c offen.
 - Nachweis: beide Profile, Effektivkonfiguration und Ressourcenvergleich in I8; Wirksamkeit extern.
 
-**Kontextnachweis:** `CONTEXT_BASELINE_BRANCH=agent/issue-234-r1-c1c2-decision-package`; `CONTEXT_BASELINE_SHA=6905e6d259cf8b0b17e43fb8ac01685ba74d76ea`; `CONTEXT_HEAD_SHA=9d8d0bbc7ab4d188efa0d2e29c52563083995b00` (vor Planänderung; nur ein Host-Test); `CONTEXT_PLAN_SHA=44075ddadc76ffc526dbce64942faf3fe38666bf`; `CONTEXT_REFRESH_MODE=INCREMENTAL`; `SOURCE_OF_TRUTH_CONFLICT=Q-A/Q-B/Q-C offen; gewünschte Vertragsänderungen gegenüber geltendem Wortlaut nicht freigegeben`.
+**Kontextnachweis:** `CONTEXT_BASELINE_BRANCH=agent/issue-234-r1-c1c2-decision-package`; `CONTEXT_BASELINE_SHA=2c589ff563293db622b3b2a1285c46e4959c426e` (reviewte Rev. 6); `CONTEXT_HEAD_SHA=f245bd89d78f16d8f793440f84d7511a2bae535c` (vor Planänderung; nur Q-A-Klarstellung); `CONTEXT_PLAN_SHA=2c589ff563293db622b3b2a1285c46e4959c426e`; `CONTEXT_REFRESH_MODE=INCREMENTAL`; `SOURCE_OF_TRUTH_CONFLICT=gewünschte Vertragsänderungen einschließlich Q-C-Ziel gegenüber geltendem Wortlaut nicht freigegeben`.
 
 ---
 

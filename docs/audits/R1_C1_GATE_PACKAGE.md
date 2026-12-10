@@ -338,17 +338,30 @@ Ebenen: (a) berechnet, (b) digital/Host, (c) real extern.
 
 *Verschoben aus Anlage A des freigegebenen Plans #234 (Plan Rev. 2, Commit `5f0fefeb15861a802fad6934b030bb909e0d840b`, Branch `agent/issue-234-r1-c1c2-decision-package`); dieser Abschnitt ist die einzige gepflegte Fassung. Bei der Übernahme wurden relative Linkpräfixe und zwei Ortsbezüge angepasst (A.0 „Plan #234 §3“, A.2 „Schnitt-3-Plan Anlage A.3“). Nach Rev. 2 wurden A.2/A.3 an den gemeinsamen PR #235 und dessen bedingte Slices I3/I5 angepasst sowie in A.3 die Persistenzpflicht und der historische Konfigurationsstand präzisiert; siehe [Plan Rev. 3 §7](../tasks/issue-234-r1-c1c2-decision-package-plan.md). Die Vorlage ist unbeantwortet; Antworten gelten erst, wenn sie fachlich qualifiziert vorliegen und der Owner sie ausdrücklich übernommen hat.*
 
-**Workshopstand 10.12.2026:** Die Richtungsentscheide beider Workshops und die zur Prüfung vorgeschlagenen Vertragsdeltas stehen in [Plan Rev. 6 §9](../tasks/issue-234-r1-c1c2-decision-package-plan.md#9-rev-6--workshopentscheide-und-vertragsvorschläge-10122026) (zur Prüfung; Rev. 5 war auf `44075ddadc76ffc526dbce64942faf3fe38666bf` als Entscheidungsgrundlage freigegeben). Materielle Vertragsänderungen und Umsetzung sind nicht freigegeben. A.2–A.5 enthalten die **verbleibende** Entscheidungsliste; digitale Befunde stehen in [Befundbericht §12.7](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#127-gezielte-restnachweise-nach-rev-5) und [§12.8](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#128-digitale-restuntersuchungen-nach-workshop-2-plan-rev-6).
+**Stand 10.12.2026:** [Plan Rev. 6, konsolidiert (§9)](../tasks/issue-234-r1-c1c2-decision-package-plan.md#9-rev-6--workshopentscheide-und-vertragsvorschläge-10122026) führt alle Richtungsentscheide. Der unabhängige Delta-Review der Rev. 6 (`2c589ff563293db622b3b2a1285c46e4959c426e`) ergab `PASS` als Entscheidungsgrundlage; das ist weder eine formelle Ownerfreigabe noch eine Vertrags- oder Umsetzungsfreigabe. Entschiedenes steht in A.0; A.2–A.5 enthalten nur noch fehlende Eingaben und Freigaben. Digitale Befunde: [Befundbericht §12.7](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#127-gezielte-restnachweise-nach-rev-5) und [§12.8](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#128-digitale-restuntersuchungen-nach-workshop-2-plan-rev-6).
 
-**Rolle und Grenzen.** Je offenem Punkt stehen die fehlende Grundlage, die Minimalvariante bzw. der Konflikt und die noch nötige Freigabe. „Minimalvariante“ ist der kleinste Weg zur Ownerrichtung aus Softwaresicht, **keine Sicherheits- oder Eignungsempfehlung**. Die Vorlage enthält keinen Wert, keine Freigabe und keine Geräte- oder Testanleitung. Beurteilung, Zahlen und
-Sicherheitsbegründung liefert ausschliesslich die Fachperson; der Owner übernimmt oder lehnt ab. Fehlt eine Antwort, bleibt der Punkt offen. Quellen sind verlinkt, nicht kopiert.
+**Rolle und Grenzen.** Je offener Frage stehen der vorhandene Beleg, die fehlende fachliche Aussage, die Auswirkung auf den geltenden Vertrag und die noch nötige Ownerfreigabe. Die Vorlage enthält **keinen Wert, keine Empfehlung, keine Freigabe und keine Geräte- oder Testanleitung**. Beurteilung, Zahlen und
+Sicherheitsbegründung liefert ausschliesslich die qualifizierte erwachsene Fachperson; der Owner übernimmt oder lehnt ab. Eine fehlende fachliche Aussage wird weder durch einen Ownerentscheid noch durch einen Herstellerdefault ersetzt; ohne Antwort bleibt der Punkt offen.
 
 ### A.0 Bereits entschieden (nicht erneut vorgelegt)
 
 Siehe Plan #234 §3 (Übernommene Entscheide). Insbesondere gilt: gemeinsame Kampagne ist Ownerpräferenz, **keine Freigabe**; Anrechnung nur kriterienspezifisch; stromloser C1-Nachweis ersetzt keinen bestromten; keine Sicherheitsvoraussetzung entfällt;
 Stufenfolge C1 vor C2 gilt unverändert, solange keine qualifiziert beurteilte Vertragsrevision vorliegt.
 
-**Workshop 2 (10.12.2026), nicht erneut vorgelegt:** O-6 = B (Planungsdelta, Code-Lesen, begrenzte Host-Nachweise; keine Umsetzung); Parameterrichtungen laut [Plan §9.1](../tasks/issue-234-r1-c1c2-decision-package-plan.md#91-i3--prüfung-und-vorgeschlagene-vertragsdeltas), darunter O-5 = L3 als angestrebte Richtung; O-7 a: M′ bevorzugter Untersuchungskandidat; O-7 b/c: B, A als Rückfalloption; O-7 d: B (kriterienspezifisch); O-8 = B (keine separate V2-Kampagne); O-9 = A. Keine dieser Richtungen ist eine Vertrags-, Umsetzungs-, Sicherheits- oder Gate-Freigabe.
+**Owner (10.12.2026), entschieden und nicht erneut vorgelegt:**
+
+| Entscheid | Inhalt | Grenze der Wirkung |
+|---|---|---|
+| Richtungen je Parameter | [Plan §9.1](../tasks/issue-234-r1-c1c2-decision-package-plan.md#91-i3--prüfung-und-vorgeschlagene-vertragsdeltas), darunter O-5 = L3 und Innenlüfter ohne feste Grenzen bei unveränderter Parameterarchitektur | Ziele; geltende Pflichten bestehen bis zu Bestätigung und Vertragsfreigabe |
+| K0 | kein separater optionaler Schaltfenster-Höchstwert; der bestehende Serviceparameter bleibt; K1/K2 nicht weiterverfolgt | kein Feld, kein Schemawechsel; die Pflicht zur festen Obergrenze ist davon getrennt (A.2) |
+| Schutzparameter-Vorgehen A | offene Schutzparameterfragen gebündelt, mit minimal nötigem Qualifikationsaufwand | A.2 |
+| O-6 = B | Planung, Code-Lesen, begrenzte Host-Nachweise | keine Umsetzung |
+| O-7 a–d | M′ bevorzugter Untersuchungskandidat; Reaktion B, A als Rückfalloption; Gate-Zuordnung je Kriterium | M′, B und A sind nicht qualifiziert |
+| O-8 = B | keine separate V2-Kampagne | Kriterien bleiben eigenständig |
+| O-9 = A | kein neuer Resetpfad (`DECIDED_NO_NEW_PATH`) | Eignung `QUALIFICATION_OPEN` |
+| Q-A | begriffliche Klarstellung, nachgeführt in [`SAFETY_AND_FAULTS` „Grundsaetze“](../SAFETY_AND_FAULTS.md#grundsaetze) | Resetverhalten und Freigabebedingungen unverändert; reale Eignung offen |
+| Q-B | #35 ist zuständig für die verbleibende Watchdog-Integration; die Anforderung stammt aus #24 | kein neues Issue, keine Wiedereröffnung von #24 deswegen |
+| Q-C = A | Vertragsziel: funktionale Abdeckung aller sechs Bereiche statt vorgeschriebener Anzahl getrennter Mechanismen ([Plan §9.2](../tasks/issue-234-r1-c1c2-decision-package-plan.md#92-i5--abdeckung-und-minimaler-prüfpfad)) | gemeinsame Ausfallabhängigkeiten und sichere Reaktion bleiben nachzuweisen; Wortlaut gilt bis zur fachlichen Bestätigung und Vertragsfreigabe; kein Eignungsnachweis für M′ |
 
 ### A.1 O-1 – Vertragsfrage gemeinsame Kampagne (Gate-Relevanz: Stufenfolge, Anrechenbarkeit)
 
@@ -362,62 +375,61 @@ Basis: O-1, D-5 und die kanonischen Verträge. Die in O-1 genannten Kennungen �
 
 Ohne Revision: Status quo. Ein Antwortentwurf der Fachperson ist keine Vertragsänderung; erst der Owner setzt eine Revision per eigenem Plan um.
 
-### A.2 O-2 bis O-6 – V1 und Freigabe
+### A.2 Schutzparameter – ein Paket (O-2 bis O-5)
 
-Ownerrichtung und geltender Vertrag je Parameter: [Plan §9.1](../tasks/issue-234-r1-c1c2-decision-package-plan.md#91-i3--prüfung-und-vorgeschlagene-vertragsdeltas). Der geltende Vertrag bleibt bis zu einer gesonderten qualifizierten Ownerentscheidung unverändert; heute prüft die Software nur strukturelle Beziehungen. V1 ist Vorgänger von `G-P2`/C2, nicht von C1.
+**Gate-Bezug des Pakets:** V1 ist Vorgänger von `G-P2`/C2, nicht von C1 ([Abhängigkeitsplan §4](../tasks/issue-35-dependency-resolution-plan.md), Ü6 setzt Ü5 voraus). Ü6 verlangt einen begründeten konservativen Rahmen aus Datenblättern und Aufbau, keinen Endwert; die bestromte Messung `HW-33-04` liegt danach. Ownerziel und geltende Pflicht je Parameter: [Plan §9.1](../tasks/issue-234-r1-c1c2-decision-package-plan.md#91-i3--prüfung-und-vorgeschlagene-vertragsdeltas); digitale Nachweise je Feld: [Schnitt-3-Plan, Anlage A.1](../tasks/issue-35-schnitt3-v1-enforcement-plan.md).
 
-| Offener Punkt | Fehlende Grundlage | Minimalvariante bzw. Konflikt | Noch nötige Freigabe |
-|---|---|---|---|
-| O-2: Polaritäts-Totzeit, Untergrenze (Ziel bestätigt) | begründeter Wert aus Bauteilen, realem Aufbau, ggf. Messung `HW-33-04` (`NOT_RUN`) | eine feste Konstante in der bestehenden Prüfung | Wert durch Fachperson, Übernahme und Umsetzungsfreigabe durch Owner |
-| O-2: Schaltfenster, Untergrenze (Ziel bestätigt) | begründeter Wert, ab dem kein faktisch hochfrequentes PWM entsteht | wie oben | wie oben |
-| O-2: Schaltfenster, keine feste Obergrenze | Aussage, ob ein grosses Fenster schutzrelevant ist: eine verringerte Anforderung gleicher Richtung wirkt erst im nächsten Fenster; Aus, Luftblockade, Gegenrichtung und Gate wirken früher ([§12.8.2](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#1282-optionaler-höchstwert-für-das-schaltfenster)) | Vertragsänderung ohne Code | fachliche Bestätigung, Vertragsfreigabe |
-| Neu: optionaler Service-Höchstwert (`0` = keiner) | welcher Fehlerfall verhindert werden soll (Höchstwert und Fenster werden über denselben Serviceweg geschrieben) | K0 ohne Feld oder K1 (kleinstes Feld); **Konflikt:** K1 ist ein neues Persistenzformat, nicht schema-kompatibel ([§12.8.2](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#1282-optionaler-höchstwert-für-das-schaltfenster)) | Ownerentscheid K0/K1; bei K1 eigene Planfreigabe |
-| O-2: Aussenlüfter-Nachlauf ohne feste Mindestgrenze | Nachweis, dass die Restwärmeabfuhr ohne feste Mindestgrenze gewährleistet ist; strukturell ist heute jeder Wert `> 0` zulässig | **Konflikt** mit dem verbindlichen Schutzzweck; ohne Nachweis bleibt die Mindestgrenze Pflicht und braucht einen Wert | qualifizierte Bestätigung, dann Vertragsfreigabe |
-| O-2: Aussenlüfter-Nachlauf ohne feste Maximalgrenze | Bestätigung, dass ein langer Nachlauf nicht schutzrelevant ist | Vertragsänderung ohne Code, kein neuer Parameter | fachliche Bestätigung, Vertragsfreigabe |
-| O-3: Mindest-Auszeit ohne feste Grenze | Aussage, ob eine sehr kurze Pause vor dem Wiedereinschalten **in gleicher Richtung** schutzrelevant ist (die Totzeit wirkt nur beim Richtungswechsel) | Vertragsänderung ohne Code; Parameter und Funktion bleiben | fachliche Bestätigung, Vertragsfreigabe |
-| O-3: Mindest-Einschaltzeit, feste Grenze nur bei Schutzbedarf | Aussage zu sehr kurzen Impulsen (zulässig ist heute jeder Wert `> 0` bis zur Fensterlänge) | ohne Schutzbedarf Vertragsänderung ohne Code; sonst Richtung und Wert | wie oben |
-| O-4: Innenlüfter ohne feste Grenzen (Richtung bestätigt) | Bestätigung gegen die Fehlerstrategie Phase 8B/8C | kein Code | fachliche Bestätigung |
-| O-5: Kappe als Regelungsparameter (L3) | ob die konfigurierte Kappe die Forderung „feste Obergrenze“ erfüllt und ob ein Schutzbedarf für eine zusätzliche feste Schranke besteht. Digital: Guthaben immer unter der Mindest-Einschaltzeit, unabhängig von der Kappe ([§12.8.1](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#1281-akkumulator-lebenszyklus-schranke-und-kappung)) | kein Code, kein Umbau des Akkumulators | fachliche Aussage zum Schutzbedarf; Ownerfreigabe der Lesart bzw. Vertragsänderung |
-| O-6: Umsetzung I3 | die Grundlagen der Zeilen oben, soweit sie das Delta betreffen | Delta laut [Plan §9.5](../tasks/issue-234-r1-c1c2-decision-package-plan.md#95-vorgeschlagenes-umsetzungsdelta-i3i5-nicht-freigegeben) | ausdrückliche I3-Umsetzungsfreigabe (nicht Teil von O-6 = B) |
+**Gemeinsame Unterlagen:**
+
+- **Vorhanden:** [BTS7960-Datenblatt](../../references/datasheets/bts7960-infineon.pdf): der Treiberbaustein erzeugt selbst eine Totzeit zwischen seinen beiden MOSFETs, an die Flankensteilheit angepasst (§4.4.2), Schaltverzögerungen im µs-Bereich, PWM-fähig bis 25 kHz. Das betrifft den Querstrom in der Brücke, **nicht** die Beanspruchung des Peltier-Elements beim Richtungswechsel oder Takten; 25 kHz ist eine Fähigkeit der Brücke und keine Fenstergrenze. Die Brückensoftware erzwingt nur die Reihenfolge, die Zeitsperre liegt im Planner ([#33-Plan](../tasks/issue-33-bts7960-hbridge-plan.md)). Ob das verbaute Modul diesem Datenblatt entspricht, ist nicht identifiziert (`HW-33-01` `NOT_RUN`).
+- **Fehlt:** Herstellerunterlagen zu Peltier-Element, Kühlkörper und Lüftern. [`HARDWARE.md`](../HARDWARE.md) nennt nur „etwa 12 V / 60 W, ungefähr 5 A“ ohne Typbezeichnung. Diese Unterlagen sind die naheliegende gemeinsame Eingabe für alle Zeilen unten; ob sie genügen, beurteilt die Fachperson.
+
+| Offene Frage | Vorhandener Beleg | Fehlende fachliche Aussage | Auswirkung auf den geltenden Vertrag | Noch nötige Ownerfreigabe |
+|---|---|---|---|---|
+| Polaritäts-Totzeit: Wert der Untergrenze (Ziel bestätigt) | strukturell nur `> 0`; Planner hält die Sperre ein (Host); `HW-33-04` `NOT_RUN` | begründeter Mindestwert für den Richtungswechsel am Peltier | Pflicht gilt, ist heute nicht durchgesetzt | Übernahme des Werts |
+| Schaltfenster: Wert der Untergrenze (Ziel bestätigt) | strukturell `> 0` und `≥` Mindest-Ein; Vertrag untersagt faktisch hochfrequentes PWM | begründeter Mindestwert | wie oben | Übernahme des Werts |
+| Schaltfenster: braucht es eine feste Obergrenze? (Ziel: nein) | eine verringerte Anforderung gleicher Richtung wirkt erst im nächsten Fenster; Aus, Luftblockade, Gegenrichtung und Gate wirken früher ([§12.8.2](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#1282-optionaler-höchstwert-für-das-schaltfenster)) | ob ein langes Fenster einen eigenständigen Schutzzweck berührt | Pflicht gilt fort | Vertragsänderung bei bestätigtem Nichtbedarf, sonst Übernahme eines Werts |
+| Mindest-Einschaltzeit: braucht es eine feste Grenze? (Ziel: nur bei Schutzbedarf) | zulässig jeder Wert `> 0` bis zur Fensterlänge; Planner unterschreitet den Wert nicht (Host) | ob sehr kurze Impulse schutzrelevant sind; falls ja Richtung und Wert | Pflicht „innerhalb firmwarefester Grenzen“ gilt fort | wie oben |
+| Mindest-Auszeit: braucht es eine feste Untergrenze? (Ziel: nein) | die Totzeit wirkt nur beim Richtungswechsel; in gleicher Richtung sperrt allein dieser Wert (strukturell `> 0`) | ob eine sehr kurze Pause vor dem Wiedereinschalten schutzrelevant ist | firmwarefeste Untergrenze gilt fort | wie oben |
+| Aussenlüfter-Nachlauf: braucht es ein festes Minimum? (Ziel: nein) | strukturell `> 0`; Nachlauf nach jedem Abschalten (Host); `HW-32-05` `PASS` belegt nur AUS→EIN→AUS, der reale Nachlauf ist offen (K5) | ob die Restwärmeabfuhr ohne festes Minimum gewährleistet ist | **Restwärmeabfuhr bleibt verbindliches Schutzziel**; Mindestgrenze gilt fort | wie oben |
+| Aussenlüfter-Nachlauf: braucht es ein festes Maximum? (Ziel: nein) | strukturell keine Obergrenze | ob ein langer Nachlauf einen eigenständigen Schutzzweck berührt | Maximalgrenze gilt fort | wie oben |
+| Akkumulator-Kappe (L3): braucht es zusätzlich eine feste Grenze? (Ziel: nur bei Schutzbedarf) | Guthaben nach Herleitung immer unter der Mindest-Einschaltzeit; die Kappe wirkt nur auf den Rest ([§12.8.1](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#1281-akkumulator-lebenszyklus-schranke-und-kappung)) | ob ein Schutzbedarf für eine zusätzliche feste Grenze besteht | „feste Obergrenze“ gilt; Lesart L3 nicht freigegeben. Vorgängerrolle für `G-P2` nicht belegt (im [Schnitt-3-Plan](../tasks/issue-35-schnitt3-v1-enforcement-plan.md) abgegrenzter Befund) | Freigabe der Lesart, sonst Übernahme eines Werts |
+
+Nach den Antworten: ausdrückliche I3-Umsetzungsfreigabe für das Delta laut [Plan §9.5](../tasks/issue-234-r1-c1c2-decision-package-plan.md#95-vorgeschlagenes-umsetzungsdelta-i3i5-nicht-freigegeben). Die Fehlerstrategie des Innenlüfters steht getrennt unter V2-10 (A.4).
 
 ### A.3 O-7 – W5/M4
 
-Geltend sind die sechs Bereiche aus [`SYSTEM_SAFETY_AND_RECOVERY`](../SYSTEM_SAFETY_AND_RECOVERY.md), Persistenz soweit laufkritisch. Bevorzugter Untersuchungskandidat ist M′; M und F werden nur bei konkret belegter verbleibender Lücke weiterverfolgt. Software-Zuordnung je Bereich und Blockaden: [§12.8.4](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#1284-funktionale-zuordnung-der-sechs-überwachungsbereiche); Fakten zu den Reaktionsoptionen: [§12.8.5](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#1285-fakten-zu-den-reaktionsoptionen-quellenlesen-esp-idf-v611-esp32). Der Fehlfall „Durchlauf ohne Planner-Tick“ ist nach Codeprüfung nicht regulär erreichbar ([§12.8.3](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#1283-durchlauf-ohne-planner-tick-reguläre-erreichbarkeit)). Ein Dauertest ist ein gemeinsamer Nachweis der Betriebsstabilität und ersetzt keine gezielten Fehlerfallnachweise.
+M′ ist bevorzugter Untersuchungskandidat, keine qualifizierte Lösung. Weder die Wiederherstellung B noch die Rückfalloption A ist qualifiziert; ein blosser Halt ist keine nachgewiesene sichere Fehlerreaktion. Ein Dauertest belegt Betriebsstabilität und ersetzt keine Fehlerfallnachweise.
 
-| Offener Punkt | Fehlende Grundlage | Minimalvariante bzw. Konflikt | Noch nötige Freigabe |
-|---|---|---|---|
-| a) Abdeckung | Beurteilung je Bereich, ob M′ mit Probenfrische und Request-Watchdog die relevanten Ausfälle abdeckt; welche Persistenzvorgänge laufkritisch sind | M′. **Konflikt:** die geltende **getrennte** Überwachung ist mit M′ nicht nachgewiesen (Q-C) | fachliche Beurteilung; Vertragsrevision ([Plan §9.2](../tasks/issue-234-r1-c1c2-decision-package-plan.md#92-i5--abdeckung-und-minimaler-prüfpfad)) durch Owner; Zuordnung Q-B; I5-Umsetzungsfreigabe |
-| b) Reaktion und Zeit (B, Rückfall A) | zulässige Erkennungs- und Reaktionsdauer (extern); längste legitime Schleifendauer unter Anzeige-, Web- und Serializer-Last (nicht gemessen) | **B** (Neustart durch Panic) führt die vorgeschriebene Reihenfolge nicht aus; **A** (Halt bis zum manuellen Neustart) schaltet Ausgänge nicht ab und ist allein nicht fail-closed. Keine der beiden ist qualifiziert | fachliche Beurteilung der Reaktion; Vertragsvorschlag [Plan §9.3](../tasks/issue-234-r1-c1c2-decision-package-plan.md#93-i5--reaktionsvertrag-als-vorschlag) durch Owner |
-| c) Zustand im Reset und Wärmeabfuhr | tatsächlicher Ausgangszustand während Reset bzw. Halt (`HW-33-02` `NOT_RUN`, historischer Lüfter-Reset-FAIL ohne neuen PASS); erforderliche Wärmeabfuhr, wenn der Nachlauf nach einem Neustart nicht fortgesetzt wird | gemeinsam mit V2-4 und O-9 zu prüfen; Wiederfreigabebedingungen bleiben unverändert | qualifizierte Prüfung |
-| d) Gate-Zuordnung (kriterienspezifisch) | Vorgängerrolle von W5/M4 für C1, `G-P2` und `G-C2` ist weder belegt noch ausgeschlossen. Aus den Quellen belegbar sind nur: V1 → `G-P2`/C2 (nicht C1); eine Reset-Reaktion ist ohne `HW-33-02` nicht beurteilbar; die Eignung von M′ braucht Effektivkonfiguration (I8) und Zeitbudget; jede Codeänderung erzeugt ein neues Image mit eigener Bindung (`G-T`) | keine pauschale neue Vorgängerkante, keine pauschale Verschiebung von W5/M4 | Fachperson begründet je Kriterium und Prüfbedingung, Owner entscheidet |
+| Offene Frage | Vorhandener Beleg | Fehlende fachliche Aussage | Auswirkung auf den geltenden Vertrag | Noch nötige Ownerfreigabe |
+|---|---|---|---|---|
+| a) Abdeckung der sechs Bereiche | Zuordnung [§12.8.4](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#1284-funktionale-zuordnung-der-sechs-überwachungsbereiche); eingefrorener Probenzeitstempel (Host, [§12.7](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#127-gezielte-restnachweise-nach-rev-5)); kein regulärer Pfad ohne Planner-Tick ([§12.8.3](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#1283-durchlauf-ohne-planner-tick-reguläre-erreichbarkeit)) | Eignung je Bereich einschliesslich gemeinsamer Ausfallabhängigkeiten (Hauptschleife, Serializer); ob die Restunterschiede zu M (Hänger der Sampler-Task, während noch Proben erscheinen) und F (Zuordnung bzw. ausgelassener Schritt) funktional relevant sind | „getrennt überwacht“ gilt fort und ist mit M′ nicht nachgewiesen; Ziel nach Q-C = A angenommen | Vertragsfreigabe nach fachlicher Bestätigung; I5-Umsetzungsfreigabe |
+| a) laufkritische Persistenz | im Lauf nur befehls- und übergangsgetriebene Schreibvorgänge unter dem Serializer; gemeldeter Fehler sperrt; hängender Schreibvorgang nur indirekt über die Hauptschleife erkennbar | welche Vorgänge laufkritisch sind und ob die indirekte Erkennung genügt | „soweit für den Lauf kritisch“ ist nicht näher bestimmt | Übernahme der Einordnung |
+| b) Reaktion und Zeit | Neustart durch Panic führt die vorgeschriebene Reihenfolge nicht aus; Halt schaltet Ausgänge nicht ab ([§12.8.5](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#1285-fakten-zu-den-reaktionsoptionen-quellenlesen-esp-idf-v611-esp32)); TWDT-Warnung ist keine Reaktion; Schleifendauer nicht gemessen | erforderliche Reaktion je Fehlerfall, zulässige Erkennungs- und Reaktionsdauer, Verträglichkeit mit langsamer Anzeige und Web | „Erste Reaktion“ gilt unverändert; [Vorschlag §9.3](../tasks/issue-234-r1-c1c2-decision-package-plan.md#93-i5--reaktionsvertrag-als-vorschlag) nicht freigegeben | Vertragsfreigabe, falls abgewichen werden soll |
+| c) Zustand bei Reset, Boot und Halt; Wärmeabfuhr (mit V2-4 und A.5) | `HW-33-02` `NOT_RUN`; `HW-32-02` historisch FAIL mit akzeptierter Abweichung; offener Lüfternachlauf wird nach Neustart nicht fortgesetzt; Neuaufbau startet im Host fail-closed | realer Ausgangszustand und ob die Wärmeabfuhr dabei genügt | keine Änderung; Voraussetzung jeder Eignungsaussage zu b) und A.5 | keine; externer Nachweis |
 
-Konkretes I5-Delta erst nach den erforderlichen fachlichen Entscheidungen und ausdrücklicher Ownerfreigabe. Keine Gerätemassnahme oder Konfiguration durch diese Vorlage.
+**d) Gate-Zuordnung:** Für a) bis c) ist eine Vorgängerrolle für C1, `G-P2` oder `G-C2` weder belegt noch ausgeschlossen: **offen**. `HW-33-02` (Grundlage für c) ist laut [§9.4](#94-hw-33-01-bis--06) durch C0–C2 **nicht** abgedeckt und keinem Restumfang zugeordnet. Keine neue Vorgängerkante und keine pauschale Verschiebung; die Fachperson begründet je Kriterium, der Owner entscheidet.
 
 ### A.4 O-8 – V2-Restnachweise
 
-Keine separate V2-Kampagne (O-8 = B). Erbrachte digitale Nachweise werden mit ihren Aussagegrenzen (Host, Mocks, keine reale Zeit oder Hardware) angerechnet; jedes Kriterium bleibt eigenständig ([Kriterienliste](../tasks/issue-32-33-joint-commissioning-evidence-plan.md)). Die Gate-Relevanz je Restkriterium ist nicht pauschal entschieden.
+Digital erledigt und mit Aussagegrenzen (Host, Mocks) angerechnet: V2-1 bis V2-3 ([§10.1](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#101-v2-digital-in-der-kette-i1)) und V2-5 (R-a strukturell erreichbar, reale Latenz unter V2-7; R-b kein Produktpfad gefunden, nicht testbelegt; R-c getestet). V2-6 ist Teil von I8. V2-8 ist mit O-9 = A ohne neuen Pfad entschieden (Eignung A.5). Offen sind nur ([Kriterienliste](../tasks/issue-32-33-joint-commissioning-evidence-plan.md)):
 
-| Kriterium | Angerechneter Stand | Fehlende Grundlage; geführt mit | Noch nötige Freigabe |
-|---|---|---|---|
-| V2-1 bis V2-3 | digital in der Kette belegt ([§10.1](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#101-v2-digital-in-der-kette-i1)) | keine weitere digitale Arbeit | Gate-Relevanz je Kriterium |
-| V2-4 | Host-Neuaufbau nach Trip fail-closed | reales Boot-/Resetverhalten (`NOT_RUN`); mit A.3 b/c und A.5 | qualifizierte Prüfung |
-| V2-5 | R-a strukturell erreichbar; R-b im Produktpfad kein Weg gefunden, nicht testbelegt; R-c getestet | keine konkrete verbleibende digitale Lücke; reale Latenz unter V2-7 | Gate-Relevanz |
-| V2-6 | offen | Effektivkonfiguration des finalen Stands, unverändert in I8 | – |
-| V2-7 | offen | reale R-a-Latenz; mit der Schleifendauer aus A.3 b | Eignung durch Fachperson |
-| V2-8 | Beobachtung: kein produktiver Reset-Aufrufer | durch O-9 = A ohne neuen Pfad; Eignung mit A.5 | wie A.5 |
-| V2-9 | offen | Sensorzyklus und Erkennungsdauer (DV3); mit dem Zeitbudget aus A.3 b | Fachperson; Owner übernimmt begründete Werte |
-| V2-10 | offen | Innenlüfter-Fehlerstrategie, Eignung der Reaktionen, reale Brückenwirkung, Überwachung; mit A.2 O-4 und A.3 | qualifizierte Fachperson |
+| Kriterium | Vorhandener Beleg | Fehlende fachliche Aussage | Vertrag und Freigabe | Gate-Bezug |
+|---|---|---|---|---|
+| V2-4: Boot/Reset nach Trip | Neuaufbau fail-closed (Host, SIM-35-06) | reales Verhalten, beantwortet mit A.3 c | keine Änderung; keine Freigabe nötig | offen; ein Bezug zu K7 („Verhalten nach Trip“) ist möglich, eine Anrechnung nicht belegt |
+| V2-7: reale R-a-Latenz | strukturell erreichbar, Mechanismustest | Grösse der Latenz und Einfluss langsamer Schleifenarbeit, mit A.3 b | keine Änderung | Messung gehört zur Endrevision (Ü8); `G-P1`/`G-P2` setzen keine Messung voraus ([ACTUATOR_TIMING](../ACTUATOR_TIMING.md)) |
+| V2-9: Erkennungsdauer (DV3) | Ableitungsregel ohne Zahl | zulässige Erkennungsdauer und Rolle des Sensorzyklus, mit A.3 b | Ableitungsnachweis bleibt verlangt; Owner übernimmt begründete Werte | bei `G-P1`/`G-P2` als offene Voraussetzung auszuweisen; Endwert Ü8 |
+| V2-10: Innenlüfter-Fehlerstrategie, Eignung der Reaktionen, reale Brückenwirkung | Innenlüfter bleibt bei geschlossenem Gate an (Host, kein Vertragssatz); Peltier AUS nur am Mock belegt | Verhalten des Innenlüfters je Fehlerursache; reale Wirkung; Überwachung unter A.3 | Phase 8B/8C offen; Übernahme der Strategie durch Owner | offen; bestromte Wirkung erst mit C2 beobachtbar (`HW-33-04`) |
 
 Eine V2-Konformität insgesamt ist nicht belegt.
 
 ### A.5 O-9 – B4 produktiver Rücksetzpfad
 
-O-9 = A bestätigt (`DECIDED_NO_NEW_PATH`): kein neuer Resetpfad, keine UI, API, Persistenz oder Recovery-Mechanik; interner Resetpfad und Bootverhalten unverändert. I7 bleibt `QUALIFICATION_OPEN`.
+Entschieden: O-9 = A (`DECIDED_NO_NEW_PATH`), keine zusätzliche Resetfunktion, UI, API oder Persistenz; Q-A ist nachgeführt.
 
-| Offener Punkt | Fehlende Grundlage | Minimalvariante bzw. Konflikt | Noch nötige Freigabe |
-|---|---|---|---|
-| Eignung des bestehenden Rücksetzwegs | begründet für C1, C2 und Betrieb samt Auslösern und Vorbedingungen; reales Boot-/Resetverhalten (V2-4) | kein Code | fachliche Bestätigung |
-| Q-A: „Ein Neustart ist kein Fehlerreset“ | Der Satz steht neben einem flüchtigen RAM-Latch, der beim Neustart verloren geht | Klarstellungssatz ohne neue Funktion ([Plan §9.4](../tasks/issue-234-r1-c1c2-decision-package-plan.md#94-abhängigkeiten-v2-i7-und-q-a)) | fachliche Prüfung, Ownerfreigabe der Änderung in `SAFETY_AND_FAULTS` |
+| Offene Frage | Vorhandener Beleg | Fehlende fachliche Aussage | Auswirkung auf den geltenden Vertrag | Noch nötige Ownerfreigabe |
+|---|---|---|---|---|
+| Eignung des vorhandenen Rücksetzverhaltens (`QUALIFICATION_OPEN`) | [§11](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#11-b4-entscheidungsgrundlage-zum-produktiven-rücksetzpfad-i6-beobachtungen-nichts-ausgeführt); Latch- und Neuaufbau-Tests ([Plan §8.2](../tasks/issue-234-r1-c1c2-decision-package-plan.md#82-i7--b4-nichtbedarf-eines-neuen-produktiven-rücksetzpfads-o-9--a)) | ob der Neustart als einziger Rücksetzweg für C1, C2 und Betrieb genügt, mit Auslösern und Vorbedingungen; reale Nachweise gemeinsam mit A.3 c (V2-4). Gate-Rolle offen | keine; Verhalten bleibt | Übernahme der fachlichen Beurteilung |
 
 ### A.6 Getrennt auszuweisen: offene Nachweise aus #230
 
