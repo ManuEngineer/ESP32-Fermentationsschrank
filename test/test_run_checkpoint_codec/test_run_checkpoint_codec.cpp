@@ -342,6 +342,113 @@ void test_schema_six_carries_immutable_planner_snapshot_and_legacy_is_actor_free
     TEST_ASSERT_FALSE(validateRunPersistenceSnapshot(tombstone));
 }
 
+// Issue #234 I2 (Befundbericht B1-F2, Pfad P8): Negativnachweis des
+// Run-Checkpoint-Decoders fuer einen strukturell ungueltigen Planner-Satz.
+// Es werden keine Grenzwerte vorgeschlagen; die Zahlen sind ausschliesslich
+// Testeingaben fuer die bestehende Strukturpruefung
+// (`classifyActuatorPlannerParameters`). Die Bytes werden direkt manipuliert,
+// damit der Decoder-Pfad selbst geprueft wird und nicht der Encoder.
+// Beobachtetes Verhalten, nicht eine einzelne Pruefstelle: die Ablehnung ist im
+// Decoder zweistufig (Lesen in `readOptionalActuatorPlannerParameters` und
+// Snapshot-Validierung in `run_persistence_contract.cpp`); der Test schlaegt
+// erst fehl, wenn beide Stufen entfallen (Gegenprobe im Befundbericht §10).
+void test_checkpoint_decoder_rejects_structurally_invalid_planner_snapshot() {
+    constexpr std::size_t kOptionalTagBytes = 1U;
+    constexpr std::size_t kFieldBytes = 8U;
+    constexpr std::size_t kFieldCount = 10U;
+    constexpr std::size_t kBlockBytes =
+        kOptionalTagBytes + kFieldCount * kFieldBytes;
+    constexpr std::size_t kMinimumOnOffset =
+        kOptionalTagBytes + 1U * kFieldBytes;
+    constexpr std::size_t kThresholdOffset =
+        kOptionalTagBytes + 5U * kFieldBytes;
+
+    auto without = programSnapshot();
+    without.actuatorPlannerParametersSnapshot.reset();
+    std::string encodedWithout;
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(RunPersistenceCodecStatus::Success),
+                          static_cast<int>(encodeRunPersistenceSnapshot(
+                              without, encodedWithout)));
+
+    auto with = programSnapshot();
+    ActuatorPlannerParameters parameters;
+    parameters.switchingWindowMillis = 10'000U;
+    parameters.minimumOnMillis = 2'000U;
+    parameters.minimumOffMillis = 1'000U;
+    parameters.polarityDeadTimeMillis = 3'000U;
+    parameters.pulseAccumulatorCapMillis = 10'000U;
+    parameters.counterDirectionConfirmationQuoteThreshold = 0.5;
+    parameters.counterDirectionConfirmationDurationMillis = 2'000U;
+    parameters.requestWatchdogMillis = 60'000U;
+    parameters.outerFanPostRunMillis = 5'000U;
+    parameters.innerFanPostRunMillis = 1'000U;
+    with.actuatorPlannerParametersSnapshot = parameters;
+    std::string encodedWith;
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(RunPersistenceCodecStatus::Success),
+        static_cast<int>(encodeRunPersistenceSnapshot(with, encodedWith)));
+
+    // Layout-Vorbedingung: der Planner-Block ist das Ende der Nutzlast
+    // (Tag + zehn Felder zu je 8 Byte); der Basisfall ohne Satz endet mit dem
+    // Tag 0x00 desselben Blocks.
+    TEST_ASSERT_EQUAL_UINT64(
+        encodedWithout.size() + kBlockBytes - kOptionalTagBytes,
+        encodedWith.size());
+    const std::size_t blockStart = encodedWith.size() - kBlockBytes;
+    TEST_ASSERT_EQUAL_UINT8(0x01U,
+                            static_cast<std::uint8_t>(encodedWith[blockStart]));
+    // Positivkontrolle: unveraenderte Nutzlast wird dekodiert.
+    const auto baseline =
+        decodeRunPersistenceSnapshot(encodedWith, kCurrentRunPersistenceSchema);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(RunPersistenceCodecStatus::Success),
+                          static_cast<int>(baseline.status));
+    TEST_ASSERT_TRUE(baseline.snapshot.has_value());
+
+    // Fall 1: minimumOnMillis = 0 (strukturell ungueltig).
+    auto zeroMinimumOn = encodedWith;
+    const std::size_t minimumOnAt = blockStart + kMinimumOnOffset;
+    // Vorbedingung: an dieser Stelle steht der gesetzte Wert 2'000 (0x07D0).
+    TEST_ASSERT_EQUAL_UINT8(
+        0x07U, static_cast<std::uint8_t>(zeroMinimumOn[minimumOnAt + 6U]));
+    TEST_ASSERT_EQUAL_UINT8(
+        0xD0U, static_cast<std::uint8_t>(zeroMinimumOn[minimumOnAt + 7U]));
+    for (std::size_t i = 0U; i < kFieldBytes; ++i)
+        zeroMinimumOn[minimumOnAt + i] = '\0';
+    const auto zeroResult = decodeRunPersistenceSnapshot(
+        zeroMinimumOn, kCurrentRunPersistenceSchema);
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(RunPersistenceCodecStatus::InvalidWireValue),
+        static_cast<int>(zeroResult.status));
+    TEST_ASSERT_FALSE(zeroResult.snapshot.has_value());
+
+    // Fall 2: nicht endlicher Schwellwert (IEEE-754-Quiet-NaN, 8 Byte).
+    auto nanThreshold = encodedWith;
+    const std::size_t thresholdAt = blockStart + kThresholdOffset;
+    // Vorbedingung: an dieser Stelle steht 0.5 (0x3FE0000000000000).
+    TEST_ASSERT_EQUAL_UINT8(
+        0x3FU, static_cast<std::uint8_t>(nanThreshold[thresholdAt]));
+    TEST_ASSERT_EQUAL_UINT8(
+        0xE0U, static_cast<std::uint8_t>(nanThreshold[thresholdAt + 1U]));
+    const unsigned char quietNan[kFieldBytes] = {0x7FU, 0xF8U, 0, 0,
+                                                 0,     0,     0, 0};
+    for (std::size_t i = 0U; i < kFieldBytes; ++i)
+        nanThreshold[thresholdAt + i] = static_cast<char>(quietNan[i]);
+    const auto nanResult = decodeRunPersistenceSnapshot(
+        nanThreshold, kCurrentRunPersistenceSchema);
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(RunPersistenceCodecStatus::InvalidWireValue),
+        static_cast<int>(nanResult.status));
+    TEST_ASSERT_FALSE(nanResult.snapshot.has_value());
+
+    // Writer-Seite (P6) fuer denselben strukturell ungueltigen Satz: der Codec
+    // schreibt nicht.
+    auto invalidWrite = with;
+    invalidWrite.actuatorPlannerParametersSnapshot->minimumOnMillis = 0U;
+    std::string refused;
+    TEST_ASSERT_FALSE(encodeRunPersistenceSnapshot(invalidWrite, refused) ==
+                      RunPersistenceCodecStatus::Success);
+}
+
 void test_schema_three_active_program_golden_migrates_without_reinterpretation() {
     const auto legacy =
         decodeRunPersistenceSnapshot(schemaThreeActivePayload(), 3U);
@@ -1754,6 +1861,8 @@ int main(int, char**) {
         test_schema_five_round_trips_manual_timed_without_catalog_provenance);
     RUN_TEST(
         test_schema_six_carries_immutable_planner_snapshot_and_legacy_is_actor_free);
+    RUN_TEST(
+        test_checkpoint_decoder_rejects_structurally_invalid_planner_snapshot);
     RUN_TEST(
         test_schema_three_active_program_golden_migrates_without_reinterpretation);
     RUN_TEST(
