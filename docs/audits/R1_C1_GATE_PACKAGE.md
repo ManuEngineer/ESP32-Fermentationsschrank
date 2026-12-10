@@ -386,7 +386,7 @@ Bootloader-Watchdog 9000 ms (ESP-IDF-Voreinstellung, nicht versioniert gesetzt).
 | c) **Ausgangszustand im Reset** | `HW-33-02` offen (`NOT_RUN`); historischer Reset-FAIL der Lüfter, Owner-akzeptierte Abweichung (kein PASS) | Beurteilung des Zustands, soweit für die Reaktion relevant |
 | d) **Gate-Relevanz:** ist W5/M4 Vorgänger von `G-C2` (und von C1)? | weder belegt noch ausgeschlossen | Aussage mit Begründung; Entscheid beim Owner |
 
-Folge: bedingter Slice I5 im gemeinsamen PR #235; Planungsdelta (Mindestdelta M, Ressourcenvergleich) in [Plan #234 §8.3](../tasks/issue-234-r1-c1c2-decision-package-plan.md); Umsetzung erst nach Planfreigabe und nach O-7 a bis d (qualifizierte externe Bestätigung). Keine Konfiguration, keine Zeitwerte, keine Reaktionswahl durch den Agenten.
+Folge: bedingter Slice I5 im gemeinsamen PR #235; Planungsdelta (Untersuchungskandidat M ohne belegte W5-Erfüllung, Ressourcenvergleich) in [Plan #234 §8.3](../tasks/issue-234-r1-c1c2-decision-package-plan.md); Umsetzung erst nach O-7 a bis d (qualifizierte externe Bestätigung) und erneuter Beurteilung und Freigabe des konkreten Deltas. O-7 a betrifft die belegte Erfüllung/Eignung, nicht die Geltung. Offene Quellenfragen Q-B und Q-C: Plan #234 §8.9. Keine Konfiguration, keine Zeitwerte, keine Reaktionswahl durch den Agenten.
 
 ### A.4 O-8 – V2-Restnachweise (Gate-Relevanz: Vorgängerstatus gegenüber `G-P2` nicht belegt)
 
@@ -405,6 +405,7 @@ Für R1 gibt es keine zusätzliche produktive Resetfunktion; der bestehende Reco
 | Teilfrage | Für die Fachperson |
 |---|---|
 | Bestätigung des Nichtbedarfs und der Eignung des Neustarts als einzigem Rücksetzweg (Auslöser, Berechtigung, Vorbedingungen, Vorgängerrolle gegenüber C2/Produktbetrieb; für C1 gilt nach Trial-Plan §7 Neustart plus erneutes `thermal set`) | Aussage mit Begründung; bis dahin `QUALIFICATION_OPEN`; Entscheid beim Owner (#35/#36) |
+| Quellenfrage Q-A: Wie ist „Ein Neustart ist kein Fehlerreset“ (`SAFETY_AND_FAULTS`, „Grundsaetze“) im R1-Umfang mit dem Neustart als einzigem Rücksetzweg zu lesen? ([Plan #234 §8.9](../tasks/issue-234-r1-c1c2-decision-package-plan.md)) | Lesart mit Begründung; keine Vertragsänderung durch diese Frage |
 
 ### A.6 Getrennt auszuweisen: offene Nachweise aus #230
 
