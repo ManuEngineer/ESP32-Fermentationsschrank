@@ -1686,6 +1686,40 @@ void test_v2_i1_trip_discards_the_accumulator_and_locks_the_integral() {
     }
 }
 
+// #234 Rev. 6, lifecycle precondition of the accumulator bound
+// (credit < minimum-on of the bound run): credit built in run A does not
+// survive the committed run change into run B. Run B binds a minimum-on time
+// below A's remaining credit, so a surviving credit would break the bound.
+// Synthetic TEST parameters.
+void test_i3_run_change_discards_credit_before_rebinding_parameters() {
+    Chain chain(testChainParameters());
+    v2EstablishAccumulatingWithIntegral(chain);
+    const auto& planner =
+        FermentationApplicationTestAccess::planner(chain.application);
+    const double creditOfRunA = planner.state().accumulator.accumulatedMillis;
+    TEST_ASSERT_TRUE(creditOfRunA >= 2.0);
+
+    chain.stopRun();
+    TEST_ASSERT_EQUAL_DOUBLE(0.0,
+                             planner.state().accumulator.accumulatedMillis);
+
+    ActuatorPlannerParameters runB = v2PlannerParameters();
+    runB.minimumOnMillis = static_cast<std::uint64_t>(creditOfRunA / 2.0);
+    chain.installPlannerParameters(false, runB);
+    chain.warmUpSensors();
+    chain.startManualRun();
+    TEST_ASSERT_EQUAL_UINT64(runB.minimumOnMillis,
+                             planner.parameters().minimumOnMillis);
+    TEST_ASSERT_EQUAL_DOUBLE(0.0,
+                             planner.state().accumulator.accumulatedMillis);
+    for (int i = 0; i < 10; ++i) {
+        chain.step();
+        chain.assertSafeOutputs();
+        TEST_ASSERT_TRUE(planner.state().accumulator.accumulatedMillis <
+                         static_cast<double>(runB.minimumOnMillis));
+    }
+}
+
 // (i) V2-5 route R-c: an open gate without a candidate does not trip the
 // watchdog. Target reached (TEST sensor value equals the target): the
 // evaluation carries no demand, the planner accepts it (Phase A sets the base)
@@ -2060,6 +2094,7 @@ int main(int, char**) {
     RUN_TEST(
         test_v2_i1_f2_arrival_rejection_writes_rejected_feedback_and_keeps_base);
     RUN_TEST(test_v2_i1_trip_discards_the_accumulator_and_locks_the_integral);
+    RUN_TEST(test_i3_run_change_discards_credit_before_rebinding_parameters);
     RUN_TEST(test_v2_i1_r_c_open_gate_without_demand_never_trips_the_watchdog);
     return UNITY_END();
 }
