@@ -652,6 +652,8 @@ ist **nicht definiert**. Dieser Abschnitt schafft keinen Rücksetzvertrag und ke
 
 ## 12. Entscheidungsgrundlage I3/I5 aus Software- und Regelungssicht
 
+**Zeitstand:** Entscheidungsgrundlage vor dem Owner-Workshop vom 10.12.2026. Die danach entschiedenen Richtungen und nicht freigegebenen Vertragsvorschläge stehen in [Plan Rev. 5 §9](../tasks/issue-234-r1-c1c2-decision-package-plan.md#9-rev-5--workshopentscheid-und-vertragsvorschläge-10122026); offene fachliche Nachweise bleiben offen.
+
 Grundlage: [Plan #234 Rev. 4](../tasks/issue-234-r1-c1c2-decision-package-plan.md) (freigegebene SHA `fde9d44a6485d8428cd5076435079fea23a8e2aa`) §7.5, §8.3, §8.4. Code-Lesen und Herstellerdokumentation (ESP-IDF v6.1.1);
 nichts ausgeführt, kein Code geändert. „Software-Präferenz“ bezeichnet die technische Einschätzung des Builders; sie ist **keine** Sicherheits- oder Eignungsbeurteilung und ändert keine Anforderung.
 Es werden keine Zahlen vorgeschlagen.

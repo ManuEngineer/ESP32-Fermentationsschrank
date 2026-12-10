@@ -338,6 +338,8 @@ Ebenen: (a) berechnet, (b) digital/Host, (c) real extern.
 
 *Verschoben aus Anlage A des freigegebenen Plans #234 (Plan Rev. 2, Commit `5f0fefeb15861a802fad6934b030bb909e0d840b`, Branch `agent/issue-234-r1-c1c2-decision-package`); dieser Abschnitt ist die einzige gepflegte Fassung. Bei der Übernahme wurden relative Linkpräfixe und zwei Ortsbezüge angepasst (A.0 „Plan #234 §3“, A.2 „Schnitt-3-Plan Anlage A.3“). Nach Rev. 2 wurden A.2/A.3 an den gemeinsamen PR #235 und dessen bedingte Slices I3/I5 angepasst sowie in A.3 die Persistenzpflicht und der historische Konfigurationsstand präzisiert; siehe [Plan Rev. 3 §7](../tasks/issue-234-r1-c1c2-decision-package-plan.md). Die Vorlage ist unbeantwortet; Antworten gelten erst, wenn sie fachlich qualifiziert vorliegen und der Owner sie ausdrücklich übernommen hat.*
 
+**Workshopstand 10.12.2026:** Die Richtungsentscheide und zur Prüfung vorgeschlagenen Vertragsdeltas stehen in [Plan Rev. 5 §9](../tasks/issue-234-r1-c1c2-decision-package-plan.md#9-rev-5--workshopentscheid-und-vertragsvorschläge-10122026). Sie beantworten die fachlichen Fragen dieser Vorlage nicht und ändern die geltenden Verträge nicht; A.2–A.5 bleiben bis zu qualifizierter Antwort und gesonderter Ownerentscheidung offen.
+
 **Rolle und Grenzen.** Die Vorlage benennt je Punkt Frage, bestehende Verträge und den heutigen Stand. **Sie enthält keinen Wert, keine Empfehlung, keine Freigabe und keine Geräte- oder Testanleitung.** Beurteilung, Zahlen und
 Sicherheitsbegründung liefert ausschliesslich die Fachperson; der Owner übernimmt oder lehnt ab. Fehlt eine Antwort, bleibt der Punkt offen. Quellen sind verlinkt, nicht kopiert.
 
