@@ -1,8 +1,8 @@
-# #234 – R1: Entscheidungsvorlage C1/C2 für die Fachperson (Plan, Revision 1)
+# #234 – R1: Entscheidungsvorlage C1/C2 für die Fachperson (Plan, Revision 2)
 
 Auftrag: „R1 – Anschluss an PR #229 / Issue #35“. Basis: `main` `67b79516ad818e2fabb7d44adf816309fc0285ca` (nach PR #233). Anknüpfung (keine erneute Gesamtplanung, keine neue Kampagnenmatrix):
 [Plan Rev. 2 #32/#33](issue-32-33-joint-commissioning-evidence-plan.md) (D-5, O-1 bis O-12), [Gatepaket C1 §9](../audits/R1_C1_GATE_PACKAGE.md#9-gemeinsame-evidenzzuordnung-3233),
-[#35-Abhängigkeitsplan §4](issue-35-dependency-resolution-plan.md). Dieser Plan-PR enthält den Roadmap-Sync nach #233 und die Entscheidungsvorlage (Anlage A); er ändert keine Anforderung.
+[#35-Abhängigkeitsplan §4](issue-35-dependency-resolution-plan.md). Revision 2 setzt das Plankorrekturdelta Rev. 1 (Review-HEAD `b964b0602e43d45130ce5bae27af19fe737272b4`: B1, F-1, F-2, Präzisierung A.6) und den Nachtrag „Ownerentscheide zu Plan Rev. 1“ um; der Nachtrag ist keine Umsetzungs-, Parameter- oder Hardwarefreigabe. Dieser Plan-PR enthält den Roadmap-Sync nach #233 und die Entscheidungsvorlage (Anlage A); er ändert keine Anforderung.
 
 ```text
 PLAN_APPROVED=NO   IMPLEMENTATION_GO=PENDING   VALUES_PROPOSED=NONE   CONTRACT_RELAXATION=NONE
@@ -22,18 +22,20 @@ keine Zielbindung; keine Behandlung der #230-Qualifikation (nur getrennt ausgewi
 
 - PR #233 gemergt (`67b7951`), Independent Review `PASS`, `pre-ready/local=success` auf `fcda2dc` (`NOT_REQUIRED_MARKDOWN_ONLY`). Issue #232 und #230 sind `OPEN` (Schliessen beim Owner).
 - Plan Rev. 2 #32/#33 und Gatepaket §9 sind gemergt; `C1=NOT_RUN`, `C2=BLOCKED`, alle Gates `NOT_GRANTED`.
-- Befund: O-1 verweist auf „Q-1/Q-2“; diese Kennungen sind im Repository nirgends ausgeführt (Volltextsuche). Anlage A.1 formuliert deshalb die Fragen aus dem Wortlaut von O-1, D-5, Trial-Plan §8 und Abhängigkeitsplan §4 und erfindet keine Q-Texte (Owner-Frage F-2).
+- Befund: O-1 verweist auf „Q-1/Q-2“; diese Kennungen sind im Repository nirgends ausgeführt (Volltextsuche). Sie gelten als **historische Referenzlücke** und werden nicht als neue Fragen rekonstruiert; Anlage A.1 stützt sich auf den tatsächlichen Wortlaut von O-1, D-5, Trial-Plan §8 und Abhängigkeitsplan §4 (Ownerentscheid F-2).
 
 ## 3. Übernommene Entscheide (nicht erneut geöffnet)
 
 D-1 bis D-5 (Plan Rev. 2 §2), E2 = Option A, D0, F1 (keine zusätzlichen vorgelagerten Tests), F2, E-1 bis E-4 (aufgelöst), `HW-33-06` `PASS` (nicht wiederholen), `HW-32-04/-05` `PASS` (nicht wiederholen),
 Q-3/Q-4 entfallen/entschieden, M3 digital geschlossen (#227), Ü5 ist kein Vorgänger von C1.
 
+**Ownerentscheide zu Rev. 1 (Nachtrag, ausdrücklich genehmigt):** F-1 Vorlage im bestehenden Gatepaket C1 §10 ohne dauerhaft gepflegte Kopie; F-2 Anlage A.1 auf Basis von O-1, D-5 und den bestehenden Verträgen, Q-1/Q-2 als historische Referenzlücke; A.6 #230 organisatorisch in die gemeinsame C1/C2-Qualifikationskampagne eingeordnet, eigenständige Upgrade-Nachweise und bestehende Sicherheits- und Freigabebedingungen unverändert, keine vorweggenommene Anrechnung oder Zielbindung.
+
 ## 4. Umsetzung nach Freigabe der exakten Plan-SHA
 
 | Schnitt | Inhalt | Nachweis |
 |---|---|---|
-| S1 | Anlage A als neuer §10 „Entscheidungsvorlage für die Fachperson“ im bestehenden [Gatepaket C1](../audits/R1_C1_GATE_PACKAGE.md) (kein neues Dokument, keine Matrixkopie; Anlage entfällt dann hier und wird zum Verweis) | Wortlautvergleich Anlage ↔ §10 |
+| S1 | Anlage A als neuer §10 „Entscheidungsvorlage für die Fachperson“ im bestehenden [Gatepaket C1](../audits/R1_C1_GATE_PACKAGE.md) (F-1: kein neues Dokument, keine Matrixkopie, **keine zweite dauerhaft gepflegte Vorlage**). Beim Verschieben werden relative Links angepasst (Anlage liegt in `docs/tasks/`, Gatepaket in `docs/audits/`, daher Präfixe `../tasks/`, `../`), und die Anlage in diesem Plan wird durch einen Verweis auf §10 ersetzt, der die freigegebene Plan-SHA nennt (der freigegebene Wortlaut bleibt über diese SHA in der Git-Historie nachvollziehbar) | Wortlautvergleich freigegebene Anlage (Plan-SHA) ↔ §10 ausser Linkpräfixen, im PR-Nachweis; Linkprüfung |
 | S2 | Je ein Verweis in Plan Rev. 2 §9 (Kopfzeile der Tabelle) und `docs/ROADMAP.md`; keine Statusänderung der O-Punkte | Linkprüfung |
 | S3 | Anpassung der Roadmap nur, wenn der Owner Antworten liefert (dann Ownerentscheid-Eintrag, kein Agentenentscheid) | – |
 
@@ -49,11 +51,11 @@ Markdown-only: `git diff --check`, `scripts/check_secrets.py`, Linkprüfung. Kei
 
 | Nr. | Frage / Risiko | Zuständig |
 |---|---|---|
-| F-1 | Ort der Vorlage: Default ist §10 im Gatepaket C1 (S1). Alternative nur auf Owneranweisung | Owner |
-| F-2 | Die „Q-1/Q-2“ aus O-1 sind nicht definiert auffindbar. Soll Anlage A.1 sie ersetzen oder liefert der Owner die Texte? | Owner |
+| F-1 | **Entschieden (Owner):** Vorlage in Gatepaket C1 §10, ohne dauerhaft gepflegte Kopie (S1) | – |
+| F-2 | **Entschieden (Owner):** Anlage A.1 auf Basis O-1/D-5/Verträge; Q-1/Q-2 historische Referenzlücke, nicht rekonstruiert | – |
 | R-1 | Vorlage als Empfehlung oder Freigabe gelesen | Statuszeile, jede Zeile „keine Empfehlung“; Review-Fokus |
 | R-2 | O-1 als neue Abhängigkeit missverstanden | Plan Rev. 2 §10: aus O-1 folgt keine Abhängigkeit; bestehende Stufenfolge gilt |
-| R-3 | #230-Qualifikation mit C1/C2 vermischt | getrennte Tabelle A.6 |
+| R-3 | Organisatorische Einordnung von #230 als vorweggenommene Anrechnung, Zielbindung oder Gate-Erfüllung gelesen | A.6: eigenständige Gates, offene vertragsgebundene Abgrenzung |
 
 Rückfall: Branch verwerfen, `main` unverändert.
 
@@ -70,6 +72,8 @@ Siehe §3. Insbesondere gilt: gemeinsame Kampagne ist Ownerpräferenz, **keine F
 Stufenfolge C1 vor C2 gilt unverändert, solange keine qualifiziert beurteilte Vertragsrevision vorliegt.
 
 ### A.1 O-1 – Vertragsfrage gemeinsame Kampagne (Gate-Relevanz: Stufenfolge, Anrechenbarkeit)
+
+Basis: O-1, D-5 und die kanonischen Verträge. Die in O-1 genannten Kennungen „Q-1/Q-2“ sind eine **historische Referenzlücke** (im Repository nicht ausgeführt) und werden nicht als neue Fragen rekonstruiert.
 
 | Teilfrage | Bestehender Vertrag / Stand | Zu beurteilen (Fachperson) |
 |---|---|---|
@@ -102,7 +106,7 @@ Bootloader-Watchdog 9000 ms (ESP-IDF-Voreinstellung, nicht versioniert gesetzt).
 
 | Teilfrage | Bestehender Vertrag | Zu beurteilen (Fachperson) |
 |---|---|---|
-| a) **Erfüllungsplan:** welche der W5-Objekte (Sensorerfassung, Regelaufgabe, Sicherheits-/Fehleraufgabe, Aktor-Watchdog, Persistenz, Hauptsystem) benötigen unabhängige Überwachung, in welcher Eignung | W5 verbindlich | Anforderung je Objekt; Eignung der Mechanismen laut Herstellerdokumentation |
+| a) **Erfüllung, Eignung und Nachweise** je W5-Bereich. Die verbindliche Überwachung **aller sechs** Bereiche (Sensorerfassung, Regelaufgabe, Sicherheits-/Fehleraufgabe, Aktor-Watchdog, Persistenz, Hauptsystem/Task-Watchdog) steht **nicht** zur Auswahl; ihre Geltung ist durch Plan Rev. 2 #32/#33 §6 und `SYSTEM_SAFETY_AND_RECOVERY` festgelegt | W5 verbindlich für alle sechs Bereiche; Nachweisstand je Bereich siehe oben (Abdeckung insgesamt nicht nachgewiesen) | Beurteilung, wie und mit welchen Nachweisen jeder Bereich die bestehende Anforderung erfüllt und ob die Mechanismen dafür geeignet sind (Herstellerdokumentation); keine neue Anforderung, keine Lockerung, keine Konfiguration oder operative Anleitung |
 | b) **Reaktionsvertrag:** definierter Reset oder kein automatischer Neustart als erste Reaktion | SYSTEM_SAFETY: „kein automatischer Neustart als erste Reaktion; Peltier sofort AUS zuerst“ | Reaktion und Reihenfolge; ob und wann Reset zulässig ist |
 | c) **Ausgangszustand im Reset** | `HW-33-02` offen (`NOT_RUN`); historischer Reset-FAIL der Lüfter, Owner-akzeptierte Abweichung (kein PASS) | Beurteilung des Zustands, soweit für die Reaktion relevant |
 | d) **Gate-Relevanz:** ist W5/M4 Vorgänger von `G-C2` (und von C1)? | weder belegt noch ausgeschlossen | Aussage mit Begründung; Entscheid beim Owner |
@@ -128,16 +132,18 @@ Quellen: Plan Rev. 2 §6, [Trial-Plan §7](r1-sensor-display-and-control-trial-p
 | a) Unter welchen Bedingungen darf ein Rearm nach Watchdog-Latch oder Thermal-Trip im Produktbetrieb erfolgen (Auslöser, Berechtigung, Vorbedingungen)? | Anforderung, nicht Implementierung |
 | b) **Vorgängerrolle** gegenüber C2 und Produktbetrieb; für C1 gilt nach Trial-Plan §7 Neustart plus erneutes `thermal set` | Aussage mit Begründung; Entscheid beim Owner (#35/#36) |
 
-### A.6 Getrennt auszuweisen: offene Nachweise aus #230 (nicht Teil dieser Vorlage)
+### A.6 Getrennt auszuweisen: offene Nachweise aus #230
+
+**Einordnung (Owner):** #230 ist eine **eigenständige offene Upgradequalifikation**; sie wird organisatorisch gemeinsam mit der C1/C2-Qualifikationskampagne geführt. Die eigenständigen Upgrade-Nachweise und die bestehenden Sicherheits- und Freigabebedingungen bleiben unverändert. Die gemeinsame Einordnung nimmt **keine Anrechenbarkeit, keine Zielbindung und keine Erfüllung der bestehenden Upgradegates** vorweg.
 
 | Nr. | Gegenstand | Stand |
 |---|---|---|
-| Q-230-1 | Hardware-Smoke beider Profile (Bugfix-Gate 5) | `NOT_RUN`; PR #231 ohne ihn gemergt: **ausgewiesene Abweichung vom Upgradevertrag**; kein Erlass dokumentiert |
+| Q-230-1 | Hardware-Smoke beider Profile (Bugfix-Gate 5 des [Upgradevertrags](../ESP_IDF_UPGRADE_CONTRACT.md)) | `NOT_RUN`; PR #231 ohne ihn gemergt: **ausgewiesene Abweichung vom Upgradevertrag**; kein Erlass dokumentiert |
 | F-U1, F-U2 | Wi-Fi-/Roaming-/Bootloader-Eignung am realen Aufbau; Bootloader-Kompatibilität beim App-only-Flash | offen, Fachperson/Owner |
 | F-U3 | Anmeldung/Credential-Prüfung am realen ESP32 (Hardwarepfade, die der Linux-Hosttest nicht abdeckt) | offen, Fachperson |
 | NVS | vollständige externe NVS-Qualifikation | offen |
 
-Diese Punkte sind weder bestanden noch erlassen und werden hier **nicht** zur Beurteilung für C1/C2 angefordert; sie beeinflussen keine Zielbindung.
+**Abgrenzung (offen, vertragsgebunden):** Diese Punkte sind weder bestanden noch erlassen und werden hier nicht zur Beurteilung für C1/C2 angefordert. Ob und wie sie sich auf die Bindung eines Zielimages auswirken, folgt aus dem Upgradevertrag und der künftigen Zielbindung durch den Owner (D-2, O-10); sie wird hier weder bejaht noch ausgeschlossen. Bis dahin gilt: kein Nachweis aus #230 wird für C1/C2 angerechnet, und kein C1/C2-Nachweis erfüllt ein Upgradegate.
 
 ### A.7 Rückmeldeformat
 
