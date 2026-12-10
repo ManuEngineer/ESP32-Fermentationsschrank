@@ -1,6 +1,6 @@
 # Projekt-Roadmap
 
-Stand: 2026-12-09 ([PR #231](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/pull/231) durch den Owner gemergt; `main` `5e286c2`; C1-Funktionsnachweis offener Restumfang von #32; Zielbindung `UNBOUND_PENDING_SOFTWARE_WORK`)
+Stand: 2026-12-10 ([PR #233](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/pull/233) durch den Owner gemergt; `main` `67b7951`; C1-Funktionsnachweis offener Restumfang von #32; Zielbindung `UNBOUND_PENDING_SOFTWARE_WORK`)
 
 Diese Datei ist die einzige aktuelle Status- und Taskuebersicht. Fachliche
 Anforderungen, vollstaendige Issue-Inhalte und historische Begruendungen werden
@@ -45,8 +45,9 @@ PR #228 (`ff35fd6`, #177-Entscheidungsgrundlage) und PR #229 (`264f0a6`, gemeins
 PR #231 wurde ohne sie gemergt – **ausdruecklich ausgewiesene Abweichung vom Vertrag** (Bugfix-Gate 5). Ein Erlass oder eine Nachqualifikation ist in den Repository-Unterlagen nicht dokumentiert; der Smoke ist weder bestanden noch erlassen und bleibt offen
 (externe Durchfuehrung durch eine qualifizierte erwachsene Fachperson; ebenso F-U1 bis F-U3 und die vollstaendige externe NVS-Qualifikation). Branch-Protection `main` (live gelesen): Required Check `pre-ready/local`, `strict`. Der Nachweis `REQUIRED_STATUS_HEAD_MERGE_COMMIT_INTEROP=PASS` ist historisch in `docs/audits/ROADMAP_ARCHIVE_20261008.md` (Issue #184 / PR #185) dokumentiert und davon getrennt zu lesen.
 
-**Naechste Schritte:** [#232](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/232) Governance-Konsolidierung G-1/G-3 (Plan, keine Gate-Aenderung); #35 Schnitt 3 (V1) als Vorgaenger von `G-P2`/C2 (nicht von C1) und ein eigener W5/M4-Plan;
-D-1 (`espressif/mdns ^1.2`) als eigener Ownerentscheid. Beides eigene PRs. Zielbindung C1/C2 bleibt `UNBOUND_PENDING_SOFTWARE_WORK`.
+**Governance-Konsolidierung ([#232](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/232), PR #233 gemergt, `67b7951`):** Plan Rev. 2 und Umsetzung K1–K3 abgeschlossen (Independent Review `PASS`, `OPEN_BLOCKERS=0`, `pre-ready/local=success` auf `fcda2dc`, `NOT_REQUIRED_MARKDOWN_ONLY`); keine semantische Gate-Aenderung, [Evidence](audits/ISSUE232_GOVERNANCE_CONSOLIDATION_EVIDENCE.md). Das Issue #232 ist noch `OPEN` (Schliessen beim Owner). #230 bleibt davon unberuehrt `OPEN` mit offener Upgrade-Qualifikation (Hardware-Smoke `NOT_RUN`, F-U1 bis F-U3, vollstaendige externe NVS-Qualifikation) und der ausgewiesenen Abweichung vom Upgradevertrag.
+
+**Naechste Schritte:** [#234](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/234) Entscheidungsvorlage O-1 bis O-9 fuer die unabhaengige Fachperson (nur Dokumentation, Plan); danach #35 Schnitt 3 (V1) als Vorgaenger von `G-P2`/C2 (nicht von C1), sobald fachlich qualifizierte Eingaben (O-2 bis O-5) und die ausdrueckliche Umsetzungsfreigabe (O-6) vorliegen; W5/M4 als eigener Planungsschnitt (O-7); D-1 (`espressif/mdns ^1.2`) als eigener Ownerentscheid. Alles eigene PRs. Zielbindung C1/C2 bleibt `UNBOUND_PENDING_SOFTWARE_WORK`.
 
 **Gemeinsame Evidenzgrundlage #32/#33 (PR #229, gemergt):** [Plan Rev. 2](tasks/issue-32-33-joint-commissioning-evidence-plan.md) und [Gatepaket C1 §9](audits/R1_C1_GATE_PACKAGE.md#9-gemeinsame-evidenzzuordnung-3233)
 ordnen die offenen Hardwarenachweise beider Issues kriterienspezifisch zu; Abschlussbewertung je Issue getrennt. Historische Artefaktbindung (§1, Image `6f4da64`) und Zielbindung
