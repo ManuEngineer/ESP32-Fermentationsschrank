@@ -220,6 +220,6 @@ direct_dependencies:
 - espressif/esp_lvgl_port
 - espressif/mdns
 - espressif/onewire_bus
-manifest_hash: fca57d3f1ae30b62c5c418387f1767d1ba2131a70f98dd334e8224646b0c398f
+manifest_hash: a5efd28eab0a9799be53b651490fb0751ccabb5beb47a7c49b9f1e04f5c34026
 target: esp32
 version: 3.0.0
