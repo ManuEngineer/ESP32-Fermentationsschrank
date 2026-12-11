@@ -6,7 +6,7 @@ dependencies:
   espressif/esp_lcd_touch:
     version: "1.2.1"
   espressif/mdns:
-    version: "^1.2"
+    version: "1.13.1"
   esp-idf-lib/ds3231:
     version: "1.1.7"
   esp-idf-lib/i2cdev:
@@ -15,3 +15,11 @@ dependencies:
     version: "1.1.2"
   espressif/ds18b20:
     version: "0.4.0"
+
+overrides:
+  - esp-idf-lib/esp_idf_lib_helpers:
+      with:
+        esp-idf-lib/esp_idf_lib_helpers:
+          version: "1.4.0"
+          registry_url: "https://components.espressif.com"
+      reason: "D-1 (#236): gesperrten Stand 1.4.0 halten; die Neuaufloesung hob ihn ueber ds3231/i2cdev ('*') sonst auf 1.4.2."

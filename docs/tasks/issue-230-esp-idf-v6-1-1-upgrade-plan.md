@@ -76,6 +76,8 @@ Keine zusätzlichen Komponenten-Upgrades.
 **Governance-Abweichung (ausgewiesen, nicht Teil des Upgrades):** `lib/device_platform_esp_idf/idf_component.yml` bindet `espressif/mdns` mit dem Versionsbereich `^1.2`; der Vertrag verlangt feste Versionen und schliesst unfixierte Bereiche aus.
 Die aufgelöste Version ist im Lockfile fest. Die Abweichung wird hier nur ausgewiesen; Behandlung (Fixierung im Manifest) ist ein eigener Ownerentscheid ausserhalb von #230.
 
+**Aktueller Status D-1 (11.12.2026, [#236](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/236) / PR #237, noch nicht auf `main`):** `espressif/mdns` ist im Manifest exakt auf `1.13.1` gebunden. Weil jede Manifeständerung eine Neuauflösung auslöst und dabei die indirekte Hilfsbibliothek `esp-idf-lib/esp_idf_lib_helpers` von `1.4.0` auf `1.4.2` gehoben hätte, wird sie über `overrides` auf `1.4.0` gehalten. Das vom Component Manager erzeugte `dependencies.lock` unterscheidet sich von `main` nur im `manifest_hash`; alle 14 Komponenten, Hashes, Quellen und der Graph sind identisch. Plan: [Issue-236-Plan](issue-236-mdns-version-binding-plan.md).
+
 ## 6. Umsetzungsschnitte (nach Planfreigabe; je ein Commit)
 
 | Schnitt | Inhalt | Builder-Nachweis |

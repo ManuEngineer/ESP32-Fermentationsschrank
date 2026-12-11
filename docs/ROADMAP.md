@@ -46,7 +46,7 @@ PR #231 wurde ohne sie gemergt – **ausdruecklich ausgewiesene Abweichung vom V
 (externe Durchfuehrung durch eine qualifizierte erwachsene Fachperson; ebenso F-U1 bis F-U3 und die vollstaendige externe NVS-Qualifikation). Branch-Protection `main` (live gelesen): Required Check `pre-ready/local`, `strict`. Der Nachweis `REQUIRED_STATUS_HEAD_MERGE_COMMIT_INTEROP=PASS` ist historisch in `docs/audits/ROADMAP_ARCHIVE_20261008.md` (Issue #184 / PR #185) dokumentiert und davon getrennt zu lesen.
 
 **Naechste Schritte:** [#232](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/232) Governance-Konsolidierung G-1/G-3 (Plan, keine Gate-Aenderung); #35 Schnitt 3 (V1) als Vorgaenger von `G-P2`/C2 (nicht von C1) und ein eigener W5/M4-Plan;
-D-1 (`espressif/mdns ^1.2`) als eigener Ownerentscheid. Beides eigene PRs. Zielbindung C1/C2 bleibt `UNBOUND_PENDING_SOFTWARE_WORK`.
+D-1 (`espressif/mdns ^1.2`) separat in [#236](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/236) / PR #237: [Plan Rev. 2](tasks/issue-236-mdns-version-binding-plan.md) freigegeben; mDNS exakt auf `1.13.1`, Hilfsbibliothek per `overrides` auf `1.4.0`, Lockfile nur im `manifest_hash` verändert; Builder-Self-Check bestanden, unabhängiger Review offen. Eigener PR, unabhängig von #235. Zielbindung C1/C2 bleibt `UNBOUND_PENDING_SOFTWARE_WORK`.
 
 **Gemeinsame Evidenzgrundlage #32/#33 (PR #229, gemergt):** [Plan Rev. 2](tasks/issue-32-33-joint-commissioning-evidence-plan.md) und [Gatepaket C1 §9](audits/R1_C1_GATE_PACKAGE.md#9-gemeinsame-evidenzzuordnung-3233)
 ordnen die offenen Hardwarenachweise beider Issues kriterienspezifisch zu; Abschlussbewertung je Issue getrennt. Historische Artefaktbindung (§1, Image `6f4da64`) und Zielbindung
