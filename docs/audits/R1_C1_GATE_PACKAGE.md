@@ -379,6 +379,22 @@ Ohne Revision: Status quo. Ein Antwortentwurf der Fachperson ist keine Vertrags�
 
 **Gate-Bezug des Pakets:** V1 ist Vorgänger von `G-P2`/C2, nicht von C1 ([Abhängigkeitsplan §4](../tasks/issue-35-dependency-resolution-plan.md), Ü6 setzt Ü5 voraus). Ü6 verlangt einen begründeten konservativen Rahmen aus Datenblättern und Aufbau, keinen Endwert; die bestromte Messung `HW-33-04` liegt danach. Ownerziel und geltende Pflicht je Parameter: [Plan §9.1](../tasks/issue-234-r1-c1c2-decision-package-plan.md#91-i3--prüfung-und-vorgeschlagene-vertragsdeltas); digitale Nachweise je Feld: [Schnitt-3-Plan, Anlage A.1](../tasks/issue-35-schnitt3-v1-enforcement-plan.md).
 
+**Owner-Vorgaben vom 11.12.2026:** Die folgenden Zahlen sind protokollierte Wunschwerte, keine qualifizierten Betriebs- oder Schutzwerte. Vertragsstellen und Modellbefunde siehe [Plan §9.1](../tasks/issue-234-r1-c1c2-decision-package-plan.md#91-i3--prüfung-und-vorgeschlagene-vertragsdeltas). `0` bei einer zusätzlichen Firmware-Grenze bedeutet keine zusätzliche Untergrenze, **nicht** einen gültigen Null-Servicewert.
+
+| Parameter | Gewünschte zusätzliche Firmware-Grenze / Richtung | Gewünschter Service-Startwert |
+|---|---|---|
+| Polaritäts-Totzeit | Untergrenze 50 ms | 500 ms |
+| Mindest-Einschaltzeit | keine zusätzliche Untergrenze (Owner: 0 ms) | 2'000 ms |
+| Mindest-Auszeit | keine zusätzliche Untergrenze | 2'000 ms |
+| Schaltfenster | keine zusätzliche Untergrenze (Owner: 0 ms); K0 unverändert | 10'000 ms |
+| Akkumulator | keine zusätzliche feste Schutzkappe angestrebt; konfigurierte Begrenzung bleibt | Kappen-Delta 1'000 ms |
+| Gegenrichtungsschwelle / -Bestätigungsdauer | bestehende Strukturvalidierung | 50 % / 10'000 ms |
+| Aussenlüfter-Nachlauf | nur Serviceparameter gewünscht; Wärmeabfuhr bleibt Schutzziel | 15'000 ms |
+| Innenlüfter | drei Normalbetriebsmodi; Fehler-/Schutzreaktionen vorrangig | Immer EIN; gespeicherte Auto-Nachlaufdauer offen |
+| Request-Watchdog | Ableitung und Nachweis offen | 20'000 ms (Owner-Vorschlag); 5'000 ms war allein ein Software-Testkandidat |
+
+**Materielle Deltas und fachliche Prüfung:** Das fehlende Fenster-Schutzminimum ist ein neues Vertragsdelta gegenüber Rev. 6; die geltende Pflicht gegen hochfrequentes PWM, positive Strukturvalidierung und die übrigen Grenzpflichten bleiben bestehen. `Immer AUS` widerspricht dem geforderten Innenlüfter-Dauerbetrieb während temperaturgeregelter Phasen; `Immer EIN` im Standby widerspricht dem dortigen normalen AUS. Eignung für Luftzirkulation, Sensorik, Thermalschutz, Fault und Recovery und der Vorrang von Schutzreaktionen sind zu qualifizieren. Kappen-Delta ändert die Darstellung/Bediensemantik; die konfigurierte Kappe wird weder entfernt noch ohne Fachprüfung aufgeweitet. Vorliegende synthetische Modelltests ersetzen keine Schutz- oder Hardwareprüfung. Fehlende Auto-Nachlaufdauer, Watchdog-Ableitung und physische Eignung dieses Schutzparameterpakets bleiben offen. Planfreigabe Rev. 6 ist keine Freigabe dieser Vertrags- oder Implementierungsdeltas.
+
 **Gemeinsame Unterlagen:**
 
 - **Vorhanden:** [BTS7960-Datenblatt](../../references/datasheets/bts7960-infineon.pdf): der Treiberbaustein erzeugt selbst eine Totzeit zwischen seinen beiden MOSFETs, an die Flankensteilheit angepasst (§4.4.2), Schaltverzögerungen im µs-Bereich, PWM-fähig bis 25 kHz. Das betrifft den Querstrom in der Brücke, **nicht** die Beanspruchung des Peltier-Elements beim Richtungswechsel oder Takten; 25 kHz ist eine Fähigkeit der Brücke und keine Fenstergrenze. Die Brückensoftware erzwingt nur die Reihenfolge, die Zeitsperre liegt im Planner ([#33-Plan](../tasks/issue-33-bts7960-hbridge-plan.md)). Ob das verbaute Modul diesem Datenblatt entspricht, ist nicht identifiziert (`HW-33-01` `NOT_RUN`).
@@ -387,7 +403,7 @@ Ohne Revision: Status quo. Ein Antwortentwurf der Fachperson ist keine Vertrags�
 | Offene Frage | Vorhandener Beleg | Fehlende fachliche Aussage | Auswirkung auf den geltenden Vertrag | Noch nötige Ownerfreigabe |
 |---|---|---|---|---|
 | Polaritäts-Totzeit: Wert der Untergrenze (Ziel bestätigt) | strukturell nur `> 0`; Planner hält die Sperre ein (Host); `HW-33-04` `NOT_RUN` | begründeter Mindestwert für den Richtungswechsel am Peltier | Pflicht gilt, ist heute nicht durchgesetzt | Übernahme des Werts |
-| Schaltfenster: Wert der Untergrenze (Ziel bestätigt) | strukturell `> 0` und `≥` Mindest-Ein; Vertrag untersagt faktisch hochfrequentes PWM | begründeter Mindestwert | wie oben | Übernahme des Werts |
+| Schaltfenster: Untergrenze (Owner wünscht keine zusätzliche; neues Delta) | strukturell `> 0` und `≥` Mindest-Ein; Vertrag untersagt faktisch hochfrequentes PWM | Schutzwirkung des Wegfalls prüfen; andernfalls begründeter Mindestwert | Pflicht gilt unverändert | ausdrücklicher Vertragsentscheid bzw. Übernahme eines qualifizierten Werts |
 | Schaltfenster: braucht es eine feste Obergrenze? (Ziel: nein) | eine verringerte Anforderung gleicher Richtung wirkt erst im nächsten Fenster; Aus, Luftblockade, Gegenrichtung und Gate wirken früher ([§12.8.2](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#1282-optionaler-höchstwert-für-das-schaltfenster)) | ob ein langes Fenster einen eigenständigen Schutzzweck berührt | Pflicht gilt fort | Vertragsänderung bei bestätigtem Nichtbedarf, sonst Übernahme eines Werts |
 | Mindest-Einschaltzeit: braucht es eine feste Grenze? (Ziel: nur bei Schutzbedarf) | zulässig jeder Wert `> 0` bis zur Fensterlänge; Planner unterschreitet den Wert nicht (Host) | ob sehr kurze Impulse schutzrelevant sind; falls ja Richtung und Wert | Pflicht „innerhalb firmwarefester Grenzen“ gilt fort | wie oben |
 | Mindest-Auszeit: braucht es eine feste Untergrenze? (Ziel: nein) | die Totzeit wirkt nur beim Richtungswechsel; in gleicher Richtung sperrt allein dieser Wert (strukturell `> 0`) | ob eine sehr kurze Pause vor dem Wiedereinschalten schutzrelevant ist | firmwarefeste Untergrenze gilt fort | wie oben |
@@ -395,7 +411,7 @@ Ohne Revision: Status quo. Ein Antwortentwurf der Fachperson ist keine Vertrags�
 | Aussenlüfter-Nachlauf: braucht es ein festes Maximum? (Ziel: nein) | strukturell keine Obergrenze | ob ein langer Nachlauf einen eigenständigen Schutzzweck berührt | Maximalgrenze gilt fort | wie oben |
 | Akkumulator-Kappe (L3): braucht es zusätzlich eine feste Grenze? (Ziel: nur bei Schutzbedarf) | Guthaben nach Herleitung immer unter der Mindest-Einschaltzeit; die Kappe wirkt nur auf den Rest ([§12.8.1](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#1281-akkumulator-lebenszyklus-schranke-und-kappung)) | ob ein Schutzbedarf für eine zusätzliche feste Grenze besteht | „feste Obergrenze“ gilt; Lesart L3 nicht freigegeben. Vorgängerrolle für `G-P2` nicht belegt (im [Schnitt-3-Plan](../tasks/issue-35-schnitt3-v1-enforcement-plan.md) abgegrenzter Befund) | Freigabe der Lesart, sonst Übernahme eines Werts |
 
-Nach den Antworten: ausdrückliche I3-Umsetzungsfreigabe für das Delta laut [Plan §9.5](../tasks/issue-234-r1-c1c2-decision-package-plan.md#95-vorgeschlagenes-umsetzungsdelta-i3i5-nicht-freigegeben). Die Fehlerstrategie des Innenlüfters steht getrennt unter V2-10 (A.4).
+Nach den Antworten braucht ein an die neuen Wünsche angepasstes I3-Delta eine ausdrückliche Umsetzungsfreigabe; [Plan §9.5](../tasks/issue-234-r1-c1c2-decision-package-plan.md#95-vorgeschlagenes-umsetzungsdelta-i3i5-nicht-freigegeben) dokumentiert den früheren Stand. Die Fehlerstrategie des Innenlüfters steht getrennt unter V2-10 (A.4).
 
 ### A.3 O-7 – W5/M4
 
