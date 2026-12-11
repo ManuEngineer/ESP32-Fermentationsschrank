@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "configuration_documents.hpp"
 #include "run_persistence_codec.hpp"
 #include "standard_program_catalog.hpp"
 #include "storage_envelope.hpp"
@@ -321,6 +322,16 @@ void test_schema_six_carries_immutable_planner_snapshot_and_legacy_is_actor_free
         decoded.snapshot->actuatorPlannerParametersSnapshot.has_value());
     TEST_ASSERT_TRUE(*decoded.snapshot->actuatorPlannerParametersSnapshot ==
                      parameters);
+    ServiceConfiguration view;
+    view.actuatorPlannerParameters =
+        *decoded.snapshot->actuatorPlannerParametersSnapshot;
+    TEST_ASSERT_TRUE(view.actuatorCapDeltaMillis().has_value());
+    TEST_ASSERT_EQUAL_UINT64(8'000U, *view.actuatorCapDeltaMillis());
+    std::string reencoded;
+    TEST_ASSERT_TRUE(
+        encodeRunPersistenceSnapshot(*decoded.snapshot, reencoded) ==
+        RunPersistenceCodecStatus::Success);
+    TEST_ASSERT_TRUE(reencoded == encoded);
     const auto restored = restoreRunPersistenceSnapshot(*decoded.snapshot);
     TEST_ASSERT_TRUE(restored.has_value());
     TEST_ASSERT_TRUE(restored->actuatorPlannerParametersSnapshot.has_value());

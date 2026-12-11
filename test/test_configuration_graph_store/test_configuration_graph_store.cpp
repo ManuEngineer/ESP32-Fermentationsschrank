@@ -202,10 +202,13 @@ SeededGraph seedGraph(
     std::uint64_t sequence = 1U, std::uint32_t manifestSlot = 0U,
     std::uint32_t rootSlot = 0U,
     std::uint32_t serviceSchema =
-        fermentation::kCurrentServiceConfigurationSchemaVersion) {
+        fermentation::kCurrentServiceConfigurationSchemaVersion,
+    std::optional<fermentation::ActuatorPlannerParameters> parameters =
+        std::nullopt) {
     const fermentation::UserConfiguration user{"de", "Europe/Zurich",
                                                "Fermentationsschrank"};
-    const fermentation::ServiceConfiguration service;
+    fermentation::ServiceConfiguration service;
+    service.actuatorPlannerParameters = parameters;
     const auto catalog = fermentation::makeFactoryProgramCatalog();
     LocalTimeZoneResolver resolver;
     std::string userPayload;
@@ -665,9 +668,11 @@ void test_v1_service_record_survives_validation_and_changes_until_v2_write() {
 void test_v2_service_record_survives_validation_and_changes_until_v3_write() {
     LocalStore store;
     LocalTimeZoneResolver resolver;
+    const auto originalPlanner = validPlannerParameters();
     seedGraph(store, 1U, 1U, 0U, 0U,
               static_cast<std::uint32_t>(
-                  fermentation::ServiceConfigurationSchema::Version2));
+                  fermentation::ServiceConfigurationSchema::Version2),
+              originalPlanner);
     fermentation::ConfigurationGraphStore graphStore(store, resolver);
     auto loaded = graphStore.loadCanonicalGraph(StorageEpoch{1U});
     TEST_ASSERT_TRUE(loaded.graph.has_value());
@@ -681,6 +686,17 @@ void test_v2_service_record_survives_validation_and_changes_until_v3_write() {
         loaded.graph->active.manifest.serviceConfiguration.schemaVersion);
     TEST_ASSERT_FALSE(loaded.graph->active.serviceConfiguration
                           ->sensorCommissioning.has_value());
+    TEST_ASSERT_TRUE(loaded.graph->active.serviceConfiguration
+                         ->actuatorPlannerParameters.has_value());
+    TEST_ASSERT_TRUE(
+        *loaded.graph->active.serviceConfiguration->actuatorPlannerParameters ==
+        originalPlanner);
+    const auto legacyDelta =
+        loaded.graph->active.serviceConfiguration->actuatorCapDeltaMillis();
+    TEST_ASSERT_TRUE(legacyDelta.has_value());
+    TEST_ASSERT_EQUAL_UINT64(originalPlanner.pulseAccumulatorCapMillis -
+                                 originalPlanner.minimumOnMillis,
+                             *legacyDelta);
 
     // Eine Benutzeraenderung laesst das Schema-2-Dokument unveraendert.
     auto userChange = graphStore.prepareCommit(
@@ -727,6 +743,13 @@ void test_v2_service_record_survives_validation_and_changes_until_v3_write() {
     const auto afterServiceWrite =
         graphStore.loadCanonicalGraph(StorageEpoch{1U});
     TEST_ASSERT_TRUE(afterServiceWrite.graph.has_value());
+    TEST_ASSERT_TRUE(afterServiceWrite.graph->active.serviceConfiguration
+                         ->actuatorPlannerParameters.has_value());
+    TEST_ASSERT_TRUE(*afterServiceWrite.graph->active.serviceConfiguration
+                          ->actuatorPlannerParameters == originalPlanner);
+    TEST_ASSERT_EQUAL_UINT64(
+        *legacyDelta, *afterServiceWrite.graph->active.serviceConfiguration
+                           ->actuatorCapDeltaMillis());
     TEST_ASSERT_TRUE(
         graphStore.validationScan(*afterServiceWrite.graph).status ==
         fermentation::ConfigurationScanStatus::Success);

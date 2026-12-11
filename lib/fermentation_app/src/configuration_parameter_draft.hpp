@@ -35,7 +35,7 @@ struct CapDeltaDraftResult {
     std::optional<std::uint64_t> deltaMillis) noexcept;
 
 // Normal-mode design data only; never a command, persisted configuration or
-// safety decision. No auto duration is inferred from the default mode.
+// safety decision. The explicit 0 ms default applies only to this draft.
 enum class InnerFanDraftMode : std::uint8_t {
     AlwaysOn,
     AlwaysOff,
@@ -59,7 +59,7 @@ class InnerFanConfigurationDraft {
 
    private:
     InnerFanDraftMode mode_{InnerFanDraftMode::AlwaysOn};
-    std::optional<std::uint64_t> autoRunOnMillis_;
+    std::optional<std::uint64_t> autoRunOnMillis_{0U};
 };
 
 }  // namespace fermentation

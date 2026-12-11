@@ -36,29 +36,6 @@ ActuatorPlannerParameters fixture() {
     return p;
 }
 
-// Host-only representation of the incomplete Owner wish. It has no path to
-// ServiceConfiguration and the independent auto-mode duration stays absent.
-struct HostFactoryWish {
-    ActuatorPlannerParameters syntheticProjection{fixture()};
-    std::optional<std::uint64_t> automaticRunOn;
-};
-static_assert(
-    !std::is_convertible<HostFactoryWish, ServiceConfiguration>::value,
-    "test wish cannot be installed as service configuration");
-
-void test_owner_factory_wish_remains_incomplete() {
-    const HostFactoryWish wish;
-    TEST_ASSERT_FALSE(wish.automaticRunOn.has_value());
-    TEST_ASSERT_TRUE(
-        classifyActuatorPlannerParameters(wish.syntheticProjection) ==
-        ActuatorPlannerParametersValidation::Valid);
-    InnerFanConfigurationDraft fan;
-    TEST_ASSERT_FALSE(fan.autoRunOnMillis().has_value());
-    TEST_ASSERT_TRUE(fan.mode() == InnerFanDraftMode::AlwaysOn);
-    ServiceConfiguration service;
-    TEST_ASSERT_FALSE(service.actuatorPlannerParameters.has_value());
-}
-
 void test_existing_absolute_cap_roundtrips_without_mutating_input() {
     const auto source = fixture();
     TEST_ASSERT_TRUE(displayCapDeltaMillis(source).has_value());
@@ -124,6 +101,10 @@ void test_cap_boundary_and_widening_are_explicit() {
 void test_detached_preview_does_not_change_service_wire() {
     ServiceConfiguration config;
     TEST_ASSERT_FALSE(config.actuatorPlannerParameters.has_value());
+    TEST_ASSERT_FALSE(config.actuatorCapDeltaMillis().has_value());
+    ServiceConfiguration invalidService;
+    invalidService.actuatorPlannerParameters = ActuatorPlannerParameters{};
+    TEST_ASSERT_FALSE(invalidService.actuatorCapDeltaMillis().has_value());
     std::string absentBefore;
     TEST_ASSERT_TRUE(encodeServiceConfigurationPayload(config, absentBefore) ==
                      ConfigurationCodecStatus::Success);
@@ -164,11 +145,12 @@ void test_detached_preview_does_not_change_service_wire() {
         *displayCapDeltaMillis(*legacy.document->actuatorPlannerParameters));
 }
 
-void test_fan_mode_and_missing_duration_are_independent() {
+void test_fan_mode_and_zero_default_are_independent() {
     InnerFanConfigurationDraft draft;
     TEST_ASSERT_TRUE(draft.mode() == InnerFanDraftMode::AlwaysOn);
-    TEST_ASSERT_FALSE(draft.autoRunOnMillis().has_value());
-    TEST_ASSERT_FALSE(draft.displayAutoRunOnMillis().has_value());
+    TEST_ASSERT_TRUE(draft.autoRunOnMillis().has_value());
+    TEST_ASSERT_EQUAL_UINT64(0U, *draft.autoRunOnMillis());
+    TEST_ASSERT_EQUAL_STRING("0", draft.displayAutoRunOnMillis()->c_str());
     TEST_ASSERT_TRUE(draft.setAutoRunOnMillis("0"));
     TEST_ASSERT_EQUAL_STRING("0", draft.displayAutoRunOnMillis()->c_str());
     TEST_ASSERT_TRUE(draft.setAutoRunOnMillis("1234"));
@@ -204,12 +186,11 @@ void test_fan_duration_rejects_invalid_and_unrepresentable_input() {
 
 int main(int, char**) {
     UNITY_BEGIN();
-    RUN_TEST(test_owner_factory_wish_remains_incomplete);
     RUN_TEST(test_existing_absolute_cap_roundtrips_without_mutating_input);
     RUN_TEST(test_partial_invalid_and_overflow_never_produce_a_cap);
     RUN_TEST(test_cap_boundary_and_widening_are_explicit);
     RUN_TEST(test_detached_preview_does_not_change_service_wire);
-    RUN_TEST(test_fan_mode_and_missing_duration_are_independent);
+    RUN_TEST(test_fan_mode_and_zero_default_are_independent);
     RUN_TEST(test_fan_duration_rejects_invalid_and_unrepresentable_input);
     return UNITY_END();
 }

@@ -72,6 +72,10 @@ struct UserConfiguration {
 };
 
 struct ServiceConfiguration {
+    // Read-only presentation of the existing absolute cap. No new persisted
+    // field, default or mutation is implied by this view.
+    [[nodiscard]] std::optional<std::uint64_t> actuatorCapDeltaMillis()
+        const noexcept;
     std::optional<ActuatorPlannerParameters> actuatorPlannerParameters;
     // Schema 3 (Issue #30): Sensor-Inbetriebnahme (ROM, Rolle, Offset je ROM).
     // Leer = ungebunden (fail-closed).
