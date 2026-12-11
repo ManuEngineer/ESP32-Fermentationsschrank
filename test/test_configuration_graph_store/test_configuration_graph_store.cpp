@@ -1864,6 +1864,10 @@ void test_initial_graph_plan_uses_safe_slots_and_fixed_epoch_identities() {
             fermentation::InitialConfigurationPrepareStatus::Success),
         static_cast<int>(initial.status));
     TEST_ASSERT_TRUE(initial.prepared.has_value());
+    TEST_ASSERT_TRUE(initial.prepared->graph.active.serviceConfiguration !=
+                     nullptr);
+    TEST_ASSERT_FALSE(initial.prepared->graph.active.serviceConfiguration
+                          ->actuatorPlannerParameters.has_value());
     TEST_ASSERT_EQUAL_UINT32(
         fermentation::kCurrentUserConfigurationSchemaVersion,
         initial.prepared->graph.active.manifest.userConfiguration
@@ -1883,6 +1887,10 @@ void test_initial_graph_plan_uses_safe_slots_and_fixed_epoch_identities() {
             fermentation::InitialConfigurationPrepareStatus::Success),
         static_cast<int>(reset.status));
     TEST_ASSERT_TRUE(reset.prepared.has_value());
+    TEST_ASSERT_TRUE(reset.prepared->graph.active.serviceConfiguration !=
+                     nullptr);
+    TEST_ASSERT_FALSE(reset.prepared->graph.active.serviceConfiguration
+                          ->actuatorPlannerParameters.has_value());
     TEST_ASSERT_EQUAL_UINT64(
         2U,
         reset.prepared->graph.active.manifestReference.storageEpoch.value());

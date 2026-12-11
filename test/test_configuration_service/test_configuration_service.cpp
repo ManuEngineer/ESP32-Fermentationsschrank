@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "configuration_documents.hpp"
+#include "configuration_parameter_draft.hpp"
 #include "configuration_document_codec.hpp"
 #include "configuration_graph.hpp"
 #include "configuration_graph_codec.hpp"
@@ -425,9 +426,13 @@ fermentation::ConfigurationRecordReference<Version> reference(
 fermentation::LoadedConfigurationGraph seedGraphWithCatalog(
     LocalStore& store, const Resolver& resolver,
     const fermentation::ProgramCatalog& catalog,
-    fermentation::UserConfiguration user = fermentation::UserConfiguration{
-        "de", "Europe/Zurich", "Fermentationsschrank"}) {
-    const fermentation::ServiceConfiguration service;
+    fermentation::UserConfiguration user =
+        fermentation::UserConfiguration{"de", "Europe/Zurich",
+                                        "Fermentationsschrank"},
+    std::optional<fermentation::ActuatorPlannerParameters> planner =
+        std::nullopt) {
+    fermentation::ServiceConfiguration service;
+    service.actuatorPlannerParameters = planner;
     std::string userPayload;
     std::string servicePayload;
     std::string catalogPayload;
@@ -1036,6 +1041,73 @@ fermentation::ProgramCatalog maximumCountCatalog() {
     TEST_ASSERT_TRUE(fermentation::validateProgramCatalog(catalog) ==
                      fermentation::ProgramCatalogStatus::Success);
     return catalog;
+}
+
+// Existing producer is observed only. A detached draft cannot install/commit
+// parameters, alter an absent source, or replace a previously stored source.
+void test_detached_parameter_drafts_do_not_change_existing_runtime_producer() {
+    using namespace fermentation;
+    Fixture noParameters;
+    auto absent = noParameters.service.acquireRuntime();
+    TEST_ASSERT_TRUE(absent.status ==
+                     RuntimeConfigurationReadStatus::RuntimeLeaseGranted);
+    TEST_ASSERT_FALSE(absent.lease->serviceConfiguration()
+                          .actuatorPlannerParameters.has_value());
+    ActuatorPlannerParameters zero;
+    TEST_ASSERT_TRUE(classifyActuatorPlannerParameters(zero) ==
+                     ActuatorPlannerParametersValidation::Unconfigured);
+    TEST_ASSERT_TRUE(previewCapDelta(zero, 1U, 1U).status ==
+                     CapDeltaDraftStatus::UnconfiguredSource);
+    auto valid = contractPlannerParameters();
+    const auto before = valid;
+    auto partial = valid;
+    partial.requestWatchdogMillis = 0U;
+    TEST_ASSERT_TRUE(previewCapDelta(partial, 1U, 1U).status ==
+                     CapDeltaDraftStatus::InvalidSource);
+    TEST_ASSERT_TRUE(previewCapDelta(valid, std::nullopt, 1U).status ==
+                     CapDeltaDraftStatus::Incomplete);
+    const auto delta = displayCapDeltaMillis(valid);
+    TEST_ASSERT_TRUE(delta.has_value());
+    TEST_ASSERT_TRUE(
+        previewCapDelta(valid, valid.minimumOnMillis, delta).status ==
+        CapDeltaDraftStatus::StructurallyValid);
+    auto stillAbsent = noParameters.service.acquireRuntime();
+    TEST_ASSERT_TRUE(stillAbsent.status ==
+                     RuntimeConfigurationReadStatus::RuntimeLeaseGranted);
+    TEST_ASSERT_FALSE(stillAbsent.lease->serviceConfiguration()
+                          .actuatorPlannerParameters.has_value());
+    TEST_ASSERT_TRUE(valid == before);
+
+    LocalStore store;
+    Resolver resolver;
+    auto graph = seedGraphWithCatalog(
+        store, resolver, makeFactoryProgramCatalog(),
+        UserConfiguration{"de", "Europe/Zurich", "Fermentationsschrank"},
+        valid);
+    ConfigurationGraphStore graphStore{store, resolver};
+    ConfigurationMutationCoordinator coordinator;
+    ConfigurationService service{coordinator, graphStore, resolver};
+    TEST_ASSERT_TRUE(
+        ConfigurationServiceTestAccess::initialize(service, graph));
+    auto existing = service.acquireRuntime();
+    TEST_ASSERT_TRUE(existing.status ==
+                     RuntimeConfigurationReadStatus::RuntimeLeaseGranted);
+    TEST_ASSERT_TRUE(existing.lease->serviceConfiguration()
+                         .actuatorPlannerParameters.has_value());
+    const auto existingParams =
+        *existing.lease->serviceConfiguration().actuatorPlannerParameters;
+    TEST_ASSERT_TRUE(existingParams == valid);
+    const auto widened =
+        previewCapDelta(existingParams, existingParams.minimumOnMillis,
+                        *displayCapDeltaMillis(existingParams) + 1U);
+    TEST_ASSERT_TRUE(widened.status == CapDeltaDraftStatus::StructurallyValid);
+    TEST_ASSERT_TRUE(widened.widensExistingCap);
+    auto after = service.acquireRuntime();
+    TEST_ASSERT_TRUE(after.status ==
+                     RuntimeConfigurationReadStatus::RuntimeLeaseGranted);
+    TEST_ASSERT_TRUE(
+        *after.lease->serviceConfiguration().actuatorPlannerParameters ==
+        existingParams);
 }
 
 void test_initial_runtime_is_available_through_move_only_lease() {
@@ -2382,6 +2454,8 @@ void test_persistent_failure_causes_remain_distinct() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_fresh_start_snapshot_contract_binds_only_after_applied);
+    RUN_TEST(
+        test_detached_parameter_drafts_do_not_change_existing_runtime_producer);
     RUN_TEST(test_initial_runtime_is_available_through_move_only_lease);
     RUN_TEST(test_runtime_reader_limit_is_enforced_and_released);
     RUN_TEST(test_changed_preview_owns_the_only_second_model_generation);
