@@ -679,9 +679,10 @@ class FermentationTouchWorkspace {
     [[nodiscard]] FermentationUiWorkspaceView makePageView(
         const FermentationUiSnapshot& snapshot,
         const ProgramCatalog* catalog) const;
-    [[nodiscard]] FermentationUiWorkspacePress pressSlot(
-        const FermentationUiSnapshot& snapshot, std::size_t slotIndex,
-        const FermentationUiWorkspaceView& current);
+    void pressSlot(const FermentationUiSnapshot& snapshot,
+                   std::size_t slotIndex,
+                   const FermentationUiWorkspaceView& current,
+                   FermentationUiWorkspacePress& result);
     [[nodiscard]] FermentationUiWorkspacePress pressImpl(
         const FermentationUiSnapshot& snapshot,
         const device_platform::DeviceUiTarget& target,
@@ -693,11 +694,11 @@ class FermentationTouchWorkspace {
                  bool enabled = true) const;
     void setCanonicalPageStack(FermentationUiPage page);
 
-    [[nodiscard]] FermentationUiWorkspacePress pressContentCell(
-        const FermentationUiSnapshot& snapshot,
-        const device_platform::DeviceUiTarget& target,
-        const FermentationUiWorkspaceView& current,
-        const ProgramCatalog* catalog);
+    void pressContentCell(const FermentationUiSnapshot& snapshot,
+                          const device_platform::DeviceUiTarget& target,
+                          const FermentationUiWorkspaceView& current,
+                          const ProgramCatalog* catalog,
+                          FermentationUiWorkspacePress& result);
     void cycleStartField(FermentationUiStartField field,
                          const FermentationUiProgramSummaryView& summary);
     void cycleManualField(FermentationUiManualDraftSlot slot,
@@ -720,8 +721,9 @@ class FermentationTouchWorkspace {
         const FermentationUiSnapshot& snapshot) const;
     [[nodiscard]] std::optional<device_platform::TextKey>
     sensorEditBlockedReason(const FermentationUiSnapshot& snapshot) const;
-    [[nodiscard]] FermentationUiWorkspacePress pressSensorEditRow(
-        const FermentationUiSnapshot& snapshot, std::size_t row);
+    void pressSensorEditRow(const FermentationUiSnapshot& snapshot,
+                            std::size_t row,
+                            FermentationUiWorkspacePress& result);
     [[nodiscard]] FermentationUiSettingsView makeSettingsView(
         const FermentationUiSnapshot& snapshot) const;
     [[nodiscard]] FermentationUiProgramEditView makeProgramEditView(
@@ -731,20 +733,21 @@ class FermentationTouchWorkspace {
     // Makes sure the editor works on a candidate copy of the stored program.
     [[nodiscard]] ProgramDocument* ensureProgramCandidate(
         const ProgramCatalog* catalog);
-    [[nodiscard]] FermentationUiWorkspacePress pressSettingsRow(
-        const FermentationUiSnapshot& snapshot, std::size_t row);
-    [[nodiscard]] FermentationUiWorkspacePress pressProgramEditCell(
-        const FermentationUiWorkspaceView& current,
-        const device_platform::DeviceUiTarget& target,
-        const ProgramCatalog* catalog);
-    [[nodiscard]] FermentationUiWorkspacePress pressKeyboardCell(
-        const device_platform::DeviceUiTarget& target);
-    [[nodiscard]] FermentationUiWorkspacePress pressPinPadCell(
-        const device_platform::DeviceUiTarget& target);
+    void pressSettingsRow(const FermentationUiSnapshot& snapshot,
+                          std::size_t row,
+                          FermentationUiWorkspacePress& result);
+    void pressProgramEditCell(const FermentationUiWorkspaceView& current,
+                              const device_platform::DeviceUiTarget& target,
+                              const ProgramCatalog* catalog,
+                              FermentationUiWorkspacePress& result);
+    void pressKeyboardCell(const device_platform::DeviceUiTarget& target,
+                           FermentationUiWorkspacePress& result);
+    void pressPinPadCell(const device_platform::DeviceUiTarget& target,
+                         FermentationUiWorkspacePress& result);
     void openTextEdit(FermentationUiTextTarget target, std::string initial);
-    [[nodiscard]] FermentationUiWorkspacePress commitTextEdit(
-        const FermentationUiSnapshot& snapshot,
-        const FermentationUiWorkspaceView& current);
+    void commitTextEdit(const FermentationUiSnapshot& snapshot,
+                        const FermentationUiWorkspaceView& current,
+                        FermentationUiWorkspacePress& result);
 
     [[nodiscard]] bool selectedMessageExists(
         const FermentationUiSnapshot& snapshot) const;

@@ -2387,11 +2387,11 @@ bool FermentationTouchWorkspace::selectedMessageExists(
                        });
 }
 
-FermentationUiWorkspacePress FermentationTouchWorkspace::pressSlot(
+void FermentationTouchWorkspace::pressSlot(
     const FermentationUiSnapshot& snapshot, std::size_t slotIndex,
-    const FermentationUiWorkspaceView& current) {
-    FermentationUiWorkspacePress result;
-    if (slotIndex >= current.slotActions.size()) return result;
+    const FermentationUiWorkspaceView& current,
+    FermentationUiWorkspacePress& result) {
+    if (slotIndex >= current.slotActions.size()) return;
     const auto action = current.slotActions[slotIndex];
     switch (action) {
         case FermentationUiWorkspaceSlotAction::BeginProgramEdit:
@@ -2618,7 +2618,7 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressSlot(
                 textEdit_.apply({TextEditAction::Backspace, ' '});
             break;
         case FermentationUiWorkspaceSlotAction::TextEditCommit:
-            result = commitTextEdit(snapshot, current);
+            commitTextEdit(snapshot, current, result);
             break;
         case FermentationUiWorkspaceSlotAction::ValueEditBackspace:
             result.navigated =
@@ -2702,7 +2702,6 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressSlot(
             result.navigated = navigate(action);
             break;
     }
-    return result;
 }
 
 FermentationUiWorkspacePress FermentationTouchWorkspace::press(
@@ -2915,11 +2914,11 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressImpl(
 
     switch (target.kind) {
         case device_platform::DeviceUiTargetKind::BottomSlot:
-            return [&]() {
-                auto pressed = pressSlot(snapshot, target.slotIndex, current);
-                pressed.interaction = result.interaction;
-                return pressed;
-            }();
+            // The helpers fill `result` in place (its interaction is set); one
+            // named Press is returned everywhere, so it is built in the return
+            // slot without a second Press copy.
+            pressSlot(snapshot, target.slotIndex, current, result);
+            return result;
         case device_platform::DeviceUiTargetKind::ContentCell: {
             if (page_ == FermentationUiPage::Status) {
                 result.controlFaultAckRow = target.row;
@@ -2927,31 +2926,25 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressImpl(
             }
             if (page_ == FermentationUiPage::ValueEdit ||
                 current.programSummary.has_value()) {
-                auto pressed =
-                    pressContentCell(snapshot, target, current, catalog);
-                pressed.interaction = result.interaction;
-                return pressed;
+                pressContentCell(snapshot, target, current, catalog, result);
+                return result;
             }
             if (page_ == FermentationUiPage::TextEdit) {
-                auto pressed = pressKeyboardCell(target);
-                pressed.interaction = result.interaction;
-                return pressed;
+                pressKeyboardCell(target, result);
+                return result;
             }
             if (page_ == FermentationUiPage::Pin) {
-                auto pressed = pressPinPadCell(target);
-                pressed.interaction = result.interaction;
-                return pressed;
+                pressPinPadCell(target, result);
+                return result;
             }
             if (page_ == FermentationUiPage::ProgramEdit) {
-                auto pressed = pressProgramEditCell(current, target, catalog);
-                pressed.interaction = result.interaction;
-                return pressed;
+                pressProgramEditCell(current, target, catalog, result);
+                return result;
             }
             if (page_ == FermentationUiPage::Settings) {
-                auto pressed = pressSettingsRow(
-                    snapshot, current.pager.currentIndex + target.row);
-                pressed.interaction = result.interaction;
-                return pressed;
+                pressSettingsRow(
+                    snapshot, current.pager.currentIndex + target.row, result);
+                return result;
             }
             if (page_ == FermentationUiPage::Service) {
                 result.navigated = navigate(
@@ -2959,9 +2952,8 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressImpl(
                 return result;
             }
             if (page_ == FermentationUiPage::SensorEdit) {
-                auto pressed = pressSensorEditRow(snapshot, target.row);
-                pressed.interaction = result.interaction;
-                return pressed;
+                pressSensorEditRow(snapshot, target.row, result);
+                return result;
             }
             if (page_ == FermentationUiPage::HeaderLanguage) {
                 // `enabled` guarantees an in-range language row. The press
@@ -3057,18 +3049,20 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressImpl(
                 result.interaction.visiblePressFeedback = true;
                 return result;
             }
-            const auto pressed = pressSlot(snapshot, *confirmSlot, current);
-            result.navigated = pressed.navigated;
-            result.action = pressed.action;
-            result.transitionAction = pressed.transitionAction;
-            result.resumeFallback = pressed.resumeFallback;
-            result.programEdit = pressed.programEdit;
-            result.applyNetworkMode = pressed.applyNetworkMode;
-            result.beginHomeWifiReconfiguration =
-                pressed.beginHomeWifiReconfiguration;
-            result.openWebProvisioningWindow =
-                pressed.openWebProvisioningWindow;
-            result.factoryReset = pressed.factoryReset;
+            // Confirm takes over only a selection of the slot's result (the
+            // owner commands of the Settings, PIN and sensor paths and the
+            // fault acknowledgement are not part of it); its own interaction
+            // stays. The slot fills `result` in place and the fields outside
+            // the selection are put back to their default.
+            const auto interaction = result.interaction;
+            pressSlot(snapshot, *confirmSlot, current, result);
+            result.interaction = interaction;
+            result.controlFaultAckRow.reset();
+            result.setDisplayLanguage.reset();
+            result.setDeviceName.reset();
+            result.verifyServicePin.reset();
+            result.endServiceSession = false;
+            result.applySensorCommissioning.reset();
             return result;
         }
         case device_platform::DeviceUiTargetKind::None:
@@ -3077,12 +3071,11 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressImpl(
     return result;
 }
 
-FermentationUiWorkspacePress FermentationTouchWorkspace::pressContentCell(
+void FermentationTouchWorkspace::pressContentCell(
     const FermentationUiSnapshot& /*snapshot*/,
     const device_platform::DeviceUiTarget& target,
     const FermentationUiWorkspaceView& current,
-    const ProgramCatalog* /*catalog*/) {
-    FermentationUiWorkspacePress result;
+    const ProgramCatalog* /*catalog*/, FermentationUiWorkspacePress& result) {
     if (page_ == FermentationUiPage::ValueEdit) {
         // `enabled` guarantees an in-range, allowed key.
         NumericEditInput input;
@@ -3098,7 +3091,7 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressContentCell(
             input = {NumericEditAction::Minus, 0U};
         }
         result.navigated = valueEdit_.apply(input);
-        return result;
+        return;
     }
     // A field list (program summary or manual page): `enabled` guarantees a
     // summary.
@@ -3106,7 +3099,7 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressContentCell(
     if (target.column == 1U) {
         result.navigated =
             target.row == 0U ? pager_.moveUp() : pager_.moveDown();
-        return result;
+        return;
     }
     const auto field = summary.fields[current.pager.currentIndex +
                                       (target.row - summary.rowOffset)];
@@ -3122,7 +3115,7 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressContentCell(
         page_ = FermentationUiPage::ValueEdit;
         displayLanguageChangeFailed_ = false;
         result.navigated = true;
-        return result;
+        return;
     }
     if (manualSlot.has_value()) {
         cycleManualField(*manualSlot, field, summary);
@@ -3130,7 +3123,6 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressContentCell(
         cycleStartField(field, summary);
     }
     result.navigated = true;
-    return result;
 }
 
 // One cycle step per tap for the non-numeric manual fields: preheat toggles,
@@ -3505,9 +3497,9 @@ void FermentationTouchWorkspace::openTextEdit(FermentationUiTextTarget target,
     displayLanguageChangeFailed_ = false;
 }
 
-FermentationUiWorkspacePress FermentationTouchWorkspace::pressSettingsRow(
-    const FermentationUiSnapshot& snapshot, std::size_t row) {
-    FermentationUiWorkspacePress result;
+void FermentationTouchWorkspace::pressSettingsRow(
+    const FermentationUiSnapshot& snapshot, std::size_t row,
+    FermentationUiWorkspacePress& result) {
     switch (static_cast<FermentationUiSettingsRow>(row)) {
         case FermentationUiSettingsRow::Language:
             result.navigated =
@@ -3541,19 +3533,17 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressSettingsRow(
                     : FermentationUiWorkspaceSlotAction::NavigatePin);
             break;
     }
-    return result;
 }
 
-FermentationUiWorkspacePress FermentationTouchWorkspace::pressProgramEditCell(
+void FermentationTouchWorkspace::pressProgramEditCell(
     const FermentationUiWorkspaceView& current,
     const device_platform::DeviceUiTarget& target,
-    const ProgramCatalog* catalog) {
-    FermentationUiWorkspacePress result;
+    const ProgramCatalog* catalog, FermentationUiWorkspacePress& result) {
     const auto& edit = *current.programEdit;
     if (target.column == 1U) {
         result.navigated =
             target.row == 0U ? pager_.moveUp() : pager_.moveDown();
-        return result;
+        return;
     }
     const auto field = edit.rows[current.pager.currentIndex + target.row].field;
     if (programEditOperation_ != FermentationUiProgramEditOperation::Edit) {
@@ -3561,10 +3551,10 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressProgramEditCell(
         openTextEdit(FermentationUiTextTarget::ProgramName,
                      programEditName_.value_or(std::string{}));
         result.navigated = true;
-        return result;
+        return;
     }
     auto* candidate = ensureProgramCandidate(catalog);
-    if (candidate == nullptr) return result;
+    if (candidate == nullptr) return;
     if (field == EditField::Name || field == EditField::Notes) {
         openTextEdit(field == EditField::Name
                          ? FermentationUiTextTarget::ProgramName
@@ -3572,7 +3562,7 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressProgramEditCell(
                      field == EditField::Name ? candidate->program.name
                                               : candidate->program.notes);
         result.navigated = true;
-        return result;
+        return;
     }
     if (isNumericProgramField(field)) {
         valueEditProgramField_ = field;
@@ -3584,17 +3574,16 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressProgramEditCell(
         page_ = FermentationUiPage::ValueEdit;
         displayLanguageChangeFailed_ = false;
         result.navigated = true;
-        return result;
+        return;
     }
     cycleProgramField(candidate->program, field);
     programEditDirty_ = true;
     result.navigated = true;
-    return result;
 }
 
-FermentationUiWorkspacePress FermentationTouchWorkspace::pressKeyboardCell(
-    const device_platform::DeviceUiTarget& target) {
-    FermentationUiWorkspacePress result;
+void FermentationTouchWorkspace::pressKeyboardCell(
+    const device_platform::DeviceUiTarget& target,
+    FermentationUiWorkspacePress& result) {
     const auto key = fermentationUiKeyboardKeyAt(textEdit_.mode(), target.row,
                                                  target.column);
     // `enabled` guarantees an existing, allowed key.
@@ -3604,18 +3593,17 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressKeyboardCell(
         result.navigated =
             textEdit_.apply({TextEditAction::Character, key.character});
     }
-    return result;
 }
 
-FermentationUiWorkspacePress FermentationTouchWorkspace::commitTextEdit(
+void FermentationTouchWorkspace::commitTextEdit(
     const FermentationUiSnapshot& snapshot,
-    const FermentationUiWorkspaceView& current) {
-    FermentationUiWorkspacePress result;
+    const FermentationUiWorkspaceView& current,
+    FermentationUiWorkspacePress& result) {
     // The slot is only enabled for a value the owning text rule accepts.
     if (!current.textEdit.has_value() || !current.textEdit->commitValid ||
         !textEdit_.apply({TextEditAction::Commit, ' '}) ||
         !textEdit_.committedValue().has_value()) {
-        return result;
+        return;
     }
     const auto& value = *textEdit_.committedValue();
     switch (textTarget_) {
@@ -3641,7 +3629,6 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::commitTextEdit(
             break;
     }
     result.navigated = goBack();
-    return result;
 }
 
 void FermentationTouchWorkspace::setPage(FermentationUiPage page) {
@@ -3650,9 +3637,9 @@ void FermentationTouchWorkspace::setPage(FermentationUiPage page) {
     setCanonicalPageStack(page);
 }
 
-FermentationUiWorkspacePress FermentationTouchWorkspace::pressPinPadCell(
-    const device_platform::DeviceUiTarget& target) {
-    FermentationUiWorkspacePress result;
+void FermentationTouchWorkspace::pressPinPadCell(
+    const device_platform::DeviceUiTarget& target,
+    FermentationUiWorkspacePress& result) {
     const auto key = fermentationUiPinPadKeyAt(target.row, target.column);
     // `enabled` guarantees an allowed key.
     switch (key.kind) {
@@ -3671,7 +3658,6 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressPinPadCell(
         case FermentationUiPinPadKeyKind::None:
             break;
     }
-    return result;
 }
 
 std::optional<device_platform::TextKey>
@@ -3770,10 +3756,10 @@ void FermentationTouchWorkspace::reconcileSensorSession(
     returnToSensorList();
 }
 
-FermentationUiWorkspacePress FermentationTouchWorkspace::pressSensorEditRow(
-    const FermentationUiSnapshot& snapshot, std::size_t row) {
-    FermentationUiWorkspacePress result;
-    if (!sensorCandidate_.has_value()) return result;
+void FermentationTouchWorkspace::pressSensorEditRow(
+    const FermentationUiSnapshot& snapshot, std::size_t row,
+    FermentationUiWorkspacePress& result) {
+    if (!sensorCandidate_.has_value()) return;
     // The entry of the row: the edited one, or for the first assignment the
     // fixed role the row stands for.
     const auto rowTarget = sensorEditRowTarget(sensorEditRef_, row);
@@ -3783,7 +3769,7 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressSensorEditRow(
             // candidate is replaced, the offset follows the identity.
             const auto choices = sensorRomChoices(snapshot.sensors,
                                                   *sensorCandidate_, rowTarget);
-            if (choices.count == 0U) return result;
+            if (choices.count == 0U) return;
             const auto* entry =
                 sensorCandidateEntry(*sensorCandidate_, rowTarget);
             std::size_t next = 0U;
@@ -3797,12 +3783,12 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressSensorEditRow(
             result.navigated =
                 setSensorCandidateRom(snapshot.sensors, rowTarget,
                                       *sensorCandidate_, choices.roms[next]);
-            return result;
+            return;
         }
         case FermentationUiSensorEditRow::Offset: {
             const auto* entry =
                 sensorCandidateEntry(*sensorCandidate_, sensorEditRef_);
-            if (entry == nullptr || entry->rom == 0U) return result;
+            if (entry == nullptr || entry->rom == 0U) return;
             // Same compact decimal text the keypad edits.
             char text[24];
             std::snprintf(text, sizeof(text), "%.3f", entry->offsetCelsius);
@@ -3818,12 +3804,12 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressSensorEditRow(
             page_ = FermentationUiPage::ValueEdit;
             displayLanguageChangeFailed_ = false;
             result.navigated = true;
-            return result;
+            return;
         }
         case FermentationUiSensorEditRow::Remove:
             if (!removeSensorCandidateProduct(sensorEditRef_,
                                               *sensorCandidate_)) {
-                return result;
+                return;
             }
             // The removal is a change like any other: the preview shows it and
             // the explicit confirmation commits it.
@@ -3835,9 +3821,8 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressSensorEditRow(
                 pager_.currentIndex = 0U;
             }
             result.navigated = true;
-            return result;
+            return;
     }
-    return result;
 }
 
 void FermentationTouchWorkspace::noteSensorCommissioningOutcome(
