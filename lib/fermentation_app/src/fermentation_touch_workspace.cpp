@@ -1811,7 +1811,8 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makePageView(
             // not adding a product probe (the add entry does not exist then).
             setSlot(view, 3U, "edit",
                     FermentationUiWorkspaceSlotAction::SensorEditBegin,
-                    !blocked.has_value());
+                    !blocked.has_value() &&
+                        sensorEntryEditable(snapshot.sensors, entry));
             break;
         }
         case FermentationUiPage::SensorEdit: {
@@ -2346,6 +2347,8 @@ bool FermentationTouchWorkspace::goBack() {
     if (left == FermentationUiPage::SensorEdit) discardSensorCandidate();
     if (left == FermentationUiPage::ValueEdit && valueEditSensorOffset_)
         valueEditSensorOffset_ = false;
+    const bool removalPreview =
+        left == FermentationUiPage::SensorPreview && sensorRemoval_;
     if (pageStack_.size() == 2U) {
         pageStack_.resize(1U);
         page_ = FermentationUiPage::Home;
@@ -2354,6 +2357,13 @@ bool FermentationTouchWorkspace::goBack() {
         page_ = pageStack_.back();
     }
     displayLanguageChangeFailed_ = false;
+    if (removalPreview) {
+        // Back from the preview of a removal drops the candidate: the entry
+        // indices shifted, so there is no edit page to return to.
+        discardSensorCandidate();
+        returnToSensorList();
+        return true;
+    }
     // The value and keyboard pages are sub-steps of the program editor; only
     // leaving the editor itself discards its candidate and name.
     if (left != FermentationUiPage::ValueEdit &&
@@ -2702,7 +2712,21 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::press(
     // A candidate never outlives its session, service state or revision.
     reconcileSensorSession(snapshot);
     const auto pageBefore = page_;
+    // A result shown on the sensor list is transient: the next press ends it
+    // (a blocking reason is shown again afterwards).
+    const auto outcomeBefore = sensorOutcome_;
     auto result = pressImpl(snapshot, target, catalog);
+    if (outcomeBefore != FermentationUiSensorOutcome::None &&
+        sensorOutcome_ == outcomeBefore) {
+        sensorOutcome_ = FermentationUiSensorOutcome::None;
+    }
+    // Leaving the sensor edit flow by any other navigation (home, header,
+    // another page) drops the candidate and the offset keypad context; the
+    // sensor pages leave the stack, so no later back step returns to them.
+    if (sensorCandidate_.has_value() && !inSensorEditFlow()) {
+        discardSensorCandidate();
+        eraseSensorFlowPages();
+    }
     // Leaving the factory reset page by any navigation (back, home, header)
     // ends the flow: a visible flow must never stay armed behind another
     // page. A finished flow is acknowledged instead.
@@ -3656,7 +3680,10 @@ FermentationTouchWorkspace::sensorEditBlockedReason(
     const auto& sensors = snapshot.sensors;
     // The permanent device-path reason comes first: signing in cannot help.
     if (!sensors.configurationReadable) return key("sensor-blocked-unreadable");
-    if (!sensors.recordFits) return key("sensor-blocked-record");
+    if (!sensors.recordFits ||
+        (sensors.recordPresent && !sensors.recordValid)) {
+        return key("sensor-blocked-record");
+    }
     if (!sensors.writeAuthorized) return key("sensor-blocked-write");
     if (!snapshot.service.available) {
         return snapshot.service.unavailableReason.value_or(
@@ -3676,7 +3703,12 @@ FermentationUiSensorPageView FermentationTouchWorkspace::makeSensorPageView(
         view.choices = sensorRomChoices(snapshot.sensors, *sensorCandidate_,
                                         sensorEditRef_);
         view.candidateValid = sensorCandidateValid(*sensorCandidate_);
-        view.changed = !(*sensorCandidate_ == snapshot.sensors.stored);
+        const auto delta =
+            diffSensorCandidate(snapshot.sensors.stored, *sensorCandidate_);
+        view.changeCount = delta.count;
+        // More changes than the preview can show completely are never
+        // offered for confirmation.
+        view.changed = delta.count > 0U && delta.count <= 3U;
     }
     return view;
 }
@@ -3685,6 +3717,32 @@ void FermentationTouchWorkspace::discardSensorCandidate() noexcept {
     sensorCandidate_.reset();
     sensorBasisRevision_.reset();
     valueEditSensorOffset_ = false;
+    sensorRemoval_ = false;
+}
+
+bool FermentationTouchWorkspace::inSensorEditFlow() const noexcept {
+    return page_ == FermentationUiPage::SensorEdit ||
+           page_ == FermentationUiPage::SensorPreview ||
+           (page_ == FermentationUiPage::ValueEdit && valueEditSensorOffset_);
+}
+
+void FermentationTouchWorkspace::eraseSensorFlowPages() noexcept {
+    // Keeps everything outside the flow (including the page just opened on top
+    // of it); ValueEdit entries above a sensor page belong to the flow.
+    std::vector<FermentationUiPage> kept;
+    kept.reserve(pageStack_.size());
+    bool inFlow = false;
+    for (const auto page : pageStack_) {
+        if (page == FermentationUiPage::SensorEdit ||
+            page == FermentationUiPage::SensorPreview) {
+            inFlow = true;
+            continue;
+        }
+        if (inFlow && page == FermentationUiPage::ValueEdit) continue;
+        kept.push_back(page);
+    }
+    if (kept.empty()) kept.push_back(FermentationUiPage::Home);
+    pageStack_ = std::move(kept);
 }
 
 void FermentationTouchWorkspace::returnToSensorList() noexcept {
@@ -3769,6 +3827,7 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressSensorEditRow(
             }
             // The removal is a change like any other: the preview shows it and
             // the explicit confirmation commits it.
+            sensorRemoval_ = true;
             if (sensorCandidateValid(*sensorCandidate_) &&
                 !(*sensorCandidate_ == snapshot.sensors.stored)) {
                 pageStack_.push_back(FermentationUiPage::SensorPreview);
@@ -3830,6 +3889,12 @@ void FermentationTouchWorkspace::noteSensorCommissioningOutcome(
                 break;
             case FermentationUiDetailStatus::SensorWriteNotAuthorized:
                 outcome = Outcome::WriteNotAuthorized;
+                break;
+            case FermentationUiDetailStatus::SensorIdentityNotObserved:
+                outcome = Outcome::IdentityNotObserved;
+                break;
+            case FermentationUiDetailStatus::SensorDeltaNotAllowed:
+                outcome = Outcome::DeltaNotAllowed;
                 break;
             default:
                 break;

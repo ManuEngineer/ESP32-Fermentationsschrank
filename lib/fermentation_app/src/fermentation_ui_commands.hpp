@@ -146,6 +146,12 @@ enum class LocalSensorCommissioningGate : std::uint8_t {
     SessionChanged,
     // The composition does not release sensor writing (device path).
     WriteNotAuthorized,
+    // A newly assigned identity is not reliably observed on the bus of its
+    // role (never seen, wrong bus, or the observation changed since the
+    // preview).
+    IdentityNotObserved,
+    // The change exceeds the permitted delta against the stored record.
+    DeltaNotAllowed,
 };
 
 struct LocalSensorCommissioningResult {
@@ -391,6 +397,8 @@ enum class FermentationUiDetailStatus : std::uint8_t {
     SensorServiceLocked,
     SensorSessionChanged,
     SensorWriteNotAuthorized,
+    SensorIdentityNotObserved,
+    SensorDeltaNotAllowed,
 };
 
 // A canonical Proposed decision is not an owning apply/persist outcome.  The

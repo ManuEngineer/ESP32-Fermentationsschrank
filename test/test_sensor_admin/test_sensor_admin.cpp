@@ -58,8 +58,9 @@ FermentationUiSensorSource baseSource() {
     source.bindingValid = true;
     source.expectedRomBus =
         bus(Ds18b20DriverResult::Ok, {kAir, kHeat, kSpareAir});
-    source.singleDeviceBus =
-        bus(Ds18b20DriverResult::Ok, {kProbe1, kSpareProduct});
+    // Exactly one device is connected to the product bus (a second one would
+    // be a wrong connection): a spare probe, not the registered one.
+    source.singleDeviceBus = bus(Ds18b20DriverResult::Ok, {kSpareProduct});
     source.sessionId = 3U;
     source.writeAuthorized = true;
     return source;
@@ -76,100 +77,196 @@ constexpr FermentationUiSensorEntryRef kAddRef{Kind::AddProduct, 0U, false};
 
 // --- Zustandsmatrix: fehlend / nicht zugeordnet / ungueltig / nicht verfuegbar
 
+using Config = FermentationUiSensorConfig;
+
 void test_state_matrix_distinguishes_every_missing_unassigned_and_invalid_case() {
     auto source = baseSource();
     const auto classify = [&](FermentationUiSensorEntryRef ref,
                               std::optional<OneWireRom> used = std::nullopt) {
-        return classifySensorEntry(source, ref, used).state;
+        return classifySensorEntry(source, ref, used);
     };
-    TEST_ASSERT_TRUE(classify(kAirRef, kAir) == State::Detected);
+    TEST_ASSERT_TRUE(classify(kAirRef, kAir).state == State::Detected);
+    TEST_ASSERT_TRUE(classify(kAirRef, kAir).config == Config::Assigned);
 
+    // The three levels are independent: a missing or invalid record leaves the
+    // bus observation and the used identity visible.
     source.configurationReadable = false;
-    TEST_ASSERT_TRUE(classify(kAirRef) == State::ConfigurationUnreadable);
+    auto view = classify(kAirRef, kAir);
+    TEST_ASSERT_TRUE(view.config == Config::Unreadable);
+    TEST_ASSERT_TRUE(view.state == State::Observed);
+    TEST_ASSERT_EQUAL_UINT64(kAir, *view.usedRom);
     source = baseSource();
     source.recordPresent = false;
     source.stored = {};
-    TEST_ASSERT_TRUE(classify(kAirRef) == State::NotConfigured);
-    TEST_ASSERT_TRUE(classify(kHeatRef) == State::NotConfigured);
+    for (const auto ref : {kAirRef, kHeatRef}) {
+        view = classify(ref, kAir);
+        TEST_ASSERT_TRUE(view.config == Config::NotConfigured);
+        TEST_ASSERT_FALSE(view.storedPresent);
+        TEST_ASSERT_TRUE(view.state == State::Observed);
+        TEST_ASSERT_TRUE(view.used == Used::Differs);
+        TEST_ASSERT_EQUAL_UINT64(kAir, *view.usedRom);
+    }
     source = baseSource();
     source.recordValid = false;
-    TEST_ASSERT_TRUE(classify(kAirRef) == State::RecordInvalid);
+    view = classify(kAirRef, kAir);
+    TEST_ASSERT_TRUE(view.config == Config::RecordInvalid);
+    // An invalid record is not shown as a valid stored assignment.
+    TEST_ASSERT_FALSE(view.storedPresent);
+    TEST_ASSERT_TRUE(view.state == State::Observed);
     source = baseSource();
     source.recordFits = false;
-    TEST_ASSERT_TRUE(classify(kAirRef) == State::RecordInvalid);
+    TEST_ASSERT_TRUE(classify(kAirRef).config == Config::RecordInvalid);
 
     // No enumeration delivered: never "not detected" or "missing".
     source = baseSource();
     source.expectedRomBus = {};
     source.singleDeviceBus = {};
-    TEST_ASSERT_TRUE(classify(kAirRef) == State::EnumerationUnavailable);
-    TEST_ASSERT_TRUE(classify(kProductRef) == State::EnumerationUnavailable);
+    TEST_ASSERT_TRUE(classify(kAirRef).state == State::EnumerationUnavailable);
+    TEST_ASSERT_TRUE(classify(kProductRef).state ==
+                     State::EnumerationUnavailable);
+    // The sampler's initial report (before the first cycle) is no determined
+    // bus fault either.
+    FermentationUiSensorBusView initial;
+    initial.reported = true;
+    source.expectedRomBus = initial;
+    source.singleDeviceBus = initial;
+    TEST_ASSERT_TRUE(classify(kAirRef).state == State::EnumerationUnavailable);
+    TEST_ASSERT_TRUE(classify(kProductRef).state ==
+                     State::EnumerationUnavailable);
+    TEST_ASSERT_FALSE(sensorBusObserved(initial));
 
     // Bus errors differ from "ROM not detected".
     source = baseSource();
     source.expectedRomBus = bus(Ds18b20DriverResult::Timeout, {});
-    TEST_ASSERT_TRUE(classify(kAirRef) == State::BusUnreachable);
+    TEST_ASSERT_TRUE(classify(kAirRef).state == State::BusUnreachable);
     source.expectedRomBus = bus(Ds18b20DriverResult::NotFound, {});
-    TEST_ASSERT_TRUE(classify(kAirRef) == State::BusUnreachable);
+    TEST_ASSERT_TRUE(classify(kAirRef).state == State::BusUnreachable);
     // An empty product bus is no error (probe simply not connected).
     source.singleDeviceBus = bus(Ds18b20DriverResult::NotFound, {});
-    TEST_ASSERT_TRUE(classify(kProductRef) == State::NotConnected);
+    TEST_ASSERT_TRUE(classify(kProductRef).state == State::NotConnected);
 
     // Overflow and binding conflict.
     source = baseSource();
     source.expectedRomBus =
         bus(Ds18b20DriverResult::Ok, {kAir, kHeat, 1U, 2U}, true, false);
-    TEST_ASSERT_TRUE(classify(kAirRef) == State::ConflictOrOverflow);
+    TEST_ASSERT_TRUE(classify(kAirRef).state == State::ConflictOrOverflow);
     source.expectedRomBus =
         bus(Ds18b20DriverResult::Ok, {kAir, kHeat, kSpareAir}, false, true);
-    TEST_ASSERT_TRUE(classify(kHeatRef) == State::ConflictOrOverflow);
-    // The product bus has no binding conflict notion; overflow still counts.
+    TEST_ASSERT_TRUE(classify(kHeatRef).state == State::ConflictOrOverflow);
+    // The product bus has no binding conflict notion; overflow counts, and so
+    // does more than one device: the sampler treats that as a wrong connection
+    // and never delivers a sample.
     source.singleDeviceBus =
         bus(Ds18b20DriverResult::Ok, {kProbe1}, false, true);
-    TEST_ASSERT_TRUE(classify(kProductRef) == State::Detected);
+    TEST_ASSERT_TRUE(classify(kProductRef).state == State::Detected);
     source.singleDeviceBus = bus(Ds18b20DriverResult::Ok, {kProbe1}, true);
-    TEST_ASSERT_TRUE(classify(kProductRef) == State::ConflictOrOverflow);
+    TEST_ASSERT_TRUE(classify(kProductRef).state == State::ConflictOrOverflow);
+    source.singleDeviceBus =
+        bus(Ds18b20DriverResult::Ok, {kProbe1, kSpareProduct});
+    TEST_ASSERT_TRUE(classify(kProductRef).state == State::ConflictOrOverflow);
+    TEST_ASSERT_TRUE(classify(kAddRef).state == State::ConflictOrOverflow);
+    TEST_ASSERT_FALSE(sensorBusReliable(source.singleDeviceBus, true));
+    TEST_ASSERT_TRUE(sensorBusReliable(source.singleDeviceBus, false));
 
     // Stored but another ROM is on the bus.
     source = baseSource();
     source.expectedRomBus = bus(Ds18b20DriverResult::Ok, {kSpareAir});
-    TEST_ASSERT_TRUE(classify(kAirRef) == State::RomNotDetected);
-    TEST_ASSERT_TRUE(classify(kHeatRef) == State::RomNotDetected);
+    TEST_ASSERT_TRUE(classify(kAirRef).state == State::RomNotDetected);
+    TEST_ASSERT_TRUE(classify(kHeatRef).state == State::RomNotDetected);
+}
 
-    // The add entry reports detected-but-unassigned ROMs (never a stored one).
+void test_unassigned_detected_roms_are_identifiable_in_every_record_state() {
+    // With a record: the spare ROMs of both buses, identified by value and bus.
+    auto source = baseSource();
+    TEST_ASSERT_EQUAL_UINT32(2U, sensorUnassignedCount(source));
+    auto first = sensorUnassignedAt(source, 0U);
+    TEST_ASSERT_EQUAL_UINT64(kSpareAir, first.rom);
+    TEST_ASSERT_FALSE(first.productBus);
+    auto second = sensorUnassignedAt(source, 1U);
+    TEST_ASSERT_EQUAL_UINT64(kSpareProduct, second.rom);
+    TEST_ASSERT_TRUE(second.productBus);
+    // The entries list them after the product bus overview.
+    const auto entries = sensorEntryCount(source);
+    TEST_ASSERT_TRUE(sensorEntryAt(source, entries - 2U).kind ==
+                     Kind::Detected);
+    TEST_ASSERT_EQUAL_UINT8(0U,
+                            sensorEntryAt(source, entries - 2U).productIndex);
+    const auto detected = classifySensorEntry(
+        source, sensorEntryAt(source, entries - 1U), std::nullopt);
+    TEST_ASSERT_EQUAL_UINT64(kSpareProduct, detected.unassigned.rom);
+    TEST_ASSERT_TRUE(detected.state == State::Observed);
+    TEST_ASSERT_FALSE(detected.storedPresent);
+    // Without a record every detected ROM is unassigned.
     source = baseSource();
-    const auto add = classifySensorEntry(source, kAddRef, std::nullopt);
-    TEST_ASSERT_TRUE(add.state == State::AddProductEntry);
-    TEST_ASSERT_EQUAL_UINT8(1U, add.unassignedDetected);
+    source.recordPresent = false;
+    source.stored = {};
+    TEST_ASSERT_EQUAL_UINT32(4U, sensorUnassignedCount(source));
+    // Full registration: the overview still exists, nothing is hidden.
+    source = baseSource();
+    source.stored.productCount = 4U;
+    source.stored.products[1] = {kProbe2, 0.0};
+    source.stored.products[2] = {kProbe3, 0.0};
+    source.stored.products[3] = {kProbe4, 0.0};
+    TEST_ASSERT_FALSE(sensorCanAddProduct(source));
+    TEST_ASSERT_EQUAL_UINT32(2U + 4U + 1U + 2U, sensorEntryCount(source));
+    TEST_ASSERT_TRUE(sensorEntryAt(source, 6U).kind == Kind::AddProduct);
+    TEST_ASSERT_FALSE(sensorEntryEditable(source, kAddRef));
+    TEST_ASSERT_FALSE(sensorEntryEditable(source, sensorEntryAt(source, 7U)));
+    // Several ROMs on the product bus (conflict) are listed all the same.
+    source = baseSource();
+    source.singleDeviceBus =
+        bus(Ds18b20DriverResult::Ok, {kProbe1, kSpareProduct, kProbe2});
+    TEST_ASSERT_EQUAL_UINT32(3U, sensorUnassignedCount(source));
+    // A bus without an observation names nothing.
     source.singleDeviceBus = {};
-    TEST_ASSERT_EQUAL_UINT8(
-        0U,
-        classifySensorEntry(source, kAddRef, std::nullopt).unassignedDetected);
+    source.expectedRomBus = bus(Ds18b20DriverResult::Timeout, {});
+    TEST_ASSERT_EQUAL_UINT32(0U, sensorUnassignedCount(source));
+}
+
+void test_used_identity_stays_visible_without_a_record_or_a_free_slot() {
+    // No record, a used product identity: the product bus overview names it.
+    auto source = baseSource();
+    source.recordPresent = false;
+    source.stored = {};
+    auto view = classifySensorEntry(source, kAddRef, kProbe1);
+    TEST_ASSERT_EQUAL_UINT64(kProbe1, *view.usedRom);
+    TEST_ASSERT_TRUE(view.config == Config::NotConfigured);
+    // Full registration, an unregistered identity in use.
+    source = baseSource();
+    source.stored.productCount = 4U;
+    source.stored.products[1] = {kProbe2, 0.0};
+    source.stored.products[2] = {kProbe3, 0.0};
+    source.stored.products[3] = {kProbe4, 0.0};
+    view = classifySensorEntry(source, kAddRef, kSpareProduct);
+    TEST_ASSERT_EQUAL_UINT64(kSpareProduct, *view.usedRom);
+    // The same identity is a mismatch on the registered probes' entries.
+    TEST_ASSERT_TRUE(
+        classifySensorEntry(source, kProductRef, kSpareProduct).used ==
+        Used::Differs);
 }
 
 void test_entries_follow_the_record_and_capacity() {
     auto source = baseSource();
-    // air, heatsink, one product, add entry.
-    TEST_ASSERT_EQUAL_UINT32(4U, sensorEntryCount(source));
+    // air, heatsink, one product, product bus overview, two detected ROMs.
+    TEST_ASSERT_EQUAL_UINT32(6U, sensorEntryCount(source));
     TEST_ASSERT_TRUE(sensorEntryAt(source, 0U).kind == Kind::ChamberAir);
     TEST_ASSERT_TRUE(sensorEntryAt(source, 1U).kind == Kind::Heatsink);
     TEST_ASSERT_TRUE(sensorEntryAt(source, 2U).kind == Kind::Product);
     TEST_ASSERT_EQUAL_UINT8(0U, sensorEntryAt(source, 2U).productIndex);
     TEST_ASSERT_TRUE(sensorEntryAt(source, 3U).kind == Kind::AddProduct);
-    // A full product list has no add entry.
-    source.stored.productCount = 4U;
-    source.stored.products[1] = {kProbe2, 0.0};
-    source.stored.products[2] = {kProbe3, 0.0};
-    source.stored.products[3] = {kProbe4, 0.0};
-    TEST_ASSERT_EQUAL_UINT32(6U, sensorEntryCount(source));
-    // No record: only the two fixed roles, nothing to add.
+    TEST_ASSERT_TRUE(sensorCanAddProduct(source));
+    // No record: both fixed roles, the overview and what is detected.
     source = baseSource();
     source.recordPresent = false;
     source.stored = {};
-    TEST_ASSERT_EQUAL_UINT32(2U, sensorEntryCount(source));
+    TEST_ASSERT_EQUAL_UINT32(2U + 1U + 4U, sensorEntryCount(source));
+    TEST_ASSERT_FALSE(sensorCanAddProduct(source));
+    // An existing but invalid record is read-only (nothing is overwritten).
+    source = baseSource();
+    source.recordValid = false;
+    TEST_ASSERT_FALSE(sensorEntryEditable(source, kAirRef));
+    TEST_ASSERT_FALSE(sensorEntryEditable(source, kProductRef));
 }
-
-// --- Identitaet: gespeichert / enumeriert / verwendet ------------------------
 
 void test_stored_enumerated_and_used_identity_stay_separate() {
     auto source = baseSource();
@@ -417,20 +514,144 @@ void test_diff_compares_by_identity_and_reports_each_kind() {
     TEST_ASSERT_EQUAL_UINT64(kProbe1, diff.changes[0].before.rom);
 }
 
-void test_remove_product_probe_pure_function() {
-    const auto source = record(2U);
-    const auto removed = removeProductProbe(source, kProbe1);
-    TEST_ASSERT_TRUE(removed.has_value());
-    TEST_ASSERT_EQUAL_UINT32(1U, removed->productProbes.size());
-    TEST_ASSERT_EQUAL_UINT64(kProbe2, removed->productProbes[0].rom);
-    TEST_ASSERT_TRUE(validateSensorCommissioning(*removed) ==
-                     SensorCommissioningStatus::Success);
-    // Unknown ROM and the fixed roles are not removable.
-    TEST_ASSERT_FALSE(removeProductProbe(source, kSpareProduct).has_value());
-    TEST_ASSERT_FALSE(removeProductProbe(source, kAir).has_value());
-    TEST_ASSERT_FALSE(removeProductProbe(source, kHeat).has_value());
-    // The input is not touched.
-    TEST_ASSERT_EQUAL_UINT32(2U, source.productProbes.size());
+// --- Zulaessiges Aenderungsdelta (Application-Grenze, rein) -----------------
+
+void test_delta_allows_only_observed_identities_and_one_changed_entry() {
+    using Verdict = FermentationUiSensorDeltaVerdict;
+    const auto source = baseSource();
+    const auto fromStored = [&] { return source.stored; };
+    // Unchanged: allowed (also with every stored identity absent from the
+    // bus: unchanged registered identities stay without current presence).
+    TEST_ASSERT_TRUE(verifySensorDelta(source, fromStored()) ==
+                     Verdict::Allowed);
+    auto absent = source;
+    absent.expectedRomBus = bus(Ds18b20DriverResult::Timeout, {});
+    absent.singleDeviceBus = {};
+    auto offsetOnly = fromStored();
+    offsetOnly.heatsink.offsetCelsius = 2.0;
+    offsetOnly.heatsink.offsetEdited = true;
+    TEST_ASSERT_TRUE(verifySensorDelta(absent, offsetOnly) == Verdict::Allowed);
+    // Removal needs no observation.
+    auto removal = fromStored();
+    removal.productCount = 0U;
+    TEST_ASSERT_TRUE(verifySensorDelta(absent, removal) == Verdict::Allowed);
+    // A new fixed ROM from the bus of the fixed ROMs: allowed with offset 0.
+    auto rom = fromStored();
+    rom.chamberAir = {kSpareAir, 0.0, false};
+    TEST_ASSERT_TRUE(verifySensorDelta(source, rom) == Verdict::Allowed);
+    // Never seen: not observed.
+    rom.chamberAir = {kProbe2, 0.0, false};
+    TEST_ASSERT_TRUE(verifySensorDelta(source, rom) == Verdict::NotObserved);
+    // Seen on the wrong bus (a product-bus ROM for a fixed role).
+    rom.chamberAir = {kSpareProduct, 0.0, false};
+    TEST_ASSERT_TRUE(verifySensorDelta(source, rom) == Verdict::NotObserved);
+    // The right bus, but not reliable (error, overflow, initial state).
+    rom.chamberAir = {kSpareAir, 0.0, false};
+    for (const auto& unreliable :
+         {bus(Ds18b20DriverResult::Timeout, {}),
+          bus(Ds18b20DriverResult::Ok, {kAir, kHeat, kSpareAir, 1U}, true),
+          FermentationUiSensorBusView{}}) {
+        auto s = source;
+        s.expectedRomBus = unreliable;
+        TEST_ASSERT_TRUE(verifySensorDelta(s, rom) == Verdict::NotObserved);
+    }
+    // A new registered probe: observed on the (single) product bus only.
+    auto added = fromStored();
+    added.products[1] = {kSpareProduct, 0.0, false};
+    added.productCount = 2U;
+    TEST_ASSERT_TRUE(verifySensorDelta(source, added) == Verdict::Allowed);
+    auto wrongBus = source;
+    wrongBus.singleDeviceBus = bus(Ds18b20DriverResult::Ok, {kProbe2});
+    TEST_ASSERT_TRUE(verifySensorDelta(wrongBus, added) ==
+                     Verdict::NotObserved);
+    auto twoDevices = source;
+    twoDevices.singleDeviceBus =
+        bus(Ds18b20DriverResult::Ok, {kSpareProduct, kProbe2});
+    TEST_ASSERT_TRUE(verifySensorDelta(twoDevices, added) ==
+                     Verdict::NotObserved);
+    // Scope: more than one changed entry, or a changed entry plus a removal.
+    auto two = fromStored();
+    two.chamberAir.offsetCelsius = 1.0;
+    two.heatsink.offsetCelsius = 1.0;
+    TEST_ASSERT_TRUE(verifySensorDelta(source, two) == Verdict::NotAllowed);
+    auto mixed = added;
+    mixed.chamberAir.offsetCelsius = 1.0;
+    TEST_ASSERT_TRUE(verifySensorDelta(source, mixed) == Verdict::NotAllowed);
+    auto replaced = fromStored();
+    replaced.products[0] = {kSpareProduct, 0.0, false};
+    TEST_ASSERT_TRUE(verifySensorDelta(source, replaced) ==
+                     Verdict::NotAllowed);
+    // Fixed roles stay.
+    auto missing = fromStored();
+    missing.hasHeatsink = false;
+    TEST_ASSERT_TRUE(verifySensorDelta(source, missing) == Verdict::NotAllowed);
+}
+
+void test_delta_never_carries_an_old_offset_to_a_new_identity() {
+    using Verdict = FermentationUiSensorDeltaVerdict;
+    const auto source = baseSource();
+    auto candidate = source.stored;
+    // A new ROM that still carries the old 0.5 C without an explicit edit.
+    candidate.chamberAir = {kSpareAir, 0.5, false};
+    TEST_ASSERT_TRUE(verifySensorDelta(source, candidate) ==
+                     Verdict::NotAllowed);
+    // The same value after an explicit offset edit is a new, separate intent.
+    candidate.chamberAir.offsetEdited = true;
+    TEST_ASSERT_TRUE(verifySensorDelta(source, candidate) == Verdict::Allowed);
+    // The UI contract produces exactly that distinction.
+    auto ref = kAirRef;
+    FermentationUiSensorCandidate built;
+    TEST_ASSERT_TRUE(beginSensorCandidate(source, ref, built));
+    TEST_ASSERT_TRUE(setSensorCandidateRom(source, ref, built, kSpareAir));
+    TEST_ASSERT_EQUAL_DOUBLE(0.0, built.chamberAir.offsetCelsius);
+    TEST_ASSERT_FALSE(built.chamberAir.offsetEdited);
+    TEST_ASSERT_TRUE(verifySensorDelta(source, built) == Verdict::Allowed);
+    TEST_ASSERT_TRUE(setSensorCandidateOffset(ref, built, 1.5));
+    TEST_ASSERT_TRUE(built.chamberAir.offsetEdited);
+    TEST_ASSERT_TRUE(verifySensorDelta(source, built) == Verdict::Allowed);
+    // Back to the stored ROM: its own stored offset, not an edit.
+    TEST_ASSERT_TRUE(setSensorCandidateRom(source, ref, built, kAir));
+    TEST_ASSERT_EQUAL_DOUBLE(0.5, built.chamberAir.offsetCelsius);
+    TEST_ASSERT_FALSE(built.chamberAir.offsetEdited);
+    // A newly added probe follows the same rule.
+    auto added = source.stored;
+    added.products[1] = {kSpareProduct, 0.25, false};
+    added.productCount = 2U;
+    TEST_ASSERT_TRUE(verifySensorDelta(source, added) == Verdict::NotAllowed);
+    added.products[1].offsetEdited = true;
+    TEST_ASSERT_TRUE(verifySensorDelta(source, added) == Verdict::Allowed);
+}
+
+void test_delta_for_the_first_assignment_and_unrepairable_records() {
+    using Verdict = FermentationUiSensorDeltaVerdict;
+    auto source = baseSource();
+    source.recordPresent = false;
+    source.stored = {};
+    FermentationUiSensorCandidate bind;
+    bind.hasChamberAir = bind.hasHeatsink = true;
+    bind.chamberAir = {kAir, 0.0, false};
+    bind.heatsink = {kHeat, 0.0, false};
+    TEST_ASSERT_TRUE(verifySensorDelta(source, bind) == Verdict::Allowed);
+    // A ROM not observed on the bus of the fixed ROMs.
+    bind.heatsink = {kProbe2, 0.0, false};
+    TEST_ASSERT_TRUE(verifySensorDelta(source, bind) == Verdict::NotObserved);
+    // No product probes and no carried offset in a first assignment.
+    bind.heatsink = {kHeat, 0.0, false};
+    bind.productCount = 1U;
+    bind.products[0] = {kSpareProduct, 0.0, false};
+    TEST_ASSERT_TRUE(verifySensorDelta(source, bind) == Verdict::NotAllowed);
+    bind.productCount = 0U;
+    bind.heatsink.offsetCelsius = 1.0;
+    TEST_ASSERT_TRUE(verifySensorDelta(source, bind) == Verdict::NotAllowed);
+    // An existing invalid record is not overwritten.
+    auto invalid = baseSource();
+    invalid.recordValid = false;
+    TEST_ASSERT_TRUE(verifySensorDelta(invalid, invalid.stored) ==
+                     Verdict::NotAllowed);
+    auto unreadable = baseSource();
+    unreadable.configurationReadable = false;
+    TEST_ASSERT_TRUE(verifySensorDelta(unreadable, unreadable.stored) ==
+                     Verdict::NotAllowed);
 }
 
 // --- Workspace: Seite, Bearbeitungsablauf, Sitzungsbindung -------------------
@@ -503,15 +724,166 @@ void test_first_assignment_carries_both_fixed_roles_with_a_rom_row_each() {
     TEST_ASSERT_EQUAL_DOUBLE(0.0, candidate.heatsink.offsetCelsius);
     const auto diff = diffSensorCandidate(source.stored, candidate);
     TEST_ASSERT_EQUAL_UINT8(2U, diff.count);
-    // An invalid stored record is repaired the same way, never extended.
+    // An existing but invalid record is never reassigned: a reassignment would
+    // silently delete the registered probes, so it stays read-only.
     auto invalid = baseSource();
     invalid.recordValid = false;
-    auto repairRef = kHeatRef;
-    FermentationUiSensorCandidate repair;
-    TEST_ASSERT_TRUE(beginSensorCandidate(invalid, repairRef, repair));
-    TEST_ASSERT_TRUE(repairRef.bind);
-    TEST_ASSERT_EQUAL_UINT8(0U, repair.productCount);
-    TEST_ASSERT_EQUAL_UINT64(0U, repair.chamberAir.rom);
+    for (const auto entryRef : {kAirRef, kHeatRef, kProductRef}) {
+        auto attempt = entryRef;
+        FermentationUiSensorCandidate untouched;
+        TEST_ASSERT_FALSE(beginSensorCandidate(invalid, attempt, untouched));
+    }
+}
+
+// --- Entfernen, Navigation, Ergebnis ----------------------------------------
+
+FermentationUiSensorSource twoProbeSource() {
+    auto source = baseSource();
+    source.stored.productCount = 2U;
+    source.stored.products[1] = {kProbe2, 0.25};
+    source.singleDeviceBus = bus(Ds18b20DriverResult::Ok, {kProbe1});
+    return source;
+}
+
+void test_removal_is_bound_to_the_chosen_identity_and_back_drops_it() {
+    const auto snapshot = snapshotFor(twoProbeSource());
+    // Entry 2 = probe 1, entry 3 = probe 2.
+    FermentationTouchWorkspace workspace;
+    workspace.setPage(FermentationUiPage::SensorList);
+    TEST_ASSERT_TRUE(beginEdit(workspace, snapshot, 2U).navigated);
+    TEST_ASSERT_TRUE(workspace.press(snapshot, cell(1U)).navigated);  // remove
+    TEST_ASSERT_TRUE(workspace.page() == FermentationUiPage::SensorPreview);
+    auto view = workspace.view(snapshot);
+    // The candidate lost probe 1 only; probe 2 moved to the first position.
+    TEST_ASSERT_EQUAL_UINT8(1U, view.sensors->candidate.productCount);
+    TEST_ASSERT_EQUAL_UINT64(kProbe2, view.sensors->candidate.products[0].rom);
+    TEST_ASSERT_EQUAL_UINT8(1U, view.sensors->changeCount);
+    // Back cannot return to an edit page with shifted indices: the candidate
+    // is dropped and the list is shown.
+    TEST_ASSERT_TRUE(workspace.press(snapshot, slot(0U)).navigated);
+    TEST_ASSERT_TRUE(workspace.page() == FermentationUiPage::SensorList);
+    TEST_ASSERT_FALSE(workspace.hasSensorCandidate());
+    // A new action starts from the stored record: probe 2 is still there and
+    // is the one edited/removed now.
+    TEST_ASSERT_TRUE(beginEdit(workspace, snapshot, 3U).navigated);
+    TEST_ASSERT_TRUE(workspace.press(snapshot, cell(1U)).navigated);
+    view = workspace.view(snapshot);
+    TEST_ASSERT_EQUAL_UINT8(1U, view.sensors->candidate.productCount);
+    TEST_ASSERT_EQUAL_UINT64(kProbe1, view.sensors->candidate.products[0].rom);
+    const auto press = workspace.press(snapshot, slot(3U));
+    TEST_ASSERT_TRUE(press.applySensorCommissioning.has_value());
+    TEST_ASSERT_EQUAL_UINT64(
+        kProbe1, press.applySensorCommissioning->candidate.products[0].rom);
+    // Cancel from the preview drops it as well, without a command.
+    FermentationTouchWorkspace again;
+    again.setPage(FermentationUiPage::SensorList);
+    TEST_ASSERT_TRUE(beginEdit(again, snapshot, 2U).navigated);
+    TEST_ASSERT_TRUE(again.press(snapshot, cell(1U)).navigated);
+    TEST_ASSERT_TRUE(again.press(snapshot, slot(1U)).navigated);
+    TEST_ASSERT_FALSE(again.hasSensorCandidate());
+    TEST_ASSERT_TRUE(again.page() == FermentationUiPage::SensorList);
+}
+
+void test_leaving_the_edit_flow_drops_candidate_keypad_and_back_targets() {
+    const auto snapshot = snapshotFor(baseSource());
+    const device_platform::DeviceUiTarget header{
+        device_platform::DeviceUiTargetKind::HeaderLanguage, 0U, 0U, 0U};
+    for (const int stage : {0, 1, 2}) {
+        FermentationTouchWorkspace workspace;
+        workspace.setPage(FermentationUiPage::SensorList);
+        TEST_ASSERT_TRUE(beginEdit(workspace, snapshot, 0U).navigated);
+        if (stage == 1) {
+            TEST_ASSERT_TRUE(workspace.press(snapshot, cell(0U)).navigated);
+            TEST_ASSERT_TRUE(workspace.press(snapshot, slot(2U)).navigated);
+            TEST_ASSERT_TRUE(workspace.page() ==
+                             FermentationUiPage::SensorPreview);
+        } else if (stage == 2) {
+            TEST_ASSERT_TRUE(workspace.press(snapshot, cell(1U)).navigated);
+            TEST_ASSERT_TRUE(workspace.page() == FermentationUiPage::ValueEdit);
+        }
+        TEST_ASSERT_TRUE(workspace.hasSensorCandidate());
+        // Header navigation away from the flow.
+        TEST_ASSERT_TRUE(workspace.press(snapshot, header).navigated);
+        TEST_ASSERT_TRUE(workspace.page() ==
+                         FermentationUiPage::HeaderLanguage);
+        TEST_ASSERT_FALSE(workspace.hasSensorCandidate());
+        // The keypad context is gone and no back step leads into the flow.
+        TEST_ASSERT_TRUE(workspace.press(snapshot, slot(0U)).navigated);
+        TEST_ASSERT_TRUE(workspace.page() == FermentationUiPage::SensorList);
+        TEST_ASSERT_FALSE(workspace.hasSensorCandidate());
+        TEST_ASSERT_TRUE(workspace.view(snapshot).sensors.has_value());
+        // A fresh edit starts clean (no stale keypad target).
+        TEST_ASSERT_TRUE(workspace.press(snapshot, slot(3U)).navigated);
+        TEST_ASSERT_TRUE(workspace.page() == FermentationUiPage::SensorEdit);
+        TEST_ASSERT_FALSE(workspace.view(snapshot).sensors->changed);
+    }
+}
+
+void test_a_result_is_shown_once_and_then_the_blocking_reason_returns() {
+    auto source = baseSource();
+    const auto snapshot = snapshotFor(source, false);  // locked service
+    FermentationTouchWorkspace workspace;
+    workspace.setPage(FermentationUiPage::SensorList);
+    // A candidate opened while released, then the session is lost.
+    const auto open = snapshotFor(source, true);
+    TEST_ASSERT_TRUE(beginEdit(workspace, open, 0U).navigated);
+    workspace.reconcileSensorSession(snapshot);
+    auto view = workspace.view(snapshot);
+    TEST_ASSERT_TRUE(view.sensors->outcome ==
+                     FermentationUiSensorOutcome::Discarded);
+    // Both the verdict and the standing reason exist for the renderer; the
+    // verdict is shown first.
+    TEST_ASSERT_TRUE(view.blockedReason.has_value());
+    // Any further press ends the transient result.
+    static_cast<void>(workspace.press(snapshot, slot(1U)));
+    view = workspace.view(snapshot);
+    TEST_ASSERT_TRUE(view.sensors->outcome ==
+                     FermentationUiSensorOutcome::None);
+    TEST_ASSERT_TRUE(view.blockedReason.has_value());
+}
+
+void test_invalid_record_and_detected_entries_are_read_only() {
+    auto source = baseSource();
+    source.recordValid = false;
+    auto snapshot = snapshotFor(source);
+    FermentationTouchWorkspace workspace;
+    workspace.setPage(FermentationUiPage::SensorList);
+    auto view = workspace.view(snapshot);
+    TEST_ASSERT_FALSE(view.bottomSlots[3].enabled);
+    TEST_ASSERT_TRUE(view.blockedReason ==
+                     std::optional<device_platform::TextKey>{
+                         fermentationTextKey("sensor-blocked-record")});
+    // A detected (unassigned) entry is read-only even when editing is free.
+    snapshot = snapshotFor(baseSource());
+    FermentationTouchWorkspace detected;
+    detected.setPage(FermentationUiPage::SensorList);
+    const auto last = sensorEntryCount(snapshot.sensors) - 1U;
+    for (std::size_t line = 0U;
+         line < last * kFermentationUiSensorLinesPerEntry; ++line) {
+        TEST_ASSERT_TRUE(detected.press(snapshot, slot(2U)).navigated);
+    }
+    TEST_ASSERT_TRUE(sensorEntryAt(snapshot.sensors, last).kind ==
+                     Kind::Detected);
+    TEST_ASSERT_FALSE(detected.view(snapshot).bottomSlots[3].enabled);
+    TEST_ASSERT_FALSE(detected.press(snapshot, slot(3U)).navigated);
+    TEST_ASSERT_FALSE(detected.hasSensorCandidate());
+}
+
+void test_the_first_assignment_preview_lists_both_changes() {
+    auto source = baseSource();
+    source.recordPresent = false;
+    source.stored = {};
+    const auto snapshot = snapshotFor(source);
+    FermentationTouchWorkspace workspace;
+    workspace.setPage(FermentationUiPage::SensorList);
+    TEST_ASSERT_TRUE(beginEdit(workspace, snapshot, 0U).navigated);
+    TEST_ASSERT_TRUE(workspace.press(snapshot, cell(0U)).navigated);
+    TEST_ASSERT_TRUE(workspace.press(snapshot, cell(1U)).navigated);
+    TEST_ASSERT_TRUE(workspace.press(snapshot, slot(2U)).navigated);
+    const auto view = workspace.view(snapshot);
+    TEST_ASSERT_TRUE(workspace.page() == FermentationUiPage::SensorPreview);
+    TEST_ASSERT_EQUAL_UINT8(2U, view.sensors->changeCount);
+    TEST_ASSERT_TRUE(view.bottomSlots[3].enabled);
 }
 
 void test_service_page_opens_the_read_view_without_a_pin() {
@@ -526,9 +898,10 @@ void test_service_page_opens_the_read_view_without_a_pin() {
     TEST_ASSERT_TRUE(workspace.page() == FermentationUiPage::SensorList);
     const auto list = workspace.view(snapshot);
     TEST_ASSERT_TRUE(list.sensors.has_value());
-    // Four entries of four lines each, one line moves at a time.
-    TEST_ASSERT_EQUAL_UINT32(4U * kFermentationUiSensorLinesPerEntry,
-                             list.pager.itemCount);
+    // Every entry has its own lines; one line moves at a time.
+    TEST_ASSERT_EQUAL_UINT32(
+        sensorEntryCount(source) * kFermentationUiSensorLinesPerEntry,
+        list.pager.itemCount);
     // Locked service: edit is visible, disabled, and names the reason.
     TEST_ASSERT_TRUE(list.slotActions[3] ==
                      FermentationUiWorkspaceSlotAction::SensorEditBegin);
@@ -902,6 +1275,9 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(
         test_state_matrix_distinguishes_every_missing_unassigned_and_invalid_case);
+    RUN_TEST(
+        test_unassigned_detected_roms_are_identifiable_in_every_record_state);
+    RUN_TEST(test_used_identity_stays_visible_without_a_record_or_a_free_slot);
     RUN_TEST(test_entries_follow_the_record_and_capacity);
     RUN_TEST(test_stored_enumerated_and_used_identity_stay_separate);
     RUN_TEST(test_product_entries_never_take_over_another_probes_identity);
@@ -912,7 +1288,6 @@ int main() {
     RUN_TEST(test_added_product_gets_offset_zero_and_respects_the_capacity);
     RUN_TEST(test_rom_choices_exclude_other_roles_and_unreliable_buses);
     RUN_TEST(test_diff_compares_by_identity_and_reports_each_kind);
-    RUN_TEST(test_remove_product_probe_pure_function);
     RUN_TEST(
         test_first_assignment_carries_both_fixed_roles_with_a_rom_row_each);
     RUN_TEST(test_service_page_opens_the_read_view_without_a_pin);
@@ -932,5 +1307,14 @@ int main() {
     RUN_TEST(test_remove_and_add_flows_lead_to_the_preview);
     RUN_TEST(
         test_duplicate_assignment_is_not_offered_and_a_forced_one_is_invalid);
+    RUN_TEST(test_delta_allows_only_observed_identities_and_one_changed_entry);
+    RUN_TEST(test_delta_never_carries_an_old_offset_to_a_new_identity);
+    RUN_TEST(test_delta_for_the_first_assignment_and_unrepairable_records);
+    RUN_TEST(test_removal_is_bound_to_the_chosen_identity_and_back_drops_it);
+    RUN_TEST(
+        test_leaving_the_edit_flow_drops_candidate_keypad_and_back_targets);
+    RUN_TEST(test_a_result_is_shown_once_and_then_the_blocking_reason_returns);
+    RUN_TEST(test_invalid_record_and_detected_entries_are_read_only);
+    RUN_TEST(test_the_first_assignment_preview_lists_both_changes);
     return UNITY_END();
 }

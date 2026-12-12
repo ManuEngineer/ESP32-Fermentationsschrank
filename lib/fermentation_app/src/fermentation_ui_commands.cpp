@@ -445,6 +445,15 @@ FermentationUiCommandBridge::applySensorCommissioning(
                 Category::Unavailable,
                 FermentationUiDetailStatus::SensorWriteNotAuthorized,
                 FermentationUiCommandPhase::DecisionOnly);
+        case LocalSensorCommissioningGate::IdentityNotObserved:
+            return makeResult(
+                Category::Rejected,
+                FermentationUiDetailStatus::SensorIdentityNotObserved,
+                FermentationUiCommandPhase::DecisionOnly);
+        case LocalSensorCommissioningGate::DeltaNotAllowed:
+            return makeResult(Category::Rejected,
+                              FermentationUiDetailStatus::SensorDeltaNotAllowed,
+                              FermentationUiCommandPhase::DecisionOnly);
         case LocalSensorCommissioningGate::Passed:
             break;
     }

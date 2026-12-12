@@ -242,7 +242,7 @@ namespace {
 
 // Immutable firmware texts: constexpr tables of string-literal views, so they
 // stay in read-only flash and are never copied into the heap.
-constexpr std::size_t kTextCount = 280U;
+constexpr std::size_t kTextCount = 290U;
 using device_platform::TextTranslation;
 
 constexpr std::array<TextTranslation, kTextCount> kEnglishTexts{{
@@ -496,8 +496,8 @@ constexpr std::array<TextTranslation, kTextCount> kEnglishTexts{{
     {"sensor-state-bus-unreachable", "bus not reachable"},
     {"sensor-state-not-connected", "not connected"},
     {"sensor-state-conflict", "bus conflict / too many devices"},
-    {"sensor-state-not-detected", "assigned, ROM not detected"},
-    {"sensor-state-detected", "assigned, ROM detected"},
+    {"sensor-state-not-detected", "ROM not detected on bus"},
+    {"sensor-state-detected", "ROM detected on bus"},
     {"sensor-stored", "Stored: "},
     {"sensor-used", "Used: "},
     {"sensor-used-none", "no sample yet"},
@@ -529,6 +529,16 @@ constexpr std::array<TextTranslation, kTextCount> kEnglishTexts{{
     {"sensor-change-offset", "Offset changed"},
     {"sensor-change-added", "Probe added"},
     {"sensor-change-removed", "Probe removed"},
+    {"sensor-assigned", "assigned"},
+    {"sensor-bus", "Bus: "},
+    {"sensor-bus-observed", "observed, nothing assigned to compare"},
+    {"sensor-product-bus", "Product probes (bus)"},
+    {"sensor-detected-unassigned", "Detected, unassigned"},
+    {"sensor-bus-fixed", "fixed-ROM bus"},
+    {"sensor-bus-single", "single bus"},
+    {"sensor-detected-hint", "choose it when editing a role"},
+    {"sensor-result-observed", "Rejected: ROM not observed on its bus"},
+    {"sensor-result-delta", "Rejected: change not permitted"},
 }};
 
 constexpr std::array<TextTranslation, kTextCount> kGermanTexts{{
@@ -782,8 +792,8 @@ constexpr std::array<TextTranslation, kTextCount> kGermanTexts{{
     {"sensor-state-bus-unreachable", "Bus nicht erreichbar"},
     {"sensor-state-not-connected", "nicht angeschlossen"},
     {"sensor-state-conflict", "Buskonflikt / zu viele ROMs"},
-    {"sensor-state-not-detected", "zugeordnet, ROM nicht erkannt"},
-    {"sensor-state-detected", "zugeordnet, ROM erkannt"},
+    {"sensor-state-not-detected", "ROM nicht am Bus erkannt"},
+    {"sensor-state-detected", "ROM am Bus erkannt"},
     {"sensor-stored", "Gespeichert: "},
     {"sensor-used", "Verwendet: "},
     {"sensor-used-none", "noch keine Probe"},
@@ -815,6 +825,16 @@ constexpr std::array<TextTranslation, kTextCount> kGermanTexts{{
     {"sensor-change-offset", "Offset geaendert"},
     {"sensor-change-added", "Fuehler hinzugefuegt"},
     {"sensor-change-removed", "Fuehler entfernt"},
+    {"sensor-assigned", "zugeordnet"},
+    {"sensor-bus", "Bus: "},
+    {"sensor-bus-observed", "beobachtet, keine Zuordnung zum Vergleich"},
+    {"sensor-product-bus", "Produktfuehler (Bus)"},
+    {"sensor-detected-unassigned", "Erkannt, nicht zugeordnet"},
+    {"sensor-bus-fixed", "Bus der festen ROMs"},
+    {"sensor-bus-single", "Einzelbus"},
+    {"sensor-detected-hint", "beim Bearbeiten einer Rolle waehlbar"},
+    {"sensor-result-observed", "Abgelehnt: ROM am Bus nicht beobachtet"},
+    {"sensor-result-delta", "Abgelehnt: Aenderung nicht zulaessig"},
 }};
 
 constexpr std::array<TextTranslation, kTextCount> kSpanishTexts{{
@@ -1069,8 +1089,8 @@ constexpr std::array<TextTranslation, kTextCount> kSpanishTexts{{
     {"sensor-state-bus-unreachable", "bus inaccesible"},
     {"sensor-state-not-connected", "no conectado"},
     {"sensor-state-conflict", "conflicto de bus"},
-    {"sensor-state-not-detected", "asignado, ROM no detectado"},
-    {"sensor-state-detected", "asignado, ROM detectado"},
+    {"sensor-state-not-detected", "ROM no detectado en bus"},
+    {"sensor-state-detected", "ROM detectado en bus"},
     {"sensor-stored", "Guardado: "},
     {"sensor-used", "Usado: "},
     {"sensor-used-none", "sin muestra"},
@@ -1102,6 +1122,16 @@ constexpr std::array<TextTranslation, kTextCount> kSpanishTexts{{
     {"sensor-change-offset", "Offset cambiado"},
     {"sensor-change-added", "Sonda anadida"},
     {"sensor-change-removed", "Sonda quitada"},
+    {"sensor-assigned", "asignado"},
+    {"sensor-bus", "Bus: "},
+    {"sensor-bus-observed", "observado, sin asignacion que comparar"},
+    {"sensor-product-bus", "Sondas de producto (bus)"},
+    {"sensor-detected-unassigned", "Detectado, sin asignar"},
+    {"sensor-bus-fixed", "bus de ROM fijos"},
+    {"sensor-bus-single", "bus unico"},
+    {"sensor-detected-hint", "elegible al editar un rol"},
+    {"sensor-result-observed", "Rechazado: ROM no observado en bus"},
+    {"sensor-result-delta", "Rechazado: cambio no permitido"},
 }};
 
 }  // namespace

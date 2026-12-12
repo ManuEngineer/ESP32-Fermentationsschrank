@@ -449,6 +449,10 @@ enum class FermentationUiSensorOutcome : std::uint8_t {
     ServiceLocked,
     SessionChanged,
     WriteNotAuthorized,
+    // A new identity was not reliably observed on its bus at confirmation.
+    IdentityNotObserved,
+    // The change exceeded the permitted delta against the stored record.
+    DeltaNotAllowed,
     Failed,
     // The candidate was dropped without any configuration access (session
     // ended or replaced, state or revision changed).
@@ -465,6 +469,9 @@ struct FermentationUiSensorPageView {
     FermentationUiSensorRomChoices choices;
     bool candidateValid{false};
     bool changed{false};
+    // Number of changed entries of the candidate against the stored record;
+    // the preview shows all of them (at most the three rows of the page).
+    std::uint8_t changeCount{0U};
     FermentationUiSensorOutcome outcome{FermentationUiSensorOutcome::None};
 };
 
@@ -704,6 +711,10 @@ class FermentationTouchWorkspace {
                               FermentationUiManualDraftSlot slot) const;
     void commitValueEdit();
     void discardSensorCandidate() noexcept;
+    // Removes the sensor edit/preview pages (and the offset keypad opened from
+    // them) from the page stack after the flow was left by other navigation.
+    void eraseSensorFlowPages() noexcept;
+    [[nodiscard]] bool inSensorEditFlow() const noexcept;
     void returnToSensorList() noexcept;
     [[nodiscard]] FermentationUiSensorPageView makeSensorPageView(
         const FermentationUiSnapshot& snapshot) const;
@@ -793,6 +804,9 @@ class FermentationTouchWorkspace {
         FermentationUiSensorOutcome::None};
     // The numeric edit page edits the offset of the open sensor entry.
     bool valueEditSensorOffset_{false};
+    // The open candidate is a removal: going back from its preview cannot
+    // return to an edit page whose entry index shifted, it drops the candidate.
+    bool sensorRemoval_{false};
     bool programEditDirty_{false};
     std::uint32_t renderRevision_{0U};
 };

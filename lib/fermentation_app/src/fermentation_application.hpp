@@ -702,7 +702,9 @@ class FermentationApplication {
     applySensorCommissioningUnlocked(
         const std::optional<SensorCommissioningRecord>& record,
         const std::optional<ServiceConfigurationRevision>& expectedRevision,
-        const ChangeOrigin& origin);
+        const ChangeOrigin& origin,
+        const FermentationUiSensorCandidate* localDelta = nullptr,
+        LocalSensorCommissioningGate* gate = nullptr);
     // Variant A of the factory reset is bound to the lease it began under.
     [[nodiscard]] bool pinProtectedFlowPendingUnlocked() const noexcept;
     void cancelPinProtectedFlowUnlocked() noexcept;

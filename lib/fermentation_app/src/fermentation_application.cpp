@@ -251,6 +251,28 @@ FermentationUiSensorBusView makeSensorBusView(
     return view;
 }
 
+void fillSensorStored(
+    FermentationUiSensorSource& source,
+    const std::optional<SensorCommissioningRecord>& stored) noexcept {
+    if (!stored.has_value()) return;
+    source.recordPresent = true;
+    source.recordValid = validateSensorCommissioning(*stored) ==
+                         SensorCommissioningStatus::Success;
+    const auto view = sensorCandidateFromRecord(*stored);
+    source.recordFits = view.fits;
+    source.stored = view.candidate;
+}
+
+void fillSensorBuses(
+    FermentationUiSensorSource& source, bool reported,
+    const device_platform::Ds18b20EnumerationReport& report) noexcept {
+    if (!reported) return;
+    source.bindingValid = report.bindingValid;
+    source.expectedRomBus = makeSensorBusView(report.expectedRomBus);
+    source.singleDeviceBus = makeSensorBusView(report.singleDeviceBus);
+    source.singleDeviceLastSeen = report.singleDeviceLastSeen;
+}
+
 }  // namespace
 
 template <typename Request>
@@ -1351,8 +1373,15 @@ FermentationApplication::applyLocalSensorCommissioning(
             ConfigurationCommitStatus::ConfigurationValidationFailure;
         return result;
     }
+    // The permitted delta against the stored record of the same revision and
+    // the bus observation are checked inside, after the revision check and
+    // before any configuration write.
+    LocalSensorCommissioningGate deltaGate =
+        LocalSensorCommissioningGate::Passed;
     const auto changed = applySensorCommissioningUnlocked(
-        record, expectedRevision, {ChangeOriginKind::LocalDisplay, 2U});
+        record, expectedRevision, {ChangeOriginKind::LocalDisplay, 2U},
+        &candidate, &deltaGate);
+    result.gate = deltaGate;
     result.preview = changed.preview;
     result.commit = changed.commit;
     return result;
@@ -1375,7 +1404,8 @@ ApplicationConfigurationChangeResult
 FermentationApplication::applySensorCommissioningUnlocked(
     const std::optional<SensorCommissioningRecord>& record,
     const std::optional<ServiceConfigurationRevision>& expectedRevision,
-    const ChangeOrigin& origin) {
+    const ChangeOrigin& origin, const FermentationUiSensorCandidate* localDelta,
+    LocalSensorCommissioningGate* gate) {
     using Preview = ConfigurationPreviewStatus;
     using Commit = ConfigurationCommitStatus;
     // Without the run state "no active run" cannot be proven and without a
@@ -1412,6 +1442,35 @@ FermentationApplication::applySensorCommissioningUnlocked(
                     Commit::ConfigurationConflictFailure};
         }
         userRevision = runtime.lease.get().userConfigurationRevision();
+        if (localDelta != nullptr) {
+            // Local touch entry: the change against the stored record of this
+            // very revision and the current bus observation, under the
+            // Application gate (the UI preview is not trusted).
+            FermentationUiSensorSource current;
+            current.configurationReadable = true;
+            fillSensorStored(
+                current,
+                runtime.lease.get().serviceConfiguration().sensorCommissioning);
+            fillSensorBuses(current, sensorEnumerationReported_,
+                            sensorEnumeration_);
+            switch (verifySensorDelta(current, *localDelta)) {
+                case FermentationUiSensorDeltaVerdict::Allowed:
+                    break;
+                case FermentationUiSensorDeltaVerdict::NotObserved:
+                    if (gate != nullptr) {
+                        *gate =
+                            LocalSensorCommissioningGate::IdentityNotObserved;
+                    }
+                    return {Preview::NotAllowed,
+                            Commit::ConfigurationValidationFailure};
+                case FermentationUiSensorDeltaVerdict::NotAllowed:
+                    if (gate != nullptr) {
+                        *gate = LocalSensorCommissioningGate::DeltaNotAllowed;
+                    }
+                    return {Preview::NotAllowed,
+                            Commit::ConfigurationValidationFailure};
+            }
+        }
     }
     return commitConfigurationChange(
         *configurationService_, userRevision, origin,
@@ -1833,15 +1892,8 @@ void FermentationApplication::refreshUiSnapshot(
         runtimeRunState_ == nullptr ||
         runtimeRunState_->activeProgramRun.has_value() ||
         runtimeRunState_->activeManualRun.has_value();
-    if (sensorEnumerationReported_) {
-        input.sensors.bindingValid = sensorEnumeration_.bindingValid;
-        input.sensors.expectedRomBus =
-            makeSensorBusView(sensorEnumeration_.expectedRomBus);
-        input.sensors.singleDeviceBus =
-            makeSensorBusView(sensorEnumeration_.singleDeviceBus);
-        input.sensors.singleDeviceLastSeen =
-            sensorEnumeration_.singleDeviceLastSeen;
-    }
+    fillSensorBuses(input.sensors, sensorEnumerationReported_,
+                    sensorEnumeration_);
     if (configurationService_ != nullptr) {
         const auto runtime = configurationService_->acquireRuntime();
         if (runtime.status ==
@@ -1853,17 +1905,9 @@ void FermentationApplication::refreshUiSnapshot(
             input.sensors.configurationReadable = true;
             input.sensors.revision =
                 runtime.lease.get().serviceConfigurationRevision();
-            const auto& stored =
-                runtime.lease.get().serviceConfiguration().sensorCommissioning;
-            if (stored.has_value()) {
-                input.sensors.recordPresent = true;
-                input.sensors.recordValid =
-                    validateSensorCommissioning(*stored) ==
-                    SensorCommissioningStatus::Success;
-                const auto view = sensorCandidateFromRecord(*stored);
-                input.sensors.recordFits = view.fits;
-                input.sensors.stored = view.candidate;
-            }
+            fillSensorStored(
+                input.sensors,
+                runtime.lease.get().serviceConfiguration().sensorCommissioning);
         }
     }
 

@@ -26,13 +26,21 @@ inline constexpr std::size_t kFermentationUiSensorProductCapacity =
     kMaximumKnownProductProbes;
 inline constexpr std::size_t kFermentationUiSensorBusRomCapacity =
     device_platform::kMaxOneWireDevicesPerBus;
-// Anzeigezeilen je Eintrag (Rolle/Zustand, gespeichert, Bus/verwendet,
-// Hinweis).
-inline constexpr std::size_t kFermentationUiSensorLinesPerEntry = 4U;
+// Anzeigezeilen je Eintrag: Rolle und Zuordnungszustand, gespeicherte
+// Zuordnung, Busbeobachtung, verwendete Identitaet, Hinweis.
+inline constexpr std::size_t kFermentationUiSensorLinesPerEntry = 5U;
+// Hoechstens so viele erkannte, nicht zugeordnete ROMs (beide Busse).
+inline constexpr std::size_t kFermentationUiSensorMaxUnassigned =
+    2U * device_platform::kMaxOneWireDevicesPerBus;
 
 struct FermentationUiSensorEntry {
     device_platform::OneWireRom rom{0U};
     double offsetCelsius{0.0};
+    // Der Offset wurde in diesem Kandidaten ausdruecklich bearbeitet. Ein
+    // neues ROM beginnt mit Offset 0 und `false`; nur mit `true` darf ein
+    // neu registriertes ROM einen Offset ungleich 0 tragen (kein stiller
+    // Uebertrag eines Altwerts). Nicht Teil des Vergleichs.
+    bool offsetEdited{false};
 };
 
 [[nodiscard]] inline bool operator==(
@@ -131,8 +139,15 @@ enum class FermentationUiSensorEntryKind : std::uint8_t {
     ChamberAir,
     Heatsink,
     Product,
-    // Hinzufuegen einer registrierten Produktidentitaet (E3-Erweitert).
+    // Uebersicht des Produktbusses; bietet das Hinzufuegen einer registrierten
+    // Produktidentitaet (E3-Erweitert), solange ein Datensatz vorliegt und
+    // Kapazitaet frei ist. Sie ist immer vorhanden, damit die verwendete
+    // Produktidentitaet auch ohne Datensatz oder bei voller Registrierung
+    // sichtbar bleibt.
     AddProduct,
+    // Erkanntes, keiner Rolle zugeordnetes ROM (`productIndex` = Position in
+    // der Liste der nicht zugeordneten ROMs). Nur lesend.
+    Detected,
 };
 
 struct FermentationUiSensorEntryRef {
@@ -153,36 +168,73 @@ struct FermentationUiSensorEntryRef {
     const FermentationUiSensorEntryRef& left,
     const FermentationUiSensorEntryRef& right) noexcept;
 
-// Anzahl und Reihenfolge: Schrankluft, Kuehlkoerper, Produktfuehler,
-// [Hinzufuegen, solange ein Datensatz vorliegt und Kapazitaet frei ist].
+// Erkanntes, keiner gespeicherten Rolle zugeordnetes ROM.
+struct FermentationUiSensorUnassigned {
+    device_platform::OneWireRom rom{0U};
+    // true: am Einzelbus (Produkt), false: am Bus der festen ROMs.
+    bool productBus{false};
+};
+[[nodiscard]] std::size_t sensorUnassignedCount(
+    const FermentationUiSensorSource& source) noexcept;
+[[nodiscard]] FermentationUiSensorUnassigned sensorUnassignedAt(
+    const FermentationUiSensorSource& source, std::size_t index) noexcept;
+
+// Die letzte Enumeration des Busses liegt vor und ist eine echte Beobachtung
+// (nicht der Anfangszustand des Samplers vor dem ersten Zyklus: Presence und
+// Enumeration `Other` ohne ROM sind kein festgestellter Busfehler).
+[[nodiscard]] bool sensorBusObserved(
+    const FermentationUiSensorBusView& bus) noexcept;
+// Die Enumeration ist als Auswahl-/Registrierungsgrundlage verlaesslich:
+// beobachtet, Presence und Enumeration Ok, kein Overflow; am Einzelbus
+// zusaetzlich hoechstens ein Teilnehmer (mehrere Geraete sind dort ein
+// Fehlanschluss, der Sampler liefert dann nie eine Probe).
+[[nodiscard]] bool sensorBusReliable(const FermentationUiSensorBusView& bus,
+                                     bool singleDevice) noexcept;
+
+// Reihenfolge: Schrankluft, Kuehlkoerper, Produktfuehler, Produktbus
+// (Hinzufuegen), nicht zugeordnete erkannte ROMs.
 [[nodiscard]] std::size_t sensorEntryCount(
     const FermentationUiSensorSource& source) noexcept;
+// Das Hinzufuegen ist moeglich (Datensatz gueltig, Kapazitaet frei).
+[[nodiscard]] bool sensorCanAddProduct(
+    const FermentationUiSensorSource& source) noexcept;
+// Der Eintrag kann bearbeitet werden (sonst nur lesend).
+[[nodiscard]] bool sensorEntryEditable(
+    const FermentationUiSensorSource& source,
+    const FermentationUiSensorEntryRef& ref) noexcept;
 [[nodiscard]] FermentationUiSensorEntryRef sensorEntryAt(
     const FermentationUiSensorSource& source, std::size_t index) noexcept;
 
-enum class FermentationUiSensorState : std::uint8_t {
+// Zuordnungszustand (gespeicherte Ebene), unabhaengig von Bus und Nutzung.
+enum class FermentationUiSensorConfig : std::uint8_t {
     // Konfiguration nicht lesbar.
-    ConfigurationUnreadable,
+    Unreadable,
     // Gespeicherter Datensatz ungueltig oder ueber der Kapazitaet.
     RecordInvalid,
     // Keine Zuordnung gespeichert.
     NotConfigured,
-    // Keine Enumeration geliefert.
+    Assigned,
+};
+
+// Busbeobachtung (Enumerationsebene), unabhaengig von Zuordnung und Nutzung.
+enum class FermentationUiSensorState : std::uint8_t {
+    // Keine Enumeration geliefert oder noch keine echte Beobachtung (Sampler
+    // vor dem ersten Zyklus): kein festgestellter Busfehler.
     EnumerationUnavailable,
     // Bus nicht erreichbar (kein Presence/Timeout/Fehler).
     BusUnreachable,
     // Einzelbus ohne Teilnehmer: kein Fehler (Produktfuehler nicht
     // angeschlossen).
     NotConnected,
-    // Mehr als vier Teilnehmer oder unbekanntes zusaetzliches ROM am Bus der
-    // festen ROMs.
+    // Mehr als vier Teilnehmer, unbekanntes zusaetzliches ROM am Bus der
+    // festen ROMs oder mehr als ein Teilnehmer am Einzelbus.
     ConflictOrOverflow,
     // Zugeordnet, ROM aber nicht in der letzten Enumeration.
     RomNotDetected,
     // Zugeordnet und in der letzten Enumeration vorhanden.
     Detected,
-    // AddProduct: Hinweis auf nicht zugeordnete erkannte ROMs.
-    AddProductEntry,
+    // Bus verlaesslich beobachtet, aber keine Zuordnung zum Vergleichen.
+    Observed,
 };
 
 // Verhaeltnis der tatsaechlich verwendeten Identitaet zur gespeicherten.
@@ -197,14 +249,20 @@ enum class FermentationUiSensorUsed : std::uint8_t {
 
 struct FermentationUiSensorEntryView {
     FermentationUiSensorEntryRef ref;
+    FermentationUiSensorConfig config{FermentationUiSensorConfig::Unreadable};
     FermentationUiSensorState state{
-        FermentationUiSensorState::ConfigurationUnreadable};
+        FermentationUiSensorState::EnumerationUnavailable};
     bool storedPresent{false};
     FermentationUiSensorEntry stored;
     FermentationUiSensorUsed used{FermentationUiSensorUsed::Unknown};
+    // Immer gesetzt, wenn die Rolle eine verwendete Identitaet hat (auch ohne
+    // Datensatz oder bei voller Registrierung); bei `Matches` gehoert die
+    // Qualitaet der Rolle zu diesem Eintrag.
     std::optional<device_platform::OneWireRom> usedRom;
-    // Nicht zugeordnete erkannte ROMs (nur AddProduct).
+    // Nicht zugeordnete erkannte ROMs (nur Produktbus-Uebersicht).
     std::uint8_t unassignedDetected{0U};
+    // Nicht zugeordnetes erkanntes ROM (nur `Detected`).
+    FermentationUiSensorUnassigned unassigned;
 };
 
 // Rein: Zustand eines Eintrags aus Konfigurationsstand, Busbeobachtung und
@@ -302,6 +360,30 @@ struct FermentationUiSensorChangeSet {
 };
 [[nodiscard]] FermentationUiSensorChangeSet diffSensorCandidate(
     const FermentationUiSensorCandidate& stored,
+    const FermentationUiSensorCandidate& candidate) noexcept;
+
+// Zulaessiges Aenderungsdelta gegen den gespeicherten Datensatz (Plan Rev. 2,
+// durchgesetzt in der Application unter dem Serializer, nicht nur in der UI):
+//  - ohne Datensatz: nur die Erstzuordnung beider fester Rollen, keine
+//    Produktfuehler;
+//  - mit gueltigem Datensatz: hoechstens ein Eintrag aendert sich (ROM einer
+//    festen Rolle, Offset, Produktfuehler hinzufuegen oder entfernen), alle
+//    anderen bleiben unveraendert (auch ohne aktuelle Anwesenheit am Bus);
+//  - ein neu zugeordnetes ROM muss am passenden Bus verlaesslich beobachtet
+//    sein (feste Rollen: Bus der festen ROMs, Produkt: Einzelbus);
+//  - ein neues ROM traegt Offset 0, ausser der Offset wurde ausdruecklich
+//    bearbeitet (kein stiller Uebertrag eines Altwerts);
+//  - ein ungueltiger gespeicherter Datensatz wird nicht ueberschrieben.
+enum class FermentationUiSensorDeltaVerdict : std::uint8_t {
+    Allowed,
+    // Ein neu zugeordnetes ROM ist am passenden Bus nicht verlaesslich
+    // beobachtet.
+    NotObserved,
+    // Das Delta liegt ausserhalb des erlaubten Umfangs.
+    NotAllowed,
+};
+[[nodiscard]] FermentationUiSensorDeltaVerdict verifySensorDelta(
+    const FermentationUiSensorSource& current,
     const FermentationUiSensorCandidate& candidate) noexcept;
 
 }  // namespace fermentation

@@ -28,6 +28,11 @@ bool candidateUsesRom(const FermentationUiSensorCandidate& candidate,
     return false;
 }
 
+bool busIsSingle(FermentationUiSensorEntryKind kind) noexcept {
+    return kind == FermentationUiSensorEntryKind::Product ||
+           kind == FermentationUiSensorEntryKind::AddProduct;
+}
+
 const FermentationUiSensorBusView& busFor(
     const FermentationUiSensorSource& source,
     FermentationUiSensorEntryKind kind) noexcept {
@@ -157,13 +162,80 @@ bool sensorCandidateValid(const FermentationUiSensorCandidate& candidate) {
                                      SensorCommissioningStatus::Success;
 }
 
+bool sensorBusObserved(const FermentationUiSensorBusView& bus) noexcept {
+    if (!bus.reported) return false;
+    // Anfangszustand des Samplers vor dem ersten Zyklus: Presence und
+    // Enumeration `Other`, kein ROM, keine Kennzeichen. Das ist keine
+    // Beobachtung eines Busfehlers.
+    const bool initial = bus.presence == Ds18b20DriverResult::Other &&
+                         bus.enumerationResult == Ds18b20DriverResult::Other &&
+                         bus.count == 0U && !bus.overflow &&
+                         !bus.bindingConflict;
+    return !initial;
+}
+
+bool sensorBusReliable(const FermentationUiSensorBusView& bus,
+                       bool singleDevice) noexcept {
+    return sensorBusObserved(bus) && bus.presence == Ds18b20DriverResult::Ok &&
+           bus.enumerationResult == Ds18b20DriverResult::Ok && !bus.overflow &&
+           (!singleDevice || bus.count <= 1U);
+}
+
+namespace {
+
+// ROMs, die eine Enumeration namentlich liefert (Presence und Enumeration Ok):
+// auch bei Overflow oder Mehrfachbelegung sind die gelisteten ROMs erkennbar.
+bool romsListed(const FermentationUiSensorBusView& bus) noexcept {
+    return sensorBusObserved(bus) && bus.presence == Ds18b20DriverResult::Ok &&
+           bus.enumerationResult == Ds18b20DriverResult::Ok;
+}
+
+}  // namespace
+
+std::size_t sensorUnassignedCount(
+    const FermentationUiSensorSource& source) noexcept {
+    std::size_t count = 0U;
+    for (const bool productBus : {false, true}) {
+        const auto& bus =
+            productBus ? source.singleDeviceBus : source.expectedRomBus;
+        if (!romsListed(bus)) continue;
+        for (std::size_t i = 0U; i < bus.count && i < bus.roms.size(); ++i) {
+            if (bus.roms[i] != 0U &&
+                !candidateUsesRom(source.stored, bus.roms[i])) {
+                ++count;
+            }
+        }
+    }
+    return count;
+}
+
+FermentationUiSensorUnassigned sensorUnassignedAt(
+    const FermentationUiSensorSource& source, std::size_t index) noexcept {
+    for (const bool productBus : {false, true}) {
+        const auto& bus =
+            productBus ? source.singleDeviceBus : source.expectedRomBus;
+        if (!romsListed(bus)) continue;
+        for (std::size_t i = 0U; i < bus.count && i < bus.roms.size(); ++i) {
+            if (bus.roms[i] == 0U ||
+                candidateUsesRom(source.stored, bus.roms[i])) {
+                continue;
+            }
+            if (index == 0U) return {bus.roms[i], productBus};
+            --index;
+        }
+    }
+    return {};
+}
+
+bool sensorCanAddProduct(const FermentationUiSensorSource& source) noexcept {
+    return source.configurationReadable && source.recordPresent &&
+           source.recordValid && source.recordFits &&
+           source.stored.productCount < kFermentationUiSensorProductCapacity;
+}
+
 std::size_t sensorEntryCount(
     const FermentationUiSensorSource& source) noexcept {
-    const bool canAdd =
-        source.configurationReadable && source.recordPresent &&
-        source.recordValid && source.recordFits &&
-        source.stored.productCount < kFermentationUiSensorProductCapacity;
-    return 2U + source.stored.productCount + (canAdd ? 1U : 0U);
+    return 2U + source.stored.productCount + 1U + sensorUnassignedCount(source);
 }
 
 FermentationUiSensorEntryRef sensorEntryAt(
@@ -175,7 +247,30 @@ FermentationUiSensorEntryRef sensorEntryAt(
         return {FermentationUiSensorEntryKind::Product,
                 static_cast<std::uint8_t>(product)};
     }
-    return {FermentationUiSensorEntryKind::AddProduct, 0U};
+    const auto after = product - source.stored.productCount;
+    if (after == 0U) return {FermentationUiSensorEntryKind::AddProduct, 0U};
+    return {FermentationUiSensorEntryKind::Detected,
+            static_cast<std::uint8_t>(after - 1U)};
+}
+
+bool sensorEntryEditable(const FermentationUiSensorSource& source,
+                         const FermentationUiSensorEntryRef& ref) noexcept {
+    if (!source.configurationReadable || !source.recordFits) return false;
+    // Ein vorhandener, aber ungueltiger Datensatz wird nicht ueberschrieben
+    // (Neuzuordnung wuerde andere Eintraege implizit loeschen): nur lesend.
+    if (source.recordPresent && !source.recordValid) return false;
+    switch (ref.kind) {
+        case FermentationUiSensorEntryKind::ChamberAir:
+        case FermentationUiSensorEntryKind::Heatsink:
+            return true;
+        case FermentationUiSensorEntryKind::Product:
+            return ref.productIndex < source.stored.productCount;
+        case FermentationUiSensorEntryKind::AddProduct:
+            return sensorCanAddProduct(source);
+        case FermentationUiSensorEntryKind::Detected:
+            return false;
+    }
+    return false;
 }
 
 FermentationUiSensorEntryView classifySensorEntry(
@@ -184,68 +279,89 @@ FermentationUiSensorEntryView classifySensorEntry(
     std::optional<OneWireRom> usedRom) noexcept {
     FermentationUiSensorEntryView view;
     view.ref = ref;
-    const auto& bus = busFor(source, ref.kind);
-    const bool isAdd = ref.kind == FermentationUiSensorEntryKind::AddProduct;
+    const bool detectedEntry =
+        ref.kind == FermentationUiSensorEntryKind::Detected;
+    const bool overview = ref.kind == FermentationUiSensorEntryKind::AddProduct;
+    const bool singleBus =
+        ref.kind == FermentationUiSensorEntryKind::Product || overview;
+    const auto& bus =
+        detectedEntry ? (sensorUnassignedAt(source, ref.productIndex).productBus
+                             ? source.singleDeviceBus
+                             : source.expectedRomBus)
+                      : busFor(source, ref.kind);
 
+    // (1) Zuordnungsebene.
     if (!source.configurationReadable) {
-        view.state = FermentationUiSensorState::ConfigurationUnreadable;
-        return view;
+        view.config = FermentationUiSensorConfig::Unreadable;
+    } else if (!source.recordPresent) {
+        view.config = FermentationUiSensorConfig::NotConfigured;
+    } else if (!source.recordValid || !source.recordFits) {
+        view.config = FermentationUiSensorConfig::RecordInvalid;
+    } else {
+        view.config = FermentationUiSensorConfig::Assigned;
     }
-    if (!source.recordPresent) {
-        view.state = FermentationUiSensorState::NotConfigured;
-        return view;
-    }
-    if (!source.recordValid || !source.recordFits) {
-        view.state = FermentationUiSensorState::RecordInvalid;
-        return view;
-    }
-    if (isAdd) {
-        view.state = FermentationUiSensorState::AddProductEntry;
-        if (bus.reported) {
-            for (std::size_t i = 0U; i < bus.count && i < bus.roms.size();
-                 ++i) {
-                if (!candidateUsesRom(source.stored, bus.roms[i])) {
-                    ++view.unassignedDetected;
-                }
-            }
+    // Gespeicherte Werte nur, wenn sie lesbar und der Datensatz stimmig ist;
+    // ein ungueltiger Datensatz wird nicht als gueltige Zuordnung gezeigt.
+    if (!overview && !detectedEntry &&
+        view.config == FermentationUiSensorConfig::Assigned) {
+        view.storedPresent = entryOf(source.stored, ref, view.stored);
+        if (!view.storedPresent) {
+            view.config = FermentationUiSensorConfig::NotConfigured;
         }
-        return view;
     }
-    view.storedPresent = entryOf(source.stored, ref, view.stored);
-    if (!view.storedPresent) {
-        view.state = FermentationUiSensorState::NotConfigured;
-        return view;
+    if (detectedEntry) {
+        view.unassigned = sensorUnassignedAt(source, ref.productIndex);
+        view.stored.rom = view.unassigned.rom;
     }
-    // Verwendete Identitaet getrennt von der gespeicherten ausweisen.
-    view.usedRom = usedRom;
-    if (usedRom.has_value()) {
-        if (*usedRom == view.stored.rom) {
+
+    // (3) Verwendete Identitaet: unabhaengig von Zuordnung und Bus; eine
+    // Qualitaet gehoert nur zu `Matches`.
+    view.usedRom = detectedEntry ? std::nullopt : usedRom;
+    if (view.usedRom.has_value() && !detectedEntry) {
+        if (overview) {
+            // Die Produktbus-Uebersicht hat keine eigene Zuordnung: die
+            // verwendete Identitaet wird genannt, nie bewertet.
+            view.used = FermentationUiSensorUsed::Unknown;
+        } else if (view.storedPresent && *view.usedRom == view.stored.rom) {
             view.used = FermentationUiSensorUsed::Matches;
         } else if (ref.kind == FermentationUiSensorEntryKind::Product &&
+                   view.storedPresent &&
                    std::any_of(source.stored.products.begin(),
                                source.stored.products.begin() +
                                    source.stored.productCount,
-                               [&usedRom](const FermentationUiSensorEntry& e) {
-                                   return e.rom == *usedRom;
+                               [&view](const FermentationUiSensorEntry& e) {
+                                   return e.rom == *view.usedRom;
                                })) {
-            // Another registered probe is the active one: this probe is simply
-            // not in use and nothing of it is attributed to this entry.
+            // Ein anderer registrierter Fuehler ist der aktive: dieser ist
+            // schlicht nicht in Benutzung, nichts davon wird ihm zugeschrieben.
             view.used = FermentationUiSensorUsed::Unknown;
             view.usedRom.reset();
         } else {
             view.used = FermentationUiSensorUsed::Differs;
         }
     }
-    const bool singleBus = ref.kind == FermentationUiSensorEntryKind::Product;
-    if (!bus.reported) {
+
+    // (2) Busebene.
+    if (overview) {
+        view.unassignedDetected = 0U;
+        for (std::size_t i = 0U; i < sensorUnassignedCount(source); ++i) {
+            if (sensorUnassignedAt(source, i).productBus) {
+                ++view.unassignedDetected;
+            }
+        }
+    }
+    if (!sensorBusObserved(bus)) {
         view.state = FermentationUiSensorState::EnumerationUnavailable;
     } else if (singleBus && bus.presence == Ds18b20DriverResult::NotFound) {
         view.state = FermentationUiSensorState::NotConnected;
     } else if (bus.presence != Ds18b20DriverResult::Ok ||
                bus.enumerationResult != Ds18b20DriverResult::Ok) {
         view.state = FermentationUiSensorState::BusUnreachable;
-    } else if (bus.overflow || (!singleBus && bus.bindingConflict)) {
+    } else if (bus.overflow || (!singleBus && bus.bindingConflict) ||
+               (singleBus && bus.count > 1U)) {
         view.state = FermentationUiSensorState::ConflictOrOverflow;
+    } else if (detectedEntry || !view.storedPresent) {
+        view.state = FermentationUiSensorState::Observed;
     } else if (!containsRom(bus, view.stored.rom)) {
         view.state = FermentationUiSensorState::RomNotDetected;
     } else {
@@ -261,10 +377,7 @@ FermentationUiSensorRomChoices sensorRomChoices(
     FermentationUiSensorRomChoices choices;
     const auto& bus = busFor(source, ref.kind);
     // Nur ein verlaesslich enumerierter Bus bietet ROMs an.
-    if (!bus.reported || bus.presence != Ds18b20DriverResult::Ok ||
-        bus.enumerationResult != Ds18b20DriverResult::Ok || bus.overflow) {
-        return choices;
-    }
+    if (!sensorBusReliable(bus, busIsSingle(ref.kind))) return choices;
     const auto* own = sensorCandidateEntry(candidate, ref);
     for (std::size_t i = 0U; i < bus.count && i < bus.roms.size(); ++i) {
         const auto rom = bus.roms[i];
@@ -312,6 +425,8 @@ FermentationUiSensorEntry* sensorCandidateEntry(
             return ref.productIndex < candidate.productCount
                        ? &candidate.products[ref.productIndex]
                        : nullptr;
+        case FermentationUiSensorEntryKind::Detected:
+            return nullptr;
     }
     return nullptr;
 }
@@ -326,36 +441,33 @@ const FermentationUiSensorEntry* sensorCandidateEntry(
 bool beginSensorCandidate(const FermentationUiSensorSource& source,
                           FermentationUiSensorEntryRef& ref,
                           FermentationUiSensorCandidate& candidate) noexcept {
-    if (!source.configurationReadable || !source.recordFits) return false;
+    if (!sensorEntryEditable(source, ref)) return false;
     candidate = source.stored;
     switch (ref.kind) {
         case FermentationUiSensorEntryKind::ChamberAir:
         case FermentationUiSensorEntryKind::Heatsink:
-            if (!source.recordPresent || !source.recordValid) {
-                // Erstzuordnung (oder Neuzuordnung eines ungueltigen
-                // Datensatzes): beide feste Rollen werden gemeinsam gesetzt,
-                // wie beim Bring-up-Bind; der Offset beginnt mit 0.
+            if (!source.recordPresent) {
+                // Erstzuordnung: beide feste Rollen werden gemeinsam gesetzt,
+                // wie beim Bring-up-Bind; der Offset beginnt mit 0. Es gibt
+                // nichts, was dabei verloren ginge (ein vorhandener, aber
+                // ungueltiger Datensatz ist nicht bearbeitbar).
                 candidate = {};
                 candidate.hasChamberAir = true;
                 candidate.hasHeatsink = true;
                 ref.bind = true;
                 return true;
             }
-            candidate.hasChamberAir = true;
-            candidate.hasHeatsink = true;
             return true;
         case FermentationUiSensorEntryKind::Product:
-            return ref.productIndex < candidate.productCount;
+            return true;
         case FermentationUiSensorEntryKind::AddProduct:
-            if (!source.recordPresent || !source.recordValid ||
-                candidate.productCount >= candidate.products.size()) {
-                return false;
-            }
             candidate.products[candidate.productCount] = {};
             ref = {FermentationUiSensorEntryKind::Product,
                    candidate.productCount, true};
             ++candidate.productCount;
             return true;
+        case FermentationUiSensorEntryKind::Detected:
+            return false;
     }
     return false;
 }
@@ -376,9 +488,10 @@ bool setSensorCandidateRom(const FermentationUiSensorSource& source,
     }
     entry->rom = rom;
     // Offsetsemantik je Identitaet: das gespeicherte ROM behaelt seinen Offset,
-    // jedes andere ROM beginnt mit Offset 0.
+    // jedes andere ROM beginnt mit Offset 0 (nicht ausdruecklich bearbeitet).
     entry->offsetCelsius =
         hadStored && before.rom == rom ? before.offsetCelsius : 0.0;
+    entry->offsetEdited = false;
     return true;
 }
 
@@ -388,6 +501,7 @@ bool setSensorCandidateOffset(const FermentationUiSensorEntryRef& ref,
     auto* entry = sensorCandidateEntry(candidate, ref);
     if (entry == nullptr || !std::isfinite(offsetCelsius)) return false;
     entry->offsetCelsius = offsetCelsius;
+    entry->offsetEdited = true;
     return true;
 }
 
@@ -475,6 +589,83 @@ FermentationUiSensorChangeSet diffSensorCandidate(
         }
     }
     return set;
+}
+
+namespace {
+
+bool observedOn(const FermentationUiSensorBusView& bus, bool singleDevice,
+                OneWireRom rom) noexcept {
+    return rom != 0U && sensorBusReliable(bus, singleDevice) &&
+           containsRom(bus, rom);
+}
+
+// Ein neu zugeordnetes ROM traegt Offset 0, ausser er wurde ausdruecklich
+// bearbeitet.
+bool offsetOfNewIdentityIsExplicit(
+    const FermentationUiSensorEntry& entry) noexcept {
+    return entry.offsetCelsius == 0.0 || entry.offsetEdited;
+}
+
+}  // namespace
+
+FermentationUiSensorDeltaVerdict verifySensorDelta(
+    const FermentationUiSensorSource& current,
+    const FermentationUiSensorCandidate& candidate) noexcept {
+    using Verdict = FermentationUiSensorDeltaVerdict;
+    if (!current.configurationReadable || !current.recordFits) {
+        return Verdict::NotAllowed;
+    }
+    if (!current.recordPresent) {
+        // Erstzuordnung: beide feste Rollen, keine Produktfuehler.
+        if (!candidate.hasChamberAir || !candidate.hasHeatsink ||
+            candidate.productCount != 0U) {
+            return Verdict::NotAllowed;
+        }
+        if (!offsetOfNewIdentityIsExplicit(candidate.chamberAir) ||
+            !offsetOfNewIdentityIsExplicit(candidate.heatsink)) {
+            return Verdict::NotAllowed;
+        }
+        return observedOn(current.expectedRomBus, false,
+                          candidate.chamberAir.rom) &&
+                       observedOn(current.expectedRomBus, false,
+                                  candidate.heatsink.rom)
+                   ? Verdict::Allowed
+                   : Verdict::NotObserved;
+    }
+    // Ein ungueltiger Datensatz wird nicht ueberschrieben.
+    if (!current.recordValid) return Verdict::NotAllowed;
+    // Die festen Rollen bleiben bestehen.
+    if (!candidate.hasChamberAir || !candidate.hasHeatsink) {
+        return Verdict::NotAllowed;
+    }
+    const auto delta = diffSensorCandidate(current.stored, candidate);
+    if (delta.count == 0U) return Verdict::Allowed;
+    if (delta.count > 1U) return Verdict::NotAllowed;
+    const auto& change = delta.changes[0];
+    switch (change.kind) {
+        case FermentationUiSensorChangeKind::OffsetChanged:
+        case FermentationUiSensorChangeKind::ProductRemoved:
+            return Verdict::Allowed;
+        case FermentationUiSensorChangeKind::RomChanged:
+            if (change.ref.kind != FermentationUiSensorEntryKind::ChamberAir &&
+                change.ref.kind != FermentationUiSensorEntryKind::Heatsink) {
+                return Verdict::NotAllowed;
+            }
+            if (!offsetOfNewIdentityIsExplicit(change.after)) {
+                return Verdict::NotAllowed;
+            }
+            return observedOn(current.expectedRomBus, false, change.after.rom)
+                       ? Verdict::Allowed
+                       : Verdict::NotObserved;
+        case FermentationUiSensorChangeKind::ProductAdded:
+            if (!offsetOfNewIdentityIsExplicit(change.after)) {
+                return Verdict::NotAllowed;
+            }
+            return observedOn(current.singleDeviceBus, true, change.after.rom)
+                       ? Verdict::Allowed
+                       : Verdict::NotObserved;
+    }
+    return Verdict::NotAllowed;
 }
 
 }  // namespace fermentation

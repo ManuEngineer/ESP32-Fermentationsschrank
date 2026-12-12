@@ -118,6 +118,11 @@ nicht angeschlossener Produktfuehler sind einzeln unterschieden; es werden keine
 simulierten Werte angezeigt. Hinweise auf der Seite: Offset gespeichert, Wirkung
 auf die Messung nicht belegt; nicht qualifiziert (Qualifikation durch #34).
 
+Erkannte, keiner Rolle zugeordnete ROMs werden einzeln mit ROM und Bus
+genannt (auch ohne Datensatz oder bei voller Registrierung); mehrere Geraete am
+Einzelbus sind ein Konflikt (der Sampler liefert dann keine Probe); ein Busbericht
+vor dem ersten Zyklus gilt nicht als Busfehler.
+
 Der **Bearbeitungsablauf** (Kandidat -> ROM waehlen / Offset ueber das
 Tastenfeld -> Vorschau alt->neu -> Bestaetigen oder Abbrechen -> Ergebnis) laeuft
 ueber die vorhandene Service-Lease und die kanonische Validierung
@@ -129,7 +134,14 @@ Application erzwingt Lease, Standby, Sitzung und Schreibfreigabe zum
 Ausfuehrungszeitpunkt (auch ohne Workspace). Offsets gehoeren zur ROM-Identitaet:
 ein anderes ROM beginnt mit Offset 0. Produktfuehler koennen innerhalb der
 Kapazitaet vier hinzugefuegt und entfernt werden; ein Wiederhinzufuegen stellt
-den alten Offset nicht wieder her. **Im Geraetepfad bleibt das Schreiben
+den alten Offset nicht wieder her. Ein vorhandener, aber ungueltiger Datensatz
+bleibt lesend (kein implizites Loeschen). Die Application prueft zusaetzlich das
+Aenderungsdelta gegen den gespeicherten Datensatz derselben Revision: hoechstens
+ein Eintrag aendert sich (Erstzuordnung: beide feste Rollen), ein neu
+zugeordnetes ROM muss am Bus seiner Rolle verlaesslich beobachtet sein, ein
+neues ROM traegt Offset 0, solange der Offset nicht ausdruecklich bearbeitet
+wurde; unveraenderte registrierte Identitaeten brauchen keine aktuelle
+Anwesenheit. **Im Geraetepfad bleibt das Schreiben
 gesperrt** (`sensorCommissioningWriteAuthorized=false`, sichtbarer Grund
 `Sensorschreiben nicht freigegeben`); der Schreibpfad ist nur in den
 Native-/Simulationstests ausgefuehrt. Eine ROM-Aenderung wirkt erst nach einem

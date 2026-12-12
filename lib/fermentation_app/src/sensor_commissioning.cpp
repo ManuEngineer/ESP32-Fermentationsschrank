@@ -298,15 +298,4 @@ SensorCommissioningApplyResult applySensorCommissioningCommand(
     return result;
 }
 
-std::optional<SensorCommissioningRecord> removeProductProbe(
-    const SensorCommissioningRecord& current, device_platform::OneWireRom rom) {
-    SensorCommissioningRecord record = current;
-    const auto found = std::find_if(
-        record.productProbes.begin(), record.productProbes.end(),
-        [rom](const SensorRomOffset& probe) { return probe.rom == rom; });
-    if (found == record.productProbes.end()) return std::nullopt;
-    record.productProbes.erase(found);
-    return record;
-}
-
 }  // namespace fermentation

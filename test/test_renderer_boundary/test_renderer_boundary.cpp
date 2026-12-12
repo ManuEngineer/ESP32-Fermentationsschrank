@@ -4116,8 +4116,9 @@ fermentation::FermentationUiSnapshot sensorSweepSnapshot(bool worst) {
     sensors.bindingValid = true;
     sensors.expectedRomBus = sensorBusView(Ds18b20DriverResult::Ok,
                                            {air, kSensorHeat, kSensorSpareAir});
-    sensors.singleDeviceBus = sensorBusView(
-        Ds18b20DriverResult::Ok, {kSensorProbe1, kSensorSpareProduct});
+    // Exactly one device on the product bus (several are a wrong connection).
+    sensors.singleDeviceBus =
+        sensorBusView(Ds18b20DriverResult::Ok, {kSensorSpareProduct});
     sensors.sessionId = 3U;
     sensors.writeAuthorized = true;
     addTemperatures(snapshot, device_platform::SensorQuality::Valid, 21.5,
@@ -4186,6 +4187,21 @@ void sweepSensorTexts(TextInventory& inventory, bool worst) {
             sensorBusView(Ds18b20DriverResult::Ok, {1U, 2U, 3U, 4U}, true);
         states.push_back(s);
         s = base;
+        // Several devices on the product bus: a conflict, all listed.
+        s.sensors.singleDeviceBus = sensorBusView(
+            Ds18b20DriverResult::Ok, {kSensorProbe1, kSensorSpareProduct});
+        states.push_back(s);
+        // The sampler's initial report: no determined fault.
+        s = base;
+        s.sensors.expectedRomBus = fermentation::FermentationUiSensorBusView{};
+        s.sensors.expectedRomBus.reported = true;
+        s.sensors.singleDeviceBus = s.sensors.expectedRomBus;
+        states.push_back(s);
+        // An existing but invalid record.
+        s = base;
+        s.sensors.recordValid = false;
+        states.push_back(s);
+        s = base;
         s.sensors.expectedRomBus = sensorBusView(Ds18b20DriverResult::Ok, {9U});
         s.sensors.singleDeviceBus =
             sensorBusView(Ds18b20DriverResult::Ok, {9U});
@@ -4241,6 +4257,8 @@ void sweepSensorTexts(TextInventory& inventory, bool worst) {
         Detail::SensorServiceLocked,
         Detail::SensorSessionChanged,
         Detail::SensorWriteNotAuthorized,
+        Detail::SensorIdentityNotObserved,
+        Detail::SensorDeltaNotAllowed,
     };
     for (const auto& verdict : verdicts) {
         auto workspace = openList(base);
@@ -5212,8 +5230,146 @@ void test_issue222_every_text_command_is_in_the_versioned_inventory() {
                                  ("stale not-drawn key " + key).c_str());
 }
 
+// ---- #28 B1: the sensor list shows the three levels independently ----------
+
+// The screen with the pager at `line` (the first visible line).
+fermentation::main_ui::RepresentativeScreen sensorListAt(
+    const fermentation::FermentationUiSnapshot& snapshot, std::size_t line,
+    const char* locale = "en") {
+    fermentation::FermentationTouchWorkspace workspace;
+    workspace.setPage(fermentation::FermentationUiPage::SensorList);
+    for (std::size_t step = 0U; step < line; ++step) {
+        TEST_ASSERT_TRUE(
+            workspace
+                .press(snapshot,
+                       {device_platform::DeviceUiTargetKind::BottomSlot, 2U})
+                .navigated);
+    }
+    return pageScreen(snapshot, workspace, locale);
+}
+
+constexpr std::size_t kLinesPerEntry =
+    fermentation::kFermentationUiSensorLinesPerEntry;
+
+void test_sensor_list_without_a_record_shows_bus_and_used_identity() {
+    auto snapshot = sensorSweepSnapshot(false);
+    snapshot.sensors.recordPresent = false;
+    snapshot.sensors.stored = {};
+    // Entry 0 (air): not assigned, nothing stored, the bus observed and the
+    // used identity named although nothing is stored.
+    auto screen = sensorListAt(snapshot, 0U);
+    TEST_ASSERT_TRUE(hasText(screen, "Cabinet air: not assigned"));
+    TEST_ASSERT_TRUE(hasText(screen, "Stored: --"));
+    TEST_ASSERT_TRUE(
+        hasText(screen, "Bus: observed, nothing assigned to compare"));
+    screen = sensorListAt(snapshot, 3U);
+    TEST_ASSERT_TRUE(hasText(screen, "Used: 160100000000FF28 valid") ==
+                     false);  // another identity is never given its quality
+    TEST_ASSERT_TRUE(hasText(screen, "Used: 160100000000FF28"));
+    // The detected ROMs are listed, identifiable by value and bus.
+    const auto entries = fermentation::sensorEntryCount(snapshot.sensors);
+    TEST_ASSERT_EQUAL_UINT32(2U + 1U + 4U, entries);
+    screen = sensorListAt(snapshot, 2U * kLinesPerEntry);
+    TEST_ASSERT_TRUE(hasText(screen, "Product probes (bus): not assigned"));
+    screen = sensorListAt(snapshot, 3U * kLinesPerEntry);
+    TEST_ASSERT_TRUE(hasText(screen, "Detected, unassigned: fixed-ROM bus"));
+    TEST_ASSERT_TRUE(hasText(screen, "ROM: 160100000000FF28"));
+}
+
+void test_sensor_list_names_unassigned_roms_with_a_full_registration() {
+    auto snapshot = sensorSweepSnapshot(false);
+    auto& stored = snapshot.sensors.stored;
+    stored.productCount = 4U;
+    stored.products[1] = {kSensorProbe2, 0.0};
+    stored.products[2] = {kSensorProbe3, 0.0};
+    stored.products[3] = {kSensorProbe4, 0.0};
+    // air, heatsink, four probes, overview (nothing to add), two detected.
+    TEST_ASSERT_EQUAL_UINT32(2U + 4U + 1U + 2U,
+                             fermentation::sensorEntryCount(snapshot.sensors));
+    auto screen = sensorListAt(snapshot, 6U * kLinesPerEntry);
+    TEST_ASSERT_TRUE(hasText(screen, "Product probes (bus)"));
+    TEST_ASSERT_FALSE(hasText(screen, "+ Add product probe"));
+    TEST_ASSERT_TRUE(hasText(screen, "detected, unassigned: 1"));
+    screen = sensorListAt(snapshot, 8U * kLinesPerEntry);
+    TEST_ASSERT_TRUE(hasText(screen, "Detected, unassigned: single bus"));
+    TEST_ASSERT_TRUE(hasText(screen, "ROM: E600000000000B28"));
+}
+
+void test_sensor_list_marks_a_single_bus_with_several_devices_as_conflict() {
+    auto snapshot = sensorSweepSnapshot(false);
+    snapshot.sensors.singleDeviceBus =
+        sensorBusView(device_platform::Ds18b20DriverResult::Ok,
+                      {kSensorProbe1, kSensorSpareProduct});
+    // Product entry (index 2): the registered probe is on the bus, but the
+    // bus is a wrong connection and never delivers a sample.
+    auto screen = sensorListAt(snapshot, 2U * kLinesPerEntry + 2U);
+    TEST_ASSERT_TRUE(hasText(screen, "Bus: bus conflict / too many devices"));
+    TEST_ASSERT_FALSE(hasText(screen, "Bus: ROM detected on bus"));
+    // The unregistered device and the spare fixed-bus ROM are named.
+    TEST_ASSERT_EQUAL_UINT32(
+        2U, fermentation::sensorUnassignedCount(snapshot.sensors));
+}
+
+void test_sensor_list_does_not_report_a_bus_fault_before_the_first_cycle() {
+    auto snapshot = sensorSweepSnapshot(false);
+    snapshot.sensors.expectedRomBus =
+        fermentation::FermentationUiSensorBusView{};
+    snapshot.sensors.expectedRomBus.reported = true;
+    snapshot.sensors.singleDeviceBus = snapshot.sensors.expectedRomBus;
+    const auto screen = sensorListAt(snapshot, 2U);
+    TEST_ASSERT_TRUE(hasText(screen, "Bus: bus not enumerated yet"));
+    TEST_ASSERT_FALSE(hasText(screen, "Bus: bus not reachable"));
+}
+
+void test_sensor_list_attributes_quality_only_to_the_matching_identity() {
+    auto snapshot = sensorSweepSnapshot(false);
+    // Matching identity: the role's quality and the used ROM are shown.
+    auto screen = sensorListAt(snapshot, 3U);
+    TEST_ASSERT_TRUE(hasText(screen, "Used: 160100000000FF28 valid"));
+    // A different identity in use: named, with a warning, and no quality.
+    snapshot.temperatures[0].quality.identity =
+        device_platform::SensorIdentity::create(kSensorSpareAir).identity;
+    screen = sensorListAt(snapshot, 3U);
+    TEST_ASSERT_TRUE(hasText(screen, "Used: D100000000000A28"));
+    TEST_ASSERT_FALSE(hasText(screen, "Used: D100000000000A28 valid"));
+    screen = sensorListAt(snapshot, 4U);
+    TEST_ASSERT_TRUE(hasText(screen, "differs - effective after restart"));
+    // No sample yet: nothing is invented.
+    snapshot.temperatures[0].quality.identity.reset();
+    screen = sensorListAt(snapshot, 3U);
+    TEST_ASSERT_TRUE(hasText(screen, "Used: no sample yet"));
+}
+
+void test_a_transient_result_is_not_hidden_by_the_blocking_reason() {
+    auto snapshot = sensorSweepSnapshot(false);
+    snapshot.service.available = false;
+    fermentation::FermentationTouchWorkspace workspace;
+    workspace.setPage(fermentation::FermentationUiPage::SensorList);
+    fermentation::FermentationUiCommandResult result;
+    result.detail =
+        fermentation::FermentationUiDetailStatus::SensorSessionChanged;
+    workspace.noteSensorCommissioningOutcome(result);
+    auto screen = pageScreen(snapshot, workspace, "en");
+    TEST_ASSERT_TRUE(hasText(screen, "Rejected: session changed"));
+    TEST_ASSERT_FALSE(hasText(screen, "Service unavailable"));
+    // The next press ends the result; the standing reason is shown again.
+    static_cast<void>(workspace.press(
+        snapshot, {device_platform::DeviceUiTargetKind::BottomSlot, 1U}));
+    screen = pageScreen(snapshot, workspace, "en");
+    TEST_ASSERT_FALSE(hasText(screen, "Rejected: session changed"));
+    TEST_ASSERT_TRUE(hasText(screen, "Service unavailable"));
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_sensor_list_without_a_record_shows_bus_and_used_identity);
+    RUN_TEST(test_sensor_list_names_unassigned_roms_with_a_full_registration);
+    RUN_TEST(
+        test_sensor_list_marks_a_single_bus_with_several_devices_as_conflict);
+    RUN_TEST(
+        test_sensor_list_does_not_report_a_bus_fault_before_the_first_cycle);
+    RUN_TEST(test_sensor_list_attributes_quality_only_to_the_matching_identity);
+    RUN_TEST(test_a_transient_result_is_not_hidden_by_the_blocking_reason);
     RUN_TEST(test_all_pages_draw_vector_stays_within_structural_bound);
     RUN_TEST(
         test_representative_screen_uses_existing_workspace_and_three_locales);
