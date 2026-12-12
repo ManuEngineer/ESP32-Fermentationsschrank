@@ -1261,7 +1261,7 @@ RepresentativeScreen makeRepresentativeScreen(
     screen.clockText = formatClockText(clock);
     screen.refreshRevision = snapshot.refreshRevision;
     screen.pressedTarget = pressedTarget;
-    screen.workspace = workspace.view(snapshot, catalog);
+    workspace.viewInto(snapshot, catalog, screen.workspace);
     if (screen.workspace.page == FermentationUiPage::HeaderNetwork &&
         networkAccessPointInfo.has_value()) {
         screen.localNetworkInfoFingerprint =

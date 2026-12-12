@@ -3132,8 +3132,157 @@ void test_program_editor_discard_is_an_explicit_slot_and_drops_the_candidate() {
 void setUp() {}
 void tearDown() {}
 
+// R1 UI-Ressourcenstabilisierung (PR #240): Charakterisierung der
+// Press-Rueckgabe. Der Test haelt das beobachtbare Ergebnis von press()
+// (Interaktion, navigiert, Seitenwechsel und welche Befehle gesetzt sind,
+// einschliesslich des Confirm-Pfads, der nur eine Auswahl der Felder des
+// Slot-Ergebnisses uebernimmt) fuer alle Seiten, Zielarten und drei
+// Zustandsvarianten als einen Pruefwert fest. Er wurde VOR der Umformung der
+// privaten Helfer am gemergten Stand erzeugt und gilt unveraendert danach.
+std::uint64_t pressSignature(const FermentationUiWorkspacePress& press,
+                             FermentationUiPage pageAfter) {
+    std::uint64_t hash = 14695981039346656037ULL;
+    const auto mix = [&hash](std::uint64_t value) {
+        hash ^= value;
+        hash *= 1099511628211ULL;
+    };
+    mix(static_cast<std::uint64_t>(press.interaction.outcome));
+    mix(static_cast<std::uint64_t>(press.interaction.feedback));
+    mix(press.interaction.visiblePressFeedback ? 1U : 0U);
+    mix(press.controlFaultAckRow.has_value() ? 1U + *press.controlFaultAckRow
+                                             : 0U);
+    mix(press.navigated ? 1U : 0U);
+    mix(press.action.has_value() ? 1U + press.action->index() : 0U);
+    mix(press.transitionAction.has_value() ? 1U : 0U);
+    mix(press.resumeFallback.has_value() ? 1U : 0U);
+    mix(press.programEdit.has_value()
+            ? 1U + static_cast<std::uint64_t>(press.programEdit->operation)
+            : 0U);
+    mix(press.applyNetworkMode.has_value() ? 1U : 0U);
+    mix(press.beginHomeWifiReconfiguration.has_value() ? 1U : 0U);
+    mix(press.openWebProvisioningWindow.has_value() ? 1U : 0U);
+    mix(press.setDisplayLanguage.has_value() ? 1U : 0U);
+    mix(press.setDeviceName.has_value()
+            ? 1U + press.setDeviceName->deviceName.size()
+            : 0U);
+    mix(press.factoryReset.has_value()
+            ? 1U + static_cast<std::uint64_t>(press.factoryReset->step)
+            : 0U);
+    mix(press.verifyServicePin.has_value() ? 1U : 0U);
+    mix(press.endServiceSession ? 1U : 0U);
+    mix(press.applySensorCommissioning.has_value() ? 1U : 0U);
+    mix(static_cast<std::uint64_t>(pageAfter));
+    return hash;
+}
+
+void test_press_results_of_every_page_and_target_are_characterized() {
+    const auto catalog = runnableCatalog();
+    FermentationUiSnapshot standby =
+        snapshotFor(ProcessState::Standby, FermentationHomeMode::Standby);
+    FermentationUiSnapshot released = standby;
+    released.service.available = true;
+    released.factoryReset.available = true;
+    released.factoryReset.pinProtectedAvailable = true;
+    released.sensors.configurationReadable = true;
+    released.sensors.recordPresent = false;
+    released.sensors.writeAuthorized = true;
+    released.sensors.revision = ServiceConfigurationRevision{3U};
+    released.sensors.expectedRomBus.reported = true;
+    released.sensors.expectedRomBus.presence =
+        device_platform::Ds18b20DriverResult::Ok;
+    released.sensors.expectedRomBus.enumerationResult =
+        device_platform::Ds18b20DriverResult::Ok;
+    released.sensors.expectedRomBus.roms[0] = 0x160100000000FF28ULL;
+    released.sensors.expectedRomBus.roms[1] = 0xF40200000000FF28ULL;
+    released.sensors.expectedRomBus.count = 2U;
+    auto busy = snapshotWithMessage(ProcessState::Fermenting,
+                                    MessageCode::UserDecisionRequired, true);
+    const FermentationUiSnapshot* const snapshots[] = {&standby, &released,
+                                                       &busy};
+    std::vector<device_platform::DeviceUiTarget> targets;
+    for (std::uint8_t slot = 0U; slot < 4U; ++slot) {
+        targets.push_back(
+            {device_platform::DeviceUiTargetKind::BottomSlot, slot});
+    }
+    for (std::uint8_t row = 0U; row < 4U; ++row) {
+        for (std::uint8_t column = 0U; column < 3U; ++column) {
+            targets.push_back({device_platform::DeviceUiTargetKind::ContentCell,
+                               0U, row, column});
+        }
+    }
+    for (const auto kind : {device_platform::DeviceUiTargetKind::Confirm,
+                            device_platform::DeviceUiTargetKind::Back,
+                            device_platform::DeviceUiTargetKind::HomeOrBack,
+                            device_platform::DeviceUiTargetKind::Cancel,
+                            device_platform::DeviceUiTargetKind::PagerUp,
+                            device_platform::DeviceUiTargetKind::PagerDown,
+                            device_platform::DeviceUiTargetKind::HeaderLanguage,
+                            device_platform::DeviceUiTargetKind::HeaderNetwork,
+                            device_platform::DeviceUiTargetKind::HeaderClock}) {
+        targets.push_back({kind, 0U});
+    }
+    std::uint64_t all = 14695981039346656037ULL;
+    std::size_t count = 0U;
+    for (const auto* snapshot : snapshots) {
+        for (std::uint8_t page = 0U;
+             page <=
+             static_cast<std::uint8_t>(FermentationUiPage::SensorPreview);
+             ++page) {
+            for (const auto& target : targets) {
+                FermentationTouchWorkspace workspace;
+                if (!catalog.programs.empty()) {
+                    static_cast<void>(workspace.selectProgram(
+                        catalog.programs.back().program.id, catalog));
+                }
+                workspace.adoptDeviceName("Keller");
+                workspace.setPage(static_cast<FermentationUiPage>(page));
+                const auto press = workspace.press(*snapshot, target, &catalog);
+                const auto signature = pressSignature(press, workspace.page());
+                all ^= signature;
+                all *= 1099511628211ULL;
+                ++count;
+            }
+        }
+    }
+    // 3 states x 32 pages x 25 targets.
+    TEST_ASSERT_EQUAL_UINT32(3U * 32U * 25U, static_cast<std::uint32_t>(count));
+    TEST_ASSERT_EQUAL_UINT64(9669170955009726687ULL, all);
+}
+
+// The Confirm target copies only a selection of the slot result (not the
+// owner commands of the Settings/Pin/sensor paths): characterized at the
+// merged state and kept unchanged by the helper refactor.
+void test_confirm_target_copies_only_the_selected_slot_result_fields() {
+    SettingsFixture fixture;
+    fixture.workspace.adoptDeviceName("Keller");
+    fixture.workspace.setPage(FermentationUiPage::Settings);
+    fixture.scrollTo(2U);
+    TEST_ASSERT_TRUE(fixture.tap(0U, 0U).navigated);
+    TEST_ASSERT_TRUE(fixture.workspace.page() == FermentationUiPage::TextEdit);
+    // The commit slot itself yields the owner command ...
+    {
+        auto copy = fixture.workspace;
+        const auto slot = copy.press(fixture.snapshot, bottom(3U));
+        TEST_ASSERT_TRUE(slot.setDeviceName.has_value());
+    }
+    // ... the Confirm target drops it (setDeviceName is not in the copied
+    // selection) and keeps its own interaction.
+    const auto confirm = fixture.workspace.press(
+        fixture.snapshot, {device_platform::DeviceUiTargetKind::Confirm, 0U});
+    TEST_ASSERT_FALSE(confirm.setDeviceName.has_value());
+    TEST_ASSERT_FALSE(confirm.verifyServicePin.has_value());
+    TEST_ASSERT_FALSE(confirm.applySensorCommissioning.has_value());
+    TEST_ASSERT_FALSE(confirm.setDisplayLanguage.has_value());
+    TEST_ASSERT_FALSE(confirm.endServiceSession);
+    TEST_ASSERT_TRUE(
+        confirm.interaction.outcome ==
+        device_platform::DeviceUiInteractionOutcome::TargetSelected);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
+    RUN_TEST(test_confirm_target_copies_only_the_selected_slot_result_fields);
+    RUN_TEST(test_press_results_of_every_page_and_target_are_characterized);
     RUN_TEST(test_program_list_cell_selects_the_row_of_the_visible_window);
     RUN_TEST(test_program_list_cell_outside_the_window_or_page_is_blocked);
     RUN_TEST(test_unstartable_program_is_selectable_with_reason_and_no_start);
