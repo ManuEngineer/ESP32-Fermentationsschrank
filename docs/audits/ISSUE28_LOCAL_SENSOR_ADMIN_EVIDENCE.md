@@ -15,7 +15,7 @@ ACTUATOR_RELEASE=NO   C1=NOT_RUN   C2=BLOCKED   TARGET_IMAGE=UNBOUND_PENDING_SOF
 | Gegenstand | Befund |
 |---|---|
 | Baseline | `main` `43da45a966a704692553656a153ed5ad7ad5dbf4`, sauberer eigener Worktree |
-| Quellstand | `91d7b5a…` (Code und Tests); spätere Commits dieses PR ändern nur Dokumentation (Prüfung in §8) |
+| Quellstand | `8d362ef…` (Code und Tests, einschließlich Restdelta B1: Buszuordnung der nicht zugeordneten ROMs); spätere Commits dieses PR ändern nur Dokumentation (Prüfung in §8). Ressourcen- und Stackzahlen (§4, §5) wurden auf `91d7b5a` erhoben; das Restdelta ändert nur eine Bool-Zuordnung in `classifySensorEntry` (Neubau beider Profile auf `8d362ef`: PASS, 0 Warnungen), die Zahlen sind nicht neu erhoben |
 | ESP-IDF | `v6.1.1`; Build je Stand mit `scripts/build_esp_idf_profiles.py --require-clean-source-tree all` (beide Profile, Herkunfts-/Versions-/Profilprüfung); Arbeitsbaum je Stand unverändert (0 geänderte Dateien) |
 | Ergebnis beider Builds | `PASS: angeforderte ESP-IDF-Profile wurden gebaut und validiert.`; Compilerwarnungen (`warning:` im Buildlog): Baseline 0, Quellstand 0 |
 | Native Tests | vollständiger Lauf `pio test -e native` auf dem Quellstand: **2084 Testfälle, 2084 bestanden** (davon neu seit dem ersten Umsetzungsstand: Delta-/Beobachtungstests in `test_sensor_admin` und `test_press_dispatcher`, Renderer-Regressionen der Sensorliste, Steady-State der Sensorseiten) |
@@ -101,4 +101,4 @@ Quellen: `-fstack-usage` der Komponente `fermentation_app` (vorhanden, `CMakeLis
 
 ## 8. Prüfung „Quellstand unverändert“
 
-Nach `91d7b5a` ändern weitere Commits dieses PR nur Dokumentation (Prüfung: `git diff 91d7b5a..HEAD -- lib main test src include` leer).
+Nach `8d362ef` ändern weitere Commits dieses PR nur Dokumentation (Prüfung: `git diff 8d362ef..HEAD -- lib main test src include` leer).
