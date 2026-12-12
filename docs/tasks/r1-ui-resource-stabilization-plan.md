@@ -1,6 +1,6 @@
 # R1 – Touch-/UI-Ressourcenstabilisierung nach PR #239 (Plan Rev. 1)
 
-**Status: Plan Rev. 1 – wartet auf Ownerfreigabe der exakten Plan-SHA. Keine Implementierung vor der Freigabe. Keine Geräte-/Flash-Aktion.**
+**Status: Plan Rev. 1 vom Owner freigegeben (`APPROVED_PLAN_SHA=2911fd1a7294526bb4c20ccd38fed58491baeda4`); M1–M4 umgesetzt, Nachweise in [R1_UI_RESOURCE_STABILIZATION_EVIDENCE.md](../audits/R1_UI_RESOURCE_STABILIZATION_EVIDENCE.md). Keine Geräte-/Flash-Aktion.**
 Basis: `main` `9eef624a4355bd1035e8f24477dd42429af25778` (nach Merge PR #239). Branch `agent/r1-ui-resource-stabilization`, ein Draft-PR (Plan, Umsetzung und Statusnachführung in einem PR).
 Auftrag: `Auftrag_R1_UI_Ressourcenstabilisierung.md`. Bezug: #28, #192, #36/#37. Kein neuer Release-Scope. `ACTUATOR_RELEASE=NO`, `C1=NOT_RUN`, `C2=BLOCKED`.
 
@@ -62,9 +62,9 @@ Falls sich nach M1–M3 keine sinnvolle verhaltensgleiche Reduktion nachweisen l
 
 ## 7. Kontextnachweis
 
-`CONTEXT_BASELINE_SHA=9eef624a4355bd1035e8f24477dd42429af25778` · `CONTEXT_PLAN_SHA=NONE_PENDING_OWNER_APPROVAL` · Quellen: Auftrag, ISSUE28-Evidence §5, `fermentation_touch_workspace.{hpp,cpp}`, `main/fermentation_ui_*`, `docs/FUTURE_SCOPE.md`, `docs/ROADMAP.md`, Issue #163.
+`CONTEXT_BASELINE_SHA=9eef624a4355bd1035e8f24477dd42429af25778` · `CONTEXT_PLAN_SHA=2911fd1a7294526bb4c20ccd38fed58491baeda4` · Quellen: Auftrag, ISSUE28-Evidence §5, `fermentation_touch_workspace.{hpp,cpp}`, `main/fermentation_ui_*`, `docs/FUTURE_SCOPE.md`, `docs/ROADMAP.md`, Issue #163.
 
 ```text
-PLAN_REV1=PENDING_OWNER_APPROVAL   IMPLEMENTATION=NOT_STARTED   ACTUATOR_RELEASE=NO
+PLAN_REV1=APPROVED(2911fd1)   IMPLEMENTATION=M1-M4_DONE_PENDING_INDEPENDENT_REVIEW   ACTUATOR_RELEASE=NO
 FLASH=NO   DEVICE_ACTION=NONE   sensorCommissioningWriteAuthorized=false (unveraendert)
 ```

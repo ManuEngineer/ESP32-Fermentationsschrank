@@ -61,5 +61,5 @@ Größter Einzelframe der Komponente `fermentation_app` unverändert 14 880 B. R
 ## 6. Nachweise
 
 - `pio test -e native`: 2086 von 2086 Testfällen bestanden (inkl. `test_local_touch_ui`, `test_press_dispatcher`, `test_renderer_boundary`, `test_sensor_admin`, `test_ui_steady_state_allocations`, Persistenz-/Konfigurationstests); Erwartungen unverändert, nur die beiden Charakterisierungstests sind neu.
-- Builder-Self-Check, LVGL-Host-Replay und weitere Prüfungen: siehe Abschnitt 7 (nach Durchführung).
+- Builder-Self-Check (`scripts/run_pre_ready_gates.sh self-check`): `CLANG_FORMAT=PASS`, `CLANG_TIDY=PASS`, `BUILDER_STATIC_ANALYSIS_SELF_CHECK=PASS`; `check_architecture_boundaries.py` PASS, `check_secrets.py` PASS, Link-/Diff-Check PASS. Beide ESP-IDF-Profile bauen mit 0 Warnungen. Der LVGL-Host-Replay wurde nicht erneut ausgeführt: Texte, Geometrie und Inventare sind unverändert (Plan: nur bei Renderer-Text/-Geometrie).
 - Nicht ausgeführt: Pre-Ready (`host`/`esp`), GitHub-CI, Independent Review, Flash, Hardware-Smoke, Laufzeitmessungen.
