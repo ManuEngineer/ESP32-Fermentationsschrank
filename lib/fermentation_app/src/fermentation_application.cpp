@@ -254,7 +254,9 @@ FermentationUiSensorBusView makeSensorBusView(
 void fillSensorStored(
     FermentationUiSensorSource& source,
     const std::optional<SensorCommissioningRecord>& stored) noexcept {
-    if (!stored.has_value()) return;
+    if (!stored.has_value()) {
+        return;
+    }
     source.recordPresent = true;
     source.recordValid = validateSensorCommissioning(*stored) ==
                          SensorCommissioningStatus::Success;
@@ -266,7 +268,9 @@ void fillSensorStored(
 void fillSensorBuses(
     FermentationUiSensorSource& source, bool reported,
     const device_platform::Ds18b20EnumerationReport& report) noexcept {
-    if (!reported) return;
+    if (!reported) {
+        return;
+    }
     source.bindingValid = report.bindingValid;
     source.expectedRomBus = makeSensorBusView(report.expectedRomBus);
     source.singleDeviceBus = makeSensorBusView(report.singleDeviceBus);
