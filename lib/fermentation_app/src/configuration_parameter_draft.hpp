@@ -45,7 +45,9 @@ enum class InnerFanDraftMode : std::uint8_t {
 // Stable wire values: 0 means absent/legacy, 1..3 are explicit modes.
 [[nodiscard]] constexpr std::optional<std::uint8_t> innerFanModeWire(
     std::optional<InnerFanDraftMode> mode) noexcept {
-    if (!mode.has_value()) return 0U;
+    if (!mode.has_value()) {
+        return 0U;
+    }
     switch (*mode) {
         case InnerFanDraftMode::AlwaysOn:
             return 1U;
