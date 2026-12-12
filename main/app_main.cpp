@@ -561,11 +561,7 @@ bool updateProductUi(
         logResources("network_page_press_after", application.networkMode(),
                      networkLifecycle.status().state, displayRenderer);
     }
-    if (touchTick.dispatch.outcome !=
-        fermentation::main_ui::WorkspacePressDispatchOutcome::NoTypedPayload) {
-        ESP_LOGI(kTag, "touch press dispatch: outcome=%d",
-                 static_cast<int>(touchTick.dispatch.outcome));
-    }
+    logTouchDispatch(touchTick.dispatch);
 
     const auto trustedUtc = timeSource.unixTimeSeconds();
     const bool redrawRequired = renderGate.renderRequired(
@@ -676,6 +672,34 @@ void publishSensorEnumerationIfRunning(
     if (sampler.running()) {
         application.publishSensorEnumeration(sampler.report());
     }
+}
+
+// Diagnostic only: names why a typed press did not start anything. The
+// category and detail come from the existing bridge result; -1 = not set.
+void logTouchDispatch(
+    const fermentation::main_ui::WorkspacePressDispatchResult& dispatch) {
+    if (dispatch.outcome ==
+        fermentation::main_ui::WorkspacePressDispatchOutcome::NoTypedPayload) {
+        return;
+    }
+    const int prepare = dispatch.prepareStatus.has_value()
+                            ? static_cast<int>(*dispatch.prepareStatus)
+                            : -1;
+    const int confirm = dispatch.confirmStatus.has_value()
+                            ? static_cast<int>(*dispatch.confirmStatus)
+                            : -1;
+    const int category =
+        dispatch.commandResult.has_value()
+            ? static_cast<int>(dispatch.commandResult->category)
+            : -1;
+    const int detail = dispatch.commandResult.has_value()
+                           ? static_cast<int>(dispatch.commandResult->detail)
+                           : -1;
+    ESP_LOGI(kTag,
+             "touch press dispatch: outcome=%d prepare=%d confirm=%d "
+             "category=%d detail=%d",
+             static_cast<int>(dispatch.outcome), prepare, confirm, category,
+             detail);
 }
 
 }  // namespace
