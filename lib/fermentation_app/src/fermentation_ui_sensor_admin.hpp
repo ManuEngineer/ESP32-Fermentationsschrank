@@ -351,8 +351,12 @@ struct FermentationUiSensorChange {
     FermentationUiSensorEntry before;
     FermentationUiSensorEntry after;
 };
-inline constexpr std::size_t kFermentationUiSensorMaxChanges =
-    2U * (2U + kFermentationUiSensorProductCapacity);
+// Der Satz haelt nur so viele Aenderungen, wie die Vorschau vollstaendig zeigt
+// (drei Zeilen) plus eine zum Erkennen einer Ueberschreitung; mehr Aenderungen
+// werden nie zur Bestaetigung angeboten (die Application lehnt mehr als eine
+// ab, die Erstzuordnung hat zwei). Haelt den Stack der Touch-/Commitpfade
+// klein.
+inline constexpr std::size_t kFermentationUiSensorMaxChanges = 4U;
 struct FermentationUiSensorChangeSet {
     std::array<FermentationUiSensorChange, kFermentationUiSensorMaxChanges>
         changes{};
