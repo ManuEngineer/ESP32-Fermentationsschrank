@@ -543,6 +543,12 @@ class FermentationTouchWorkspace {
         const FermentationUiSnapshot& snapshot,
         const device_platform::DeviceUiTarget& target,
         const ProgramCatalog* catalog = nullptr);
+    // The same press, filled into the caller's default-constructed result (no
+    // second Press object on the stack of a caller that keeps the result).
+    void pressInto(const FermentationUiSnapshot& snapshot,
+                   const device_platform::DeviceUiTarget& target,
+                   const ProgramCatalog* catalog,
+                   FermentationUiWorkspacePress& result);
 
     [[nodiscard]] bool selectProgram(const std::string& programId,
                                      const ProgramCatalog& catalog);
@@ -683,10 +689,10 @@ class FermentationTouchWorkspace {
                    std::size_t slotIndex,
                    const FermentationUiWorkspaceView& current,
                    FermentationUiWorkspacePress& result);
-    [[nodiscard]] FermentationUiWorkspacePress pressImpl(
-        const FermentationUiSnapshot& snapshot,
-        const device_platform::DeviceUiTarget& target,
-        const ProgramCatalog* catalog);
+    void pressImpl(const FermentationUiSnapshot& snapshot,
+                   const device_platform::DeviceUiTarget& target,
+                   const ProgramCatalog* catalog,
+                   FermentationUiWorkspacePress& result);
     [[nodiscard]] bool navigate(FermentationUiWorkspaceSlotAction action);
     [[nodiscard]] bool goBack();
     void setSlot(FermentationUiWorkspaceView& view, std::size_t index,

@@ -250,8 +250,10 @@ WorkspaceTouchTickResult processWorkspaceTouch(
             holdTickRequired = true;
         }
         if (freshPressEdge && result.pressedTarget.has_value()) {
-            press = routePress(workspace, snapshot, screen, touchX, touchY,
-                               catalog);
+            // Same target and same press as routePress(screen, x, y); the
+            // result is filled into `press` in place (no second Press).
+            workspace.pressInto(snapshot, *result.pressedTarget, catalog,
+                                press);
             shouldDispatch = true;
         }
     }
