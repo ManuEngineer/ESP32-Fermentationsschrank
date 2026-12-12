@@ -667,6 +667,17 @@ void logHarnessDs18b20Budget(
 }
 #endif
 
+// Read-only evidence for the sensor page (value copy under the engine's own
+// short lock, like the channel sources); it binds and changes nothing. Without
+// a running sampler the page states "enumeration not available" honestly.
+void publishSensorEnumerationIfRunning(
+    fermentation::FermentationApplication& application,
+    const device_platform_esp_idf::Ds18b20Sampler& sampler) {
+    if (sampler.running()) {
+        application.publishSensorEnumeration(sampler.report());
+    }
+}
+
 }  // namespace
 
 extern "C" void app_main(void) {
@@ -990,13 +1001,7 @@ extern "C" void app_main(void) {
         platform.update();
         sntp.poll();
         publishControlSensorEvidence(application, controlSensorEvidence);
-        if (ds18b20Sampler.running()) {
-            // Read-only evidence for the sensor page (value copy under the
-            // engine's own short lock, like the channel sources); it binds and
-            // changes nothing. Without a running sampler the page states
-            // "enumeration not available" honestly.
-            application.publishSensorEnumeration(ds18b20Sampler.report());
-        }
+        publishSensorEnumerationIfRunning(application, ds18b20Sampler);
         application.update();
         const bool touchPressObserved =
             updateProductUi(application, displayRenderer.get(), uiWorkspace,
