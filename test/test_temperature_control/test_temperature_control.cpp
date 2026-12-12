@@ -405,7 +405,7 @@ void test_lifecycle_boundary_resets_pi_and_qualification_ram() {
                      second.controlRequest->identity.sequence);
 }
 
-void test_yogurt_draft_exposes_existing_trial_air_limit_conflict() {
+void test_yogurt_draft_is_not_blocked_by_the_widened_trial_air_limit() {
     auto document = FactoryProgramCatalog::find("yogurt-mild");
     TEST_ASSERT_TRUE(document.has_value());
     TEST_ASSERT_FALSE(
@@ -438,11 +438,16 @@ void test_yogurt_draft_exposes_existing_trial_air_limit_conflict() {
     TEST_ASSERT_EQUAL_UINT32(
         300U,
         *decoded.document->program.fermentationStages.front().durationMinutes);
+    // Owner decision 2026-12-13: air control up to 78 C (80 C absolute maximum
+    // with a 2 K margin). The yogurt reference (43 C) is therefore no longer
+    // blocked by the trial air limit; the upper block still holds.
     const auto trial = r1_trial::trialControlChainParameters();
-    TEST_ASSERT_TRUE(43.0 > trial.pi.airLimitUpperBlockCelsius);
+    TEST_ASSERT_TRUE(43.0 < trial.pi.airLimitUpperReduceStartCelsius);
     TemperatureController controller(trial.pi, trial.policy);
+    const auto free = controller.evaluate(productInput(100U, 43.0, 35.0, 43.0));
+    TEST_ASSERT_TRUE(free.reason != TemperatureControlReason::AirLimitBlocked);
     const auto blocked = controller.evaluate(
-        productInput(100U, 43.0, 35.0, trial.pi.airLimitUpperBlockCelsius));
+        productInput(200U, 43.0, 35.0, trial.pi.airLimitUpperBlockCelsius));
     TEST_ASSERT_TRUE(blocked.reason ==
                      TemperatureControlReason::AirLimitBlocked);
     TEST_ASSERT_TRUE(blocked.status == TemperatureControlStatus::Off);
@@ -1129,7 +1134,7 @@ int main(int argc, char** argv) {
     RUN_TEST(
         test_integral_headroom_caps_exact_and_oversized_steps_and_reduces_existing_i);
     RUN_TEST(test_lifecycle_boundary_resets_pi_and_qualification_ram);
-    RUN_TEST(test_yogurt_draft_exposes_existing_trial_air_limit_conflict);
+    RUN_TEST(test_yogurt_draft_is_not_blocked_by_the_widened_trial_air_limit);
     RUN_TEST(test_product_air_limit_reduces_and_blocks_normal_demand);
     RUN_TEST(
         test_product_air_limit_blocking_returns_idle_for_both_pi_directions);

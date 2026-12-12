@@ -479,10 +479,9 @@ ausfuehrbar (siehe Programmmodell).
 ### Modellgrenzen und offene Produktentscheide
 
 Die aktuellen Modellgrenzen (`program_limits.hpp`) sind: Fermentationstemperatur
-4–45 °C, Dauer 1–20 160 min (14 Tage), genau eine Fermentationsphase,
+4–72 °C (Ownerentscheid 2026-12-13, vorher 45 °C), Dauer 1–20 160 min (14 Tage), genau eine Fermentationsphase,
 Qualifikationsband 0,1–2 °C, Kuehlziel 4–25 °C. Modellvaliditaet ist weder eine
-Hardware- noch eine Lebensmittelqualifikation. Fuer R1 bleiben 45 °C und eine Phase
-unveraendert. Offene Produktentscheide (nicht entschieden, nicht implementiert):
+Hardware- noch eine Lebensmittelqualifikation. Fuer R1 gelten 72 °C und eine Phase. Offene Produktentscheide (nicht entschieden, nicht implementiert):
 
 - Erweiterung der maximalen Programmdauer, erwogen bis 90 Tage; dabei waeren
   insbesondere Recovery und Dauerbetrieb zu beurteilen.

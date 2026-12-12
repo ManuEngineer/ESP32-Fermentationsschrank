@@ -1378,7 +1378,10 @@ void test_mutation_codec_validates_static_field_ranges_and_completion() {
                program_limits::kMaximumQualificationBandCelsius),
         true);
     assertMutationDecodeStatus(manual(3.99, 1U, 0.5), false);
-    assertMutationDecodeStatus(manual(45.01, 1U, 0.5), false);
+    assertMutationDecodeStatus(
+        manual(program_limits::kMaximumFermentationTemperatureCelsius + 0.01,
+               1U, 0.5),
+        false);
     assertMutationDecodeStatus(manual(30.0, 0U, 0.5), false);
     assertMutationDecodeStatus(manual(30.0, 20161U, 0.5), false);
     assertMutationDecodeStatus(manual(30.0, 1U, 0.09), false);
