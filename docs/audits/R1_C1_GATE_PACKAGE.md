@@ -84,6 +84,8 @@ Das ESP-IDF-Upgrade auf v6.1.1 erfolgt in einem separaten PR nach Abschluss von 
 
 Setzen der Zielbindung: Eintrag der Felder durch den Owner mit Journalzeile (§8); ein neuer Hash bedeutet neues `G-T`.
 
+**Zuordnung des Softwarestands nach PR #235 (Stand 2026-12-12, keine Bindung).** `main` `5202de563f9a88d12992eb447e4ad18f43d2d39c` (Merge von PR #235) hat denselben Git-Baum (`3a3795a27ebc900d4488223e348b480df1d45cfc`) wie der PR-HEAD `7ed73ce`; seit dem Quellstand der I8-Builds (`6d12ad2`) änderte sich ausserhalb von `docs/` nichts. Die Builder-Nachweise in [ISSUE234_R1_SOFTWARE_TARGET_STATE_EVIDENCE](ISSUE234_R1_SOFTWARE_TARGET_STATE_EVIDENCE.md) (beide ESP-IDF-v6.1.1-Profile, D-1-Bindung, Ressourcenvergleich) gelten daher unverändert für den gemergten Stand. Sie sind **keine** Zielbindung dieses Abschnitts: Es wurde kein Trial-Image (`build_r1_control_trial.py`) gebaut, die Binärdateien sind nicht archiviert (nur Hashes), und die Hashes sind wegen der eingebetteten Bauzeit nicht reproduzierbar. Ein konkreter Bedarf für einen Offline-Build ist derzeit nicht festgestellt: Der G-P1-/Zielstand ist noch nicht festgelegt, ein Zielimage ist nicht gewählt und `UNBOUND` bleibt. Daraus folgt keine Pflicht, produktive I3/I5 oder die endgültige #35-Parametrierung vor C1 abzuschliessen: Nach [Plan #35 §4](../tasks/issue-35-dependency-resolution-plan.md) setzt Ü3/Ü4 nicht Ü5 voraus, V1 ist Vorgänger von Ü6/G-P2; die Gate-Rolle der übrigen offenen Kriterien bleibt gemäss A.3, A.4 und A.5 offen. Es wird keine neue Vorgängerkante und keine Freigabe abgeleitet.
+
 ## 2. Durchführung und Evidence-Quellen (nur Verweise)
 
 Die Durchführung des C1-Nachweises ist eine externe Aufgabe und folgt den **bestehenden Fachverträgen**,
