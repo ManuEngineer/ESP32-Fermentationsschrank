@@ -933,6 +933,13 @@ extern "C" void app_main(void) {
                  device_platform_esp_idf::ds18b20SamplerStartResultName(
                      samplerStart));
     }
+    // Local sensor administration (#28): the touch pages show the stored
+    // assignment, the last bus enumeration and the used identity read-only. The
+    // device composition never releases sensor writing in this change: the
+    // flag stays false (explicit, not merely the default), so the edit flow is
+    // locked with the visible reason "sensor writing not released". Releasing
+    // it is a separate owner decision.
+    application.setSensorCommissioningWriteAuthorized(false);
     // Per-role sensor evidence for the control chain (Issue #218). The quality
     // configuration is TBD_COMMISSIONING (#35): without it no evidence is
     // produced and no sensor can become Valid (fail-closed).
@@ -983,6 +990,13 @@ extern "C" void app_main(void) {
         platform.update();
         sntp.poll();
         publishControlSensorEvidence(application, controlSensorEvidence);
+        if (ds18b20Sampler.running()) {
+            // Read-only evidence for the sensor page (value copy under the
+            // engine's own short lock, like the channel sources); it binds and
+            // changes nothing. Without a running sampler the page states
+            // "enumeration not available" honestly.
+            application.publishSensorEnumeration(ds18b20Sampler.report());
+        }
         application.update();
         const bool touchPressObserved =
             updateProductUi(application, displayRenderer.get(), uiWorkspace,

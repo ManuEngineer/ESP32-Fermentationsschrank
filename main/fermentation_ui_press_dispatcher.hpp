@@ -144,6 +144,8 @@ class UiRenderGate {
         if (presentation_.hasCopy()) {
             workspace.adoptDeviceName(presentation_.get().deviceName);
         }
+        // A sensor candidate never outlives its session or state (#28).
+        workspace.reconcileSensorSession(snapshot_);
     }
 
     // 2. After touch handling: refresh the presentation copy for the page

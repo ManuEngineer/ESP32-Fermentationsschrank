@@ -877,6 +877,11 @@ bool FermentationTouchWorkspace::isPageExitAction(
         case FermentationUiWorkspaceSlotAction::TextEditCommit:
         case FermentationUiWorkspaceSlotAction::DiscardProgramEdit:
         case FermentationUiWorkspaceSlotAction::ResetFault:
+        case FermentationUiWorkspaceSlotAction::NavigateSensors:
+        case FermentationUiWorkspaceSlotAction::SensorEditBegin:
+        case FermentationUiWorkspaceSlotAction::SensorEditPreview:
+        case FermentationUiWorkspaceSlotAction::SensorEditDiscard:
+        case FermentationUiWorkspaceSlotAction::SensorCommit:
             return false;
     }
     return false;
@@ -982,6 +987,23 @@ std::vector<device_platform::TextKey> FermentationTouchWorkspace::routeForPage(
         case FermentationUiPage::ValueEdit:
             route.push_back(key("programs"));
             route.push_back(key("edit"));
+            break;
+        case FermentationUiPage::SensorList:
+            route.push_back(key("settings"));
+            route.push_back(key("service"));
+            route.push_back(key("sensors"));
+            break;
+        case FermentationUiPage::SensorEdit:
+            route.push_back(key("settings"));
+            route.push_back(key("service"));
+            route.push_back(key("sensors"));
+            route.push_back(key("edit"));
+            break;
+        case FermentationUiPage::SensorPreview:
+            route.push_back(key("settings"));
+            route.push_back(key("service"));
+            route.push_back(key("sensors"));
+            route.push_back(key("preview"));
             break;
     }
     return route;
@@ -1098,6 +1120,26 @@ void FermentationTouchWorkspace::setCanonicalPageStack(
         case FermentationUiPage::HeaderClock:
         case FermentationUiPage::HeaderWebAccess:
             pageStack_.push_back(page);
+            break;
+        case FermentationUiPage::SensorList:
+            pageStack_.insert(
+                pageStack_.end(),
+                {FermentationUiPage::Settings, FermentationUiPage::Service,
+                 FermentationUiPage::SensorList});
+            break;
+        case FermentationUiPage::SensorEdit:
+            pageStack_.insert(
+                pageStack_.end(),
+                {FermentationUiPage::Settings, FermentationUiPage::Service,
+                 FermentationUiPage::SensorList,
+                 FermentationUiPage::SensorEdit});
+            break;
+        case FermentationUiPage::SensorPreview:
+            pageStack_.insert(
+                pageStack_.end(),
+                {FermentationUiPage::Settings, FermentationUiPage::Service,
+                 FermentationUiPage::SensorList, FermentationUiPage::SensorEdit,
+                 FermentationUiPage::SensorPreview});
             break;
     }
     page_ = page;
@@ -1362,14 +1404,18 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makePageView(
             break;
         }
         case FermentationUiPage::ValueEdit: {
-            view.title = key(valueEditProgramField_.has_value()
+            view.title = key(valueEditSensorOffset_ ? "sensor-offset"
+                             : valueEditProgramField_.has_value()
                                  ? programFieldTitleKey(*valueEditProgramField_)
                                  : valueEditTitleKey(valueEditField_));
             view.pager.currentIndex = pager_.currentIndex;
             FermentationUiValueEditView edit;
             edit.field = valueEditField_;
             edit.candidate = valueEdit_.candidate();
-            if (valueEditProgramField_.has_value()) {
+            if (valueEditSensorOffset_) {
+                edit.unit = FermentationUiValueUnit::Celsius;
+                edit.wholeNumber = false;
+            } else if (valueEditProgramField_.has_value()) {
                 edit.unit = programFieldUnit(*valueEditProgramField_);
                 edit.wholeNumber =
                     isWholeNumberProgramField(*valueEditProgramField_);
@@ -1382,7 +1428,18 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makePageView(
                         : FermentationUiValueUnit::Minutes;
                 edit.wholeNumber = isWholeNumberStartField(valueEditField_);
             }
-            if (valueEditProgramField_.has_value()) {
+            if (valueEditSensorOffset_) {
+                // Sensor offset: representable as the existing SensorOffset
+                // (finite, within the firmware limit); the record validation
+                // runs again in the Application.
+                auto probe = valueEdit_;
+                if (probe.apply({NumericEditAction::Commit, 0U}) &&
+                    probe.committedValue().has_value()) {
+                    edit.commitValid = device_platform::SensorOffset::create(
+                                           *probe.committedValue())
+                                           .offset.has_value();
+                }
+            } else if (valueEditProgramField_.has_value()) {
                 // Program field: the candidate with the value applied must
                 // pass the existing program validator for exactly this field.
                 auto probe = valueEdit_;
@@ -1699,6 +1756,10 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makePageView(
             break;
         case FermentationUiPage::Service:
             view.title = key("service");
+            // One content row opens the sensor administration (#28); the read
+            // view needs no PIN, only editing does.
+            view.pager.itemCount = 1U;
+            view.pager.currentIndex = 0U;
             if (!snapshot.service.available)
                 view.blockedReason =
                     snapshot.service.unavailableReason.value_or(
@@ -1725,6 +1786,80 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makePageView(
                     FermentationUiWorkspaceSlotAction::NavigateRecovery,
                     snapshot.service.available);
             break;
+        case FermentationUiPage::SensorList: {
+            view.title = key("sensors");
+            view.sensors = makeSensorPageView(snapshot);
+            view.pager.itemCount = sensorEntryCount(snapshot.sensors) *
+                                   kFermentationUiSensorLinesPerEntry;
+            view.pager.currentIndex =
+                std::min(pager_.currentIndex, view.pager.itemCount == 0U
+                                                  ? std::size_t{0U}
+                                                  : view.pager.itemCount - 1U);
+            const auto entry = sensorEntryAt(
+                snapshot.sensors,
+                view.pager.currentIndex / kFermentationUiSensorLinesPerEntry);
+            view.sensors->ref = entry;
+            const auto blocked = sensorEditBlockedReason(snapshot);
+            view.blockedReason = blocked;
+            setSlot(view, 1U, "up",
+                    FermentationUiWorkspaceSlotAction::MovePagerUp,
+                    view.pager.canMoveUp());
+            setSlot(view, 2U, "down",
+                    FermentationUiWorkspaceSlotAction::MovePagerDown,
+                    view.pager.canMoveDown());
+            // An unconfigured record allows assigning the two fixed roles but
+            // not adding a product probe (the add entry does not exist then).
+            setSlot(view, 3U, "edit",
+                    FermentationUiWorkspaceSlotAction::SensorEditBegin,
+                    !blocked.has_value());
+            break;
+        }
+        case FermentationUiPage::SensorEdit: {
+            view.title = key("sensor-edit");
+            view.sensors = makeSensorPageView(snapshot);
+            view.pager.itemCount = sensorEditRowCount(sensorEditRef_);
+            view.pager.currentIndex = 0U;
+            // Reasons shown on the edit page: no detected ROM to choose, or a
+            // new ROM that does not inherit the offset of another identity.
+            if (sensorEditRowAt(sensorEditRef_, 0U) ==
+                    FermentationUiSensorEditRow::Rom &&
+                view.sensors->choices.count == 0U) {
+                view.blockedReason = key("sensor-edit-no-choice");
+            } else if (const auto* entry = sensorCandidateEntry(
+                           view.sensors->candidate, sensorEditRef_);
+                       entry != nullptr && entry->rom != 0U &&
+                       view.sensors->changed) {
+                const auto* before = sensorCandidateEntry(
+                    snapshot.sensors.stored, sensorEditRef_);
+                if (before == nullptr || before->rom != entry->rom) {
+                    view.blockedReason = key("sensor-offset-reset");
+                }
+            }
+            setSlot(view, 0U, "cancel",
+                    FermentationUiWorkspaceSlotAction::SensorEditDiscard);
+            setSlot(view, 1U, "up", FermentationUiWorkspaceSlotAction::None,
+                    false);
+            setSlot(view, 2U, "preview",
+                    FermentationUiWorkspaceSlotAction::SensorEditPreview,
+                    view.sensors->candidateValid && view.sensors->changed);
+            setSlot(view, 3U, "down", FermentationUiWorkspaceSlotAction::None,
+                    false);
+            break;
+        }
+        case FermentationUiPage::SensorPreview: {
+            view.title = key("sensor-preview");
+            view.sensors = makeSensorPageView(snapshot);
+            setSlot(view, 0U, "back",
+                    FermentationUiWorkspaceSlotAction::NavigateBack);
+            setSlot(view, 1U, "cancel",
+                    FermentationUiWorkspaceSlotAction::SensorEditDiscard);
+            setSlot(view, 2U, "up", FermentationUiWorkspaceSlotAction::None,
+                    false);
+            setSlot(view, 3U, "confirm",
+                    FermentationUiWorkspaceSlotAction::SensorCommit,
+                    view.sensors->candidateValid && view.sensors->changed);
+            break;
+        }
         case FermentationUiPage::Pin:
             view.title = key("pin");
             // "PIN forgotten?" needs no PIN entry (O-R1 = B+); it starts the
@@ -2138,6 +2273,9 @@ bool FermentationTouchWorkspace::navigate(
         case FermentationUiWorkspaceSlotAction::NavigateService:
             destination = FermentationUiPage::Service;
             break;
+        case FermentationUiWorkspaceSlotAction::NavigateSensors:
+            destination = FermentationUiPage::SensorList;
+            break;
         case FermentationUiWorkspaceSlotAction::NavigatePin:
             destination = FermentationUiPage::Pin;
             break;
@@ -2188,6 +2326,12 @@ bool FermentationTouchWorkspace::goBack() {
         return false;
     const auto left = page_;
     if (left == FermentationUiPage::Pin) pinEntry_.reset();
+    // Leaving the edit page (back or cancel) drops the candidate; the preview
+    // returns to the edit page with the candidate kept. The offset keypad is a
+    // sub-step of the edit page.
+    if (left == FermentationUiPage::SensorEdit) discardSensorCandidate();
+    if (left == FermentationUiPage::ValueEdit && valueEditSensorOffset_)
+        valueEditSensorOffset_ = false;
     if (pageStack_.size() == 2U) {
         pageStack_.resize(1U);
         page_ = FermentationUiPage::Home;
@@ -2463,6 +2607,53 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressSlot(
             commitValueEdit();
             result.navigated = true;
             break;
+        case FermentationUiWorkspaceSlotAction::SensorEditBegin: {
+            // Only offered without a blocking reason; checked again here.
+            if (sensorEditBlockedReason(snapshot).has_value()) break;
+            auto ref = current.sensors.has_value()
+                           ? current.sensors->ref
+                           : FermentationUiSensorEntryRef{};
+            FermentationUiSensorCandidate candidate;
+            if (!beginSensorCandidate(snapshot.sensors, ref, candidate)) break;
+            sensorCandidate_ = candidate;
+            sensorEditRef_ = ref;
+            sensorSessionId_ = snapshot.sensors.sessionId;
+            sensorBasisRevision_ = snapshot.sensors.revision;
+            sensorOutcome_ = FermentationUiSensorOutcome::None;
+            pageStack_.push_back(FermentationUiPage::SensorEdit);
+            page_ = FermentationUiPage::SensorEdit;
+            pager_.currentIndex = 0U;
+            result.navigated = true;
+            break;
+        }
+        case FermentationUiWorkspaceSlotAction::SensorEditPreview:
+            if (sensorCandidate_.has_value() &&
+                page_ == FermentationUiPage::SensorEdit &&
+                current.sensors.has_value() &&
+                current.sensors->candidateValid && current.sensors->changed) {
+                pageStack_.push_back(FermentationUiPage::SensorPreview);
+                page_ = FermentationUiPage::SensorPreview;
+                pager_.currentIndex = 0U;
+                result.navigated = true;
+            }
+            break;
+        case FermentationUiWorkspaceSlotAction::SensorEditDiscard:
+            // Abort: nothing is written, the stored record stays untouched.
+            discardSensorCandidate();
+            returnToSensorList();
+            result.navigated = true;
+            break;
+        case FermentationUiWorkspaceSlotAction::SensorCommit:
+            if (sensorCandidate_.has_value() &&
+                page_ == FermentationUiPage::SensorPreview &&
+                current.sensors.has_value() &&
+                current.sensors->candidateValid && current.sensors->changed) {
+                result.applySensorCommissioning =
+                    FermentationUiApplySensorCommissioningCommand{
+                        *sensorCandidate_, sensorSessionId_,
+                        sensorBasisRevision_};
+            }
+            break;
         case FermentationUiWorkspaceSlotAction::ServicePinCommit:
             // The slot is only enabled for a complete entry. The candidate
             // leaves the workspace in the command and is dropped here.
@@ -2494,6 +2685,8 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::press(
     const FermentationUiSnapshot& snapshot,
     const device_platform::DeviceUiTarget& target,
     const ProgramCatalog* catalog) {
+    // A candidate never outlives its session, service state or revision.
+    reconcileSensorSession(snapshot);
     const auto pageBefore = page_;
     auto result = pressImpl(snapshot, target, catalog);
     // Leaving the factory reset page by any navigation (back, home, header)
@@ -2607,6 +2800,30 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressImpl(
                          current.pager.canMoveUp()) ||
                         (target.column == 1U && target.row == 1U &&
                          current.pager.canMoveDown())));
+        } else if (page_ == FermentationUiPage::Service) {
+            // One row: the sensor administration (read view, no PIN needed).
+            enabled = target.column == 0U && target.row == 0U;
+        } else if (page_ == FermentationUiPage::SensorEdit &&
+                   current.sensors.has_value()) {
+            const auto& sensors = *current.sensors;
+            enabled = false;
+            if (target.column == 0U &&
+                target.row < sensorEditRowCount(sensors.ref)) {
+                switch (sensorEditRowAt(sensors.ref, target.row)) {
+                    case FermentationUiSensorEditRow::Rom:
+                        enabled = sensors.choices.count > 0U;
+                        break;
+                    case FermentationUiSensorEditRow::Offset: {
+                        const auto* entry = sensorCandidateEntry(
+                            sensors.candidate, sensors.ref);
+                        enabled = entry != nullptr && entry->rom != 0U;
+                        break;
+                    }
+                    case FermentationUiSensorEditRow::Remove:
+                        enabled = true;
+                        break;
+                }
+            }
         } else if (page_ == FermentationUiPage::Settings &&
                    current.settings.has_value()) {
             const auto index = current.pager.currentIndex + target.row;
@@ -2691,6 +2908,16 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressImpl(
             if (page_ == FermentationUiPage::Settings) {
                 auto pressed = pressSettingsRow(
                     snapshot, current.pager.currentIndex + target.row);
+                pressed.interaction = result.interaction;
+                return pressed;
+            }
+            if (page_ == FermentationUiPage::Service) {
+                result.navigated = navigate(
+                    FermentationUiWorkspaceSlotAction::NavigateSensors);
+                return result;
+            }
+            if (page_ == FermentationUiPage::SensorEdit) {
+                auto pressed = pressSensorEditRow(snapshot, target.row);
                 pressed.interaction = result.interaction;
                 return pressed;
             }
@@ -2844,6 +3071,7 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressContentCell(
     const auto manualSlot = manualSlotForPage(page_);
     if (isNumericStartField(field)) {
         valueEditField_ = field;
+        valueEditSensorOffset_ = false;
         valueEditProgramField_.reset();
         valueEditSlot_ =
             manualSlot.value_or(FermentationUiManualDraftSlot::StartCandidate);
@@ -2948,7 +3176,14 @@ void FermentationTouchWorkspace::commitValueEdit() {
     // accepts for this field, so a parsed value is stored as-is.
     if (valueEdit_.apply({NumericEditAction::Commit, 0U}) &&
         valueEdit_.committedValue().has_value()) {
-        if (valueEditProgramField_.has_value()) {
+        if (valueEditSensorOffset_) {
+            if (sensorCandidate_.has_value()) {
+                static_cast<void>(
+                    setSensorCandidateOffset(sensorEditRef_, *sensorCandidate_,
+                                             *valueEdit_.committedValue()));
+            }
+            valueEditSensorOffset_ = false;
+        } else if (valueEditProgramField_.has_value()) {
             // Program editor: the candidate copy takes the value.
             if (programEditCandidate_.has_value()) {
                 setProgramNumeric(programEditCandidate_->program,
@@ -3299,6 +3534,7 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressProgramEditCell(
     }
     if (isNumericProgramField(field)) {
         valueEditProgramField_ = field;
+        valueEditSensorOffset_ = false;
         const auto value = programNumericValue(candidate->program, field);
         valueEdit_.reset(value.has_value() ? programNumericText(field, *value)
                                            : std::string{});
@@ -3394,6 +3630,194 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressPinPadCell(
             break;
     }
     return result;
+}
+
+std::optional<device_platform::TextKey>
+FermentationTouchWorkspace::sensorEditBlockedReason(
+    const FermentationUiSnapshot& snapshot) const {
+    const auto& sensors = snapshot.sensors;
+    // The permanent device-path reason comes first: signing in cannot help.
+    if (!sensors.configurationReadable) return key("sensor-blocked-unreadable");
+    if (!sensors.recordFits) return key("sensor-blocked-record");
+    if (!sensors.writeAuthorized) return key("sensor-blocked-write");
+    if (!snapshot.service.available) {
+        return snapshot.service.unavailableReason.value_or(
+            key("service-locked"));
+    }
+    if (sensors.runBlocksEdit) return key("sensor-blocked-run");
+    return std::nullopt;
+}
+
+FermentationUiSensorPageView FermentationTouchWorkspace::makeSensorPageView(
+    const FermentationUiSnapshot& snapshot) const {
+    FermentationUiSensorPageView view;
+    view.outcome = sensorOutcome_;
+    view.ref = sensorEditRef_;
+    if (sensorCandidate_.has_value()) {
+        view.candidate = *sensorCandidate_;
+        view.choices = sensorRomChoices(snapshot.sensors, *sensorCandidate_,
+                                        sensorEditRef_);
+        view.candidateValid = sensorCandidateValid(*sensorCandidate_);
+        view.changed = !(*sensorCandidate_ == snapshot.sensors.stored);
+    }
+    return view;
+}
+
+void FermentationTouchWorkspace::discardSensorCandidate() noexcept {
+    sensorCandidate_.reset();
+    sensorBasisRevision_.reset();
+    valueEditSensorOffset_ = false;
+}
+
+void FermentationTouchWorkspace::returnToSensorList() noexcept {
+    while (page_ != FermentationUiPage::SensorList && pageStack_.size() > 1U) {
+        pageStack_.pop_back();
+        page_ = pageStack_.back();
+    }
+    pager_.currentIndex = 0U;
+    valueEditSensorOffset_ = false;
+}
+
+void FermentationTouchWorkspace::reconcileSensorSession(
+    const FermentationUiSnapshot& snapshot) {
+    if (!sensorCandidate_.has_value()) return;
+    const auto& sensors = snapshot.sensors;
+    const bool bound = sensors.sessionId == sensorSessionId_ &&
+                       snapshot.service.available && sensors.writeAuthorized &&
+                       !sensors.runBlocksEdit &&
+                       sensors.configurationReadable &&
+                       sensors.revision == sensorBasisRevision_;
+    if (bound) return;
+    markRenderRelevantChange();
+    discardSensorCandidate();
+    sensorOutcome_ = FermentationUiSensorOutcome::Discarded;
+    returnToSensorList();
+}
+
+FermentationUiWorkspacePress FermentationTouchWorkspace::pressSensorEditRow(
+    const FermentationUiSnapshot& snapshot, std::size_t row) {
+    FermentationUiWorkspacePress result;
+    if (!sensorCandidate_.has_value()) return result;
+    switch (sensorEditRowAt(sensorEditRef_, row)) {
+        case FermentationUiSensorEditRow::Rom: {
+            // Cycle through the detected ROMs of the role's bus; the ROM of the
+            // candidate is replaced, the offset follows the identity.
+            const auto choices = sensorRomChoices(
+                snapshot.sensors, *sensorCandidate_, sensorEditRef_);
+            if (choices.count == 0U) return result;
+            const auto* entry =
+                sensorCandidateEntry(*sensorCandidate_, sensorEditRef_);
+            std::size_t next = 0U;
+            for (std::size_t i = 0U; entry != nullptr && i < choices.count;
+                 ++i) {
+                if (choices.roms[i] == entry->rom) {
+                    next = (i + 1U) % choices.count;
+                    break;
+                }
+            }
+            result.navigated =
+                setSensorCandidateRom(snapshot.sensors, sensorEditRef_,
+                                      *sensorCandidate_, choices.roms[next]);
+            return result;
+        }
+        case FermentationUiSensorEditRow::Offset: {
+            const auto* entry =
+                sensorCandidateEntry(*sensorCandidate_, sensorEditRef_);
+            if (entry == nullptr || entry->rom == 0U) return result;
+            // Same compact decimal text the keypad edits.
+            char text[24];
+            std::snprintf(text, sizeof(text), "%.3f", entry->offsetCelsius);
+            std::string value = text;
+            while (!value.empty() && value.back() == '0') value.pop_back();
+            if (!value.empty() && value.back() == '.') value.pop_back();
+            if (value.empty() || value == "-0") value = "0";
+            valueEditSensorOffset_ = true;
+            valueEditProgramField_.reset();
+            valueEditSlot_ = FermentationUiManualDraftSlot::StartCandidate;
+            valueEdit_.reset(std::move(value));
+            pageStack_.push_back(FermentationUiPage::ValueEdit);
+            page_ = FermentationUiPage::ValueEdit;
+            displayLanguageChangeFailed_ = false;
+            result.navigated = true;
+            return result;
+        }
+        case FermentationUiSensorEditRow::Remove:
+            if (!removeSensorCandidateProduct(sensorEditRef_,
+                                              *sensorCandidate_)) {
+                return result;
+            }
+            // The removal is a change like any other: the preview shows it and
+            // the explicit confirmation commits it.
+            if (sensorCandidateValid(*sensorCandidate_) &&
+                !(*sensorCandidate_ == snapshot.sensors.stored)) {
+                pageStack_.push_back(FermentationUiPage::SensorPreview);
+                page_ = FermentationUiPage::SensorPreview;
+                pager_.currentIndex = 0U;
+            }
+            result.navigated = true;
+            return result;
+    }
+    return result;
+}
+
+void FermentationTouchWorkspace::noteSensorCommissioningOutcome(
+    const FermentationUiCommandResult& result) {
+    markRenderRelevantChange();
+    using Outcome = FermentationUiSensorOutcome;
+    Outcome outcome = Outcome::Failed;
+    if (const auto* commit =
+            std::get_if<ConfigurationCommitStatus>(&result.detail)) {
+        switch (*commit) {
+            case ConfigurationCommitStatus::Activated:
+                outcome = Outcome::Applied;
+                break;
+            case ConfigurationCommitStatus::NoChange:
+                outcome = Outcome::NoChange;
+                break;
+            case ConfigurationCommitStatus::ConfigurationConflictFailure:
+                outcome = Outcome::ConfigurationChanged;
+                break;
+            case ConfigurationCommitStatus::ConfigurationValidationFailure:
+                outcome = Outcome::InvalidCandidate;
+                break;
+            default:
+                break;
+        }
+    } else if (const auto* preview =
+                   std::get_if<ConfigurationPreviewStatus>(&result.detail)) {
+        switch (*preview) {
+            case ConfigurationPreviewStatus::NotAllowed:
+                outcome = Outcome::RunActive;
+                break;
+            case ConfigurationPreviewStatus::InvalidCandidate:
+                outcome = Outcome::InvalidCandidate;
+                break;
+            case ConfigurationPreviewStatus::StateChanged:
+                outcome = Outcome::ConfigurationChanged;
+                break;
+            default:
+                break;
+        }
+    } else if (const auto* detail =
+                   std::get_if<FermentationUiDetailStatus>(&result.detail)) {
+        switch (*detail) {
+            case FermentationUiDetailStatus::SensorServiceLocked:
+                outcome = Outcome::ServiceLocked;
+                break;
+            case FermentationUiDetailStatus::SensorSessionChanged:
+                outcome = Outcome::SessionChanged;
+                break;
+            case FermentationUiDetailStatus::SensorWriteNotAuthorized:
+                outcome = Outcome::WriteNotAuthorized;
+                break;
+            default:
+                break;
+        }
+    }
+    // Whatever the verdict: no old candidate survives a step.
+    discardSensorCandidate();
+    sensorOutcome_ = outcome;
+    returnToSensorList();
 }
 
 void FermentationTouchWorkspace::noteServicePinOutcome(

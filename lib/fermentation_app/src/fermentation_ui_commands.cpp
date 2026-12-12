@@ -423,6 +423,38 @@ FermentationUiCommandResult FermentationUiCommandBridge::setDeviceName(
                                    FermentationUiCommandPhase::OwningOutcome);
 }
 
+FermentationUiCommandResult
+FermentationUiCommandBridge::applySensorCommissioning(
+    FermentationApplication& application,
+    const FermentationUiApplySensorCommissioningCommand& command) {
+    // The gates are decided by the Application at execution time; the bridge
+    // only projects them (decision only, no configuration access happened).
+    const auto outcome = application.applyLocalSensorCommissioning(
+        command.candidate, command.sessionId, command.expectedServiceRevision);
+    switch (outcome.gate) {
+        case LocalSensorCommissioningGate::ServiceLocked:
+            return makeResult(Category::Unavailable,
+                              FermentationUiDetailStatus::SensorServiceLocked,
+                              FermentationUiCommandPhase::DecisionOnly);
+        case LocalSensorCommissioningGate::SessionChanged:
+            return makeResult(Category::Rejected,
+                              FermentationUiDetailStatus::SensorSessionChanged,
+                              FermentationUiCommandPhase::DecisionOnly);
+        case LocalSensorCommissioningGate::WriteNotAuthorized:
+            return makeResult(
+                Category::Unavailable,
+                FermentationUiDetailStatus::SensorWriteNotAuthorized,
+                FermentationUiCommandPhase::DecisionOnly);
+        case LocalSensorCommissioningGate::Passed:
+            break;
+    }
+    if (outcome.preview != ConfigurationPreviewStatus::Success) {
+        return fromConfigurationPreview(outcome.preview);
+    }
+    return fromConfigurationCommit(outcome.commit,
+                                   FermentationUiCommandPhase::OwningOutcome);
+}
+
 FermentationUiCommandResult FermentationUiCommandBridge::applyProgramEdit(
     FermentationApplication& application,
     const FermentationUiProgramEditRequest& request,

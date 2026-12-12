@@ -127,6 +127,7 @@ bool equalNonTemperatureFields(const FermentationUiSnapshot& left,
         left.network.selectableModes != right.network.selectableModes ||
         left.webAccess != right.webAccess ||
         left.factoryReset != right.factoryReset ||
+        !(left.sensors == right.sensors) ||
         left.service.unavailableReason != right.service.unavailableReason) {
         return false;
     }

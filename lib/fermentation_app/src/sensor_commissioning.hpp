@@ -120,4 +120,11 @@ struct SensorCommissioningApplyResult {
     const std::optional<SensorCommissioningRecord>& current,
     const SensorCommissioningCommand& command);
 
+// Entfernt genau einen registrierten Produktfuehler (#28, E3-Erweitert). Rein:
+// die festen Rollen koennen nicht entfernt werden, ein unbekanntes ROM ergibt
+// nullopt. Der Offset des entfernten ROM geht verloren; ein spaeteres
+// Wiederhinzufuegen beginnt mit dem explizit gesetzten Offset (kein Uebertrag).
+[[nodiscard]] std::optional<SensorCommissioningRecord> removeProductProbe(
+    const SensorCommissioningRecord& current, device_platform::OneWireRom rom);
+
 }  // namespace fermentation

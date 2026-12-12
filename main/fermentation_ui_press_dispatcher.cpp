@@ -107,6 +107,20 @@ WorkspacePressDispatchResult dispatchWorkspacePress(
         result.outcome = WorkspacePressDispatchOutcome::OwningOutcome;
         return result;
     }
+    if (press.applySensorCommissioning.has_value()) {
+        // Local sensor commissioning (#28): every gate (lease, state, session,
+        // write release, revision) is decided by the Application at execution
+        // time; the UI only carries the candidate.
+        WorkspacePressDispatchResult result;
+        result.commandResult =
+            FermentationUiCommandBridge::applySensorCommissioning(
+                application, *press.applySensorCommissioning);
+        result.outcome = result.commandResult->phase ==
+                                 FermentationUiCommandPhase::OwningOutcome
+                             ? WorkspacePressDispatchOutcome::OwningOutcome
+                             : WorkspacePressDispatchOutcome::DecisionOnly;
+        return result;
+    }
     if (press.endServiceSession) {
         application.endLocalServiceSession();
         WorkspacePressDispatchResult result;
@@ -243,6 +257,11 @@ WorkspaceTouchTickResult processWorkspaceTouch(
     }
     if (shouldDispatch &&
         (screenPageBefore == FermentationUiPage::Service ||
+         screenPageBefore == FermentationUiPage::SensorList ||
+         screenPageBefore == FermentationUiPage::SensorEdit ||
+         screenPageBefore == FermentationUiPage::SensorPreview ||
+         // The offset keypad inside an open sensor edit.
+         workspace.hasSensorCandidate() ||
          screenPageBefore == FermentationUiPage::Recovery ||
          (screenPageBefore == FermentationUiPage::FactoryReset &&
           snapshot.factoryReset.kind == FactoryResetKind::PinProtected))) {
@@ -278,6 +297,13 @@ WorkspaceTouchTickResult processWorkspaceTouch(
         if (press.verifyServicePin.has_value() &&
             result.dispatch.servicePinResult.has_value()) {
             workspace.noteServicePinOutcome(*result.dispatch.servicePinResult);
+        }
+        if (press.applySensorCommissioning.has_value() &&
+            result.dispatch.commandResult.has_value()) {
+            // The sensor list shows the verdict; the candidate is dropped
+            // whatever it was.
+            workspace.noteSensorCommissioningOutcome(
+                *result.dispatch.commandResult);
         }
         if (press.setDisplayLanguage.has_value()) {
             // The language page shows a refused change; an accepted one

@@ -238,6 +238,19 @@ ApplicationConfigurationChangeResult commitUserConfigurationChange(
         });
 }
 
+FermentationUiSensorBusView makeSensorBusView(
+    const device_platform::Ds18b20BusReport& report) noexcept {
+    FermentationUiSensorBusView view;
+    view.reported = true;
+    view.presence = report.presence;
+    view.enumerationResult = report.enumeration.result;
+    view.roms = report.enumeration.roms;
+    view.count = report.enumeration.count;
+    view.overflow = report.enumeration.overflow;
+    view.bindingConflict = report.bindingConflict;
+    return view;
+}
+
 }  // namespace
 
 template <typename Request>
@@ -927,6 +940,7 @@ bool FermentationApplication::begin(
     runPersistenceCoordinator_.reset();
     recoveryDisposition_.reset();
     localServiceLease_ = device_platform::ServiceSessionLease{};
+    ++localServiceSessionId_;
     owningRuntimeEvidence_ = CrossRolePlausibilityContext{};
     uiRefreshTracker_ = FermentationUiRefreshRevisionTracker{};
     lifecycleState_ = ApplicationLifecycleState::Ready;
@@ -1303,6 +1317,65 @@ FermentationApplication::applySensorCommissioning(
     const std::optional<SensorCommissioningRecord>& record,
     const std::optional<ServiceConfigurationRevision>& expectedRevision) {
     const auto guard = applicationCallSerializer_.enter();
+    return applySensorCommissioningUnlocked(
+        record, expectedRevision, {ChangeOriginKind::InternalSystem, 1U});
+}
+
+LocalSensorCommissioningResult
+FermentationApplication::applyLocalSensorCommissioning(
+    const FermentationUiSensorCandidate& candidate, std::uint64_t sessionId,
+    const std::optional<ServiceConfigurationRevision>& expectedRevision) {
+    const auto guard = applicationCallSerializer_.enter();
+    LocalSensorCommissioningResult result;
+    // Decided before any configuration access and independent of the UI: a
+    // lease can expire, end or be replaced between opening and confirming.
+    if (!localServiceAvailableUnlocked()) {
+        result.gate = LocalSensorCommissioningGate::ServiceLocked;
+        return result;
+    }
+    if (sessionId != localServiceSessionId_) {
+        result.gate = LocalSensorCommissioningGate::SessionChanged;
+        return result;
+    }
+    if (!sensorCommissioningWriteAuthorized_) {
+        result.gate = LocalSensorCommissioningGate::WriteNotAuthorized;
+        return result;
+    }
+    result.gate = LocalSensorCommissioningGate::Passed;
+    const auto record = sensorRecordFromCandidate(candidate);
+    if (!record.has_value()) {
+        // An offset that is not a valid SensorOffset: never reaches the
+        // configuration service.
+        result.preview = ConfigurationPreviewStatus::InvalidCandidate;
+        result.commit =
+            ConfigurationCommitStatus::ConfigurationValidationFailure;
+        return result;
+    }
+    const auto changed = applySensorCommissioningUnlocked(
+        record, expectedRevision, {ChangeOriginKind::LocalDisplay, 2U});
+    result.preview = changed.preview;
+    result.commit = changed.commit;
+    return result;
+}
+
+void FermentationApplication::setSensorCommissioningWriteAuthorized(
+    bool authorized) noexcept {
+    const auto guard = applicationCallSerializer_.enter();
+    sensorCommissioningWriteAuthorized_ = authorized;
+}
+
+void FermentationApplication::publishSensorEnumeration(
+    const device_platform::Ds18b20EnumerationReport& report) {
+    const auto guard = applicationCallSerializer_.enter();
+    sensorEnumeration_ = report;
+    sensorEnumerationReported_ = true;
+}
+
+ApplicationConfigurationChangeResult
+FermentationApplication::applySensorCommissioningUnlocked(
+    const std::optional<SensorCommissioningRecord>& record,
+    const std::optional<ServiceConfigurationRevision>& expectedRevision,
+    const ChangeOrigin& origin) {
     using Preview = ConfigurationPreviewStatus;
     using Commit = ConfigurationCommitStatus;
     // Without the run state "no active run" cannot be proven and without a
@@ -1341,8 +1414,7 @@ FermentationApplication::applySensorCommissioning(
         userRevision = runtime.lease.get().userConfigurationRevision();
     }
     return commitConfigurationChange(
-        *configurationService_, userRevision,
-        {ChangeOriginKind::InternalSystem, 1U},
+        *configurationService_, userRevision, origin,
         {ChangeOperationKind::NormalEdit, 1U},
         [&record](ConfigurationPreviewBuildLease& lease) {
             lease.serviceConfiguration().sensorCommissioning = record;
@@ -1751,6 +1823,25 @@ void FermentationApplication::refreshUiSnapshot(
         input.revisions.expectedRecoveryEpisodeRevision =
             runtimeRunState_->recoveryEpisodeRevision;
     }
+    // Sensor administration source (#28): fixed capacity, no heap, written
+    // only from owner state under the Application gate.
+    input.sensors = FermentationUiSensorSource{};
+    input.sensors.sessionId = localServiceSessionId_;
+    input.sensors.writeAuthorized = sensorCommissioningWriteAuthorized_;
+    // Without the run state "no active run" cannot be proven: blocked.
+    input.sensors.runBlocksEdit =
+        runtimeRunState_ == nullptr ||
+        runtimeRunState_->activeProgramRun.has_value() ||
+        runtimeRunState_->activeManualRun.has_value();
+    if (sensorEnumerationReported_) {
+        input.sensors.bindingValid = sensorEnumeration_.bindingValid;
+        input.sensors.expectedRomBus =
+            makeSensorBusView(sensorEnumeration_.expectedRomBus);
+        input.sensors.singleDeviceBus =
+            makeSensorBusView(sensorEnumeration_.singleDeviceBus);
+        input.sensors.singleDeviceLastSeen =
+            sensorEnumeration_.singleDeviceLastSeen;
+    }
     if (configurationService_ != nullptr) {
         const auto runtime = configurationService_->acquireRuntime();
         if (runtime.status ==
@@ -1759,6 +1850,20 @@ void FermentationApplication::refreshUiSnapshot(
                 runtime.lease.get().userConfigurationRevision();
             input.revisions.expectedProgramCatalogRevision =
                 runtime.lease.get().programCatalogRevision();
+            input.sensors.configurationReadable = true;
+            input.sensors.revision =
+                runtime.lease.get().serviceConfigurationRevision();
+            const auto& stored =
+                runtime.lease.get().serviceConfiguration().sensorCommissioning;
+            if (stored.has_value()) {
+                input.sensors.recordPresent = true;
+                input.sensors.recordValid =
+                    validateSensorCommissioning(*stored) ==
+                    SensorCommissioningStatus::Success;
+                const auto view = sensorCandidateFromRecord(*stored);
+                input.sensors.recordFits = view.fits;
+                input.sensors.stored = view.candidate;
+            }
         }
     }
 
@@ -2144,6 +2249,8 @@ bool FermentationApplication::pinProtectedFlowLeaseLostUnlocked() noexcept {
 void FermentationApplication::endLocalServiceLeaseUnlocked() noexcept {
     cancelPinProtectedFlowUnlocked();
     localServiceLease_ = device_platform::ServiceSessionLease{};
+    // The session ends: nothing opened in it may be confirmed later.
+    ++localServiceSessionId_;
 }
 
 LocalServicePinResult FermentationApplication::verifyLocalServicePin(
@@ -2240,6 +2347,8 @@ LocalServicePinResult FermentationApplication::verifyLocalServicePin(
     cancelPinProtectedFlowUnlocked();
     localServiceLease_ = device_platform::ServiceSessionLease(
         fermentationTouchServicePolicy(), grantedAtMs);
+    // A new grant opens a new session: an earlier candidate never carries over.
+    ++localServiceSessionId_;
     if (!localServiceLease_.activeAt(grantedAtMs)) {
         return {LocalServicePinStatus::Unavailable, 0U};
     }

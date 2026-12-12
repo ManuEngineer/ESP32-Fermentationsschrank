@@ -26,4 +26,5 @@
 {"264|52|18|0", 'V', "header clock HH:MM"},
 {"112|200|18|0", 'U', "text edit candidate: the tail of the entered text (28 bytes), device name up to 96 bytes"},
 {"112|200|18|0", 'V', "text edit candidate: cursor and tail of the entered text"},
+{"12|296|18|1", 'V', "sensor list, edit and preview lines (FittedText): localized pieces, ROM as 16 hex digits, offset with three decimals (limit +-10 C), product index"},
 {"12|236|18|1", 'V', "program edit rows whose value is a text of the packs: label, value and the change marker \" *\""},

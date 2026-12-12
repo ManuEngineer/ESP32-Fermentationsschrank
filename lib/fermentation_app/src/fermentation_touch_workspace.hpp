@@ -45,6 +45,12 @@ enum class FermentationUiPage : std::uint8_t {
     Settings,
     TextEdit,
     FactoryReset,
+    // Local sensor administration (#28): read view over the stored assignment,
+    // the last bus enumeration and the used identity; edit and preview exist
+    // only inside a service session.
+    SensorList,
+    SensorEdit,
+    SensorPreview,
 };
 
 // Rows of the normal settings page in the order the owner decided (O1).
@@ -279,6 +285,13 @@ enum class FermentationUiWorkspaceSlotAction : std::uint8_t {
     FactoryResetCancel,
     FactoryResetHold,
     FactoryResetDismiss,
+    // Local sensor administration (#28).
+    NavigateSensors,
+    SensorEditBegin,
+    SensorEditPreview,
+    // Discards the candidate and returns to the sensor list (abort).
+    SensorEditDiscard,
+    SensorCommit,
 };
 
 // The bottom slot that is the hold target while the flow is in its hold stage.
@@ -424,6 +437,37 @@ struct FermentationUiProgramEditView {
     bool valid{false};
 };
 
+// Result feedback of the last sensor commissioning step, shown on the sensor
+// list (transient display state, never an owner of anything).
+enum class FermentationUiSensorOutcome : std::uint8_t {
+    None,
+    Applied,
+    NoChange,
+    InvalidCandidate,
+    ConfigurationChanged,
+    RunActive,
+    ServiceLocked,
+    SessionChanged,
+    WriteNotAuthorized,
+    Failed,
+    // The candidate was dropped without any configuration access (session
+    // ended or replaced, state or revision changed).
+    Discarded,
+};
+
+// Content of the sensor pages. Fixed capacity only (the workspace view is
+// copied on small embedded stacks); the stored assignment, the bus view and
+// the used identity are read from the snapshot by the renderer.
+struct FermentationUiSensorPageView {
+    // List: the entry under the pager. Edit/preview: the entry being edited.
+    FermentationUiSensorEntryRef ref;
+    FermentationUiSensorCandidate candidate;
+    FermentationUiSensorRomChoices choices;
+    bool candidateValid{false};
+    bool changed{false};
+    FermentationUiSensorOutcome outcome{FermentationUiSensorOutcome::None};
+};
+
 struct FermentationUiWorkspaceView {
     FermentationUiPage page{FermentationUiPage::Home};
     device_platform::TextKey title;
@@ -439,6 +483,7 @@ struct FermentationUiWorkspaceView {
     std::optional<FermentationUiPinEntryView> pinEntry;
     std::optional<FermentationUiProgramEditView> programEdit;
     std::optional<FermentationUiFactoryResetPageView> factoryReset;
+    std::optional<FermentationUiSensorPageView> sensors;
     std::optional<device_platform::TextKey> confirmationWarning;
     device_platform::VerticalPager pager;
     // view() has no implicit command. A command is returned only by press()
@@ -475,6 +520,10 @@ struct FermentationUiWorkspacePress {
     // Issue #188 A: local Service-PIN check and explicit sign-out.
     std::optional<FermentationUiVerifyServicePinCommand> verifyServicePin;
     bool endServiceSession{false};
+    // Local sensor commissioning (#28): the candidate leaves the workspace in
+    // the command; the Application decides.
+    std::optional<FermentationUiApplySensorCommissioningCommand>
+        applySensorCommissioning;
 };
 
 class FermentationTouchWorkspace {
@@ -571,6 +620,20 @@ class FermentationTouchWorkspace {
     // replaces the PIN page by the Service page, every other status keeps
     // the PIN page with its message.
     void noteServicePinOutcome(const LocalServicePinResult& result);
+    // Owner verdict of a sensor commissioning command (#28). Whatever the
+    // verdict, the candidate is dropped and the sensor list shows the result;
+    // an old candidate never survives a step.
+    void noteSensorCommissioningOutcome(
+        const FermentationUiCommandResult& result);
+    // Binds the open candidate to the service session, the service state and
+    // the configuration revision it was opened in: any change drops it (and the
+    // pages built on it) without a configuration access. Called with every
+    // fresh snapshot and before every press; the Application enforces the same
+    // bindings independently at execution time.
+    void reconcileSensorSession(const FermentationUiSnapshot& snapshot);
+    [[nodiscard]] bool hasSensorCandidate() const noexcept {
+        return sensorCandidate_.has_value();
+    }
     void noteDisplayLanguageOutcome(bool accepted) noexcept {
         markRenderRelevantChange();
         displayLanguageChangeFailed_ = !accepted;
@@ -640,6 +703,14 @@ class FermentationTouchWorkspace {
     void applyManualFieldView(FermentationUiWorkspaceView& view,
                               FermentationUiManualDraftSlot slot) const;
     void commitValueEdit();
+    void discardSensorCandidate() noexcept;
+    void returnToSensorList() noexcept;
+    [[nodiscard]] FermentationUiSensorPageView makeSensorPageView(
+        const FermentationUiSnapshot& snapshot) const;
+    [[nodiscard]] std::optional<device_platform::TextKey>
+    sensorEditBlockedReason(const FermentationUiSnapshot& snapshot) const;
+    [[nodiscard]] FermentationUiWorkspacePress pressSensorEditRow(
+        const FermentationUiSnapshot& snapshot, std::size_t row);
     [[nodiscard]] FermentationUiSettingsView makeSettingsView(
         const FermentationUiSnapshot& snapshot) const;
     [[nodiscard]] FermentationUiProgramEditView makeProgramEditView(
@@ -711,6 +782,17 @@ class FermentationTouchWorkspace {
         FermentationUiProgramEditOperation::Edit};
     std::optional<SensorSelectionUserAction> sensorSelectionAction_;
     std::optional<std::uint32_t> recoveryTimeCorrectionSeconds_;
+    // Sensor administration (#28). The candidate exists only between "edit"
+    // and confirm/abort and is bound to the session and revision it was
+    // opened in.
+    std::optional<FermentationUiSensorCandidate> sensorCandidate_;
+    FermentationUiSensorEntryRef sensorEditRef_;
+    std::uint64_t sensorSessionId_{0U};
+    std::optional<ServiceConfigurationRevision> sensorBasisRevision_;
+    FermentationUiSensorOutcome sensorOutcome_{
+        FermentationUiSensorOutcome::None};
+    // The numeric edit page edits the offset of the open sensor entry.
+    bool valueEditSensorOffset_{false};
     bool programEditDirty_{false};
     std::uint32_t renderRevision_{0U};
 };
