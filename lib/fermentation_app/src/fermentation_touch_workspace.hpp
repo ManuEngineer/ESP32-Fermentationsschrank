@@ -538,6 +538,11 @@ class FermentationTouchWorkspace {
     [[nodiscard]] FermentationUiWorkspaceView view(
         const FermentationUiSnapshot& snapshot,
         const ProgramCatalog* catalog = nullptr) const;
+    // The same view, filled into the caller's default-constructed object (no
+    // second view on the stack of a caller that keeps it).
+    void viewInto(const FermentationUiSnapshot& snapshot,
+                  const ProgramCatalog* catalog,
+                  FermentationUiWorkspaceView& result) const;
 
     [[nodiscard]] FermentationUiWorkspacePress press(
         const FermentationUiSnapshot& snapshot,
@@ -680,11 +685,11 @@ class FermentationTouchWorkspace {
         FermentationUiWorkspaceSlotAction action) noexcept;
     [[nodiscard]] static std::vector<device_platform::TextKey> routeForPage(
         FermentationUiPage page);
-    [[nodiscard]] FermentationUiWorkspaceView makeHomeView(
-        const FermentationUiSnapshot& snapshot) const;
-    [[nodiscard]] FermentationUiWorkspaceView makePageView(
-        const FermentationUiSnapshot& snapshot,
-        const ProgramCatalog* catalog) const;
+    void makeHomeView(const FermentationUiSnapshot& snapshot,
+                      FermentationUiWorkspaceView& view) const;
+    void makePageView(const FermentationUiSnapshot& snapshot,
+                      const ProgramCatalog* catalog,
+                      FermentationUiWorkspaceView& view) const;
     void pressSlot(const FermentationUiSnapshot& snapshot,
                    std::size_t slotIndex,
                    const FermentationUiWorkspaceView& current,
@@ -723,8 +728,8 @@ class FermentationTouchWorkspace {
     void eraseSensorFlowPages() noexcept;
     [[nodiscard]] bool inSensorEditFlow() const noexcept;
     void returnToSensorList() noexcept;
-    [[nodiscard]] FermentationUiSensorPageView makeSensorPageView(
-        const FermentationUiSnapshot& snapshot) const;
+    void fillSensorPageView(const FermentationUiSnapshot& snapshot,
+                            FermentationUiSensorPageView& view) const;
     [[nodiscard]] std::optional<device_platform::TextKey>
     sensorEditBlockedReason(const FermentationUiSnapshot& snapshot) const;
     void pressSensorEditRow(const FermentationUiSnapshot& snapshot,

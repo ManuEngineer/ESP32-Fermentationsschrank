@@ -1154,9 +1154,9 @@ void FermentationTouchWorkspace::setSlot(
     view.slotActions[index] = action;
 }
 
-FermentationUiWorkspaceView FermentationTouchWorkspace::makeHomeView(
-    const FermentationUiSnapshot& snapshot) const {
-    FermentationUiWorkspaceView view;
+void FermentationTouchWorkspace::makeHomeView(
+    const FermentationUiSnapshot& snapshot,
+    FermentationUiWorkspaceView& view) const {
     view.page = FermentationUiPage::Home;
     view.title = key("home");
     view.route.segments = routeForPage(FermentationUiPage::Home);
@@ -1290,15 +1290,16 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makeHomeView(
             view.blockedReason = key("unavailable");
             break;
     }
-    return view;
 }
 
-FermentationUiWorkspaceView FermentationTouchWorkspace::makePageView(
-    const FermentationUiSnapshot& snapshot,
-    const ProgramCatalog* catalog) const {
-    if (page_ == FermentationUiPage::Home) return makeHomeView(snapshot);
+void FermentationTouchWorkspace::makePageView(
+    const FermentationUiSnapshot& snapshot, const ProgramCatalog* catalog,
+    FermentationUiWorkspaceView& view) const {
+    if (page_ == FermentationUiPage::Home) {
+        makeHomeView(snapshot, view);
+        return;
+    }
 
-    FermentationUiWorkspaceView view;
     view.page = page_;
     view.route.segments = routeForPage(page_);
     if (page_ == FermentationUiPage::TextEdit && pageStack_.size() >= 2U) {
@@ -1788,7 +1789,7 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makePageView(
             break;
         case FermentationUiPage::SensorList: {
             view.title = key("sensors");
-            view.sensors = makeSensorPageView(snapshot);
+            fillSensorPageView(snapshot, view.sensors.emplace());
             view.pager.itemCount = sensorEntryCount(snapshot.sensors) *
                                    kFermentationUiSensorLinesPerEntry;
             view.pager.currentIndex =
@@ -1817,7 +1818,7 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makePageView(
         }
         case FermentationUiPage::SensorEdit: {
             view.title = key("sensor-edit");
-            view.sensors = makeSensorPageView(snapshot);
+            fillSensorPageView(snapshot, view.sensors.emplace());
             view.pager.itemCount = sensorEditRowCount(sensorEditRef_);
             view.pager.currentIndex = 0U;
             // Reasons shown on the edit page: no detected ROM to choose, or a
@@ -1863,7 +1864,7 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makePageView(
         }
         case FermentationUiPage::SensorPreview: {
             view.title = key("sensor-preview");
-            view.sensors = makeSensorPageView(snapshot);
+            fillSensorPageView(snapshot, view.sensors.emplace());
             setSlot(view, 0U, "back",
                     FermentationUiWorkspaceSlotAction::NavigateBack);
             setSlot(view, 1U, "cancel",
@@ -2081,13 +2082,20 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makePageView(
         case FermentationUiPage::Home:
             break;
     }
-    return view;
 }
 
 FermentationUiWorkspaceView FermentationTouchWorkspace::view(
     const FermentationUiSnapshot& snapshot,
     const ProgramCatalog* catalog) const {
-    return makePageView(snapshot, catalog);
+    FermentationUiWorkspaceView result;
+    makePageView(snapshot, catalog, result);
+    return result;
+}
+
+void FermentationTouchWorkspace::viewInto(
+    const FermentationUiSnapshot& snapshot, const ProgramCatalog* catalog,
+    FermentationUiWorkspaceView& result) const {
+    makePageView(snapshot, catalog, result);
 }
 
 void FermentationTouchWorkspace::setManualHoldingValues(
@@ -3685,9 +3693,9 @@ FermentationTouchWorkspace::sensorEditBlockedReason(
     return std::nullopt;
 }
 
-FermentationUiSensorPageView FermentationTouchWorkspace::makeSensorPageView(
-    const FermentationUiSnapshot& snapshot) const {
-    FermentationUiSensorPageView view;
+void FermentationTouchWorkspace::fillSensorPageView(
+    const FermentationUiSnapshot& snapshot,
+    FermentationUiSensorPageView& view) const {
     view.outcome = sensorOutcome_;
     view.ref = sensorEditRef_;
     if (sensorCandidate_.has_value()) {
@@ -3702,7 +3710,6 @@ FermentationUiSensorPageView FermentationTouchWorkspace::makeSensorPageView(
         // offered for confirmation.
         view.changed = delta.count > 0U && delta.count <= 3U;
     }
-    return view;
 }
 
 void FermentationTouchWorkspace::discardSensorCandidate() noexcept {
