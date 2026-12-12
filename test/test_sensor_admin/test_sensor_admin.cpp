@@ -217,6 +217,36 @@ void test_unassigned_detected_roms_are_identifiable_in_every_record_state() {
     source.singleDeviceBus =
         bus(Ds18b20DriverResult::Ok, {kProbe1, kSpareProduct, kProbe2});
     TEST_ASSERT_EQUAL_UINT32(3U, sensorUnassignedCount(source));
+    // The detected entries of that conflicting product bus report the same
+    // conflict as the overview, with or without a stored record; identity and
+    // bus stay named.
+    for (const bool withRecord : {true, false}) {
+        auto conflict = baseSource();
+        if (!withRecord) {
+            conflict.recordPresent = false;
+            conflict.stored = {};
+        }
+        conflict.singleDeviceBus =
+            bus(Ds18b20DriverResult::Ok, {kProbe1, kSpareProduct});
+        std::size_t onProductBus = 0U;
+        for (std::size_t i = 0U; i < sensorUnassignedCount(conflict); ++i) {
+            const auto entry = classifySensorEntry(
+                conflict,
+                {Kind::Detected, static_cast<std::uint8_t>(i), false, false},
+                std::nullopt);
+            if (entry.unassigned.productBus) {
+                ++onProductBus;
+                TEST_ASSERT_TRUE(entry.state == State::ConflictOrOverflow);
+            } else {
+                TEST_ASSERT_TRUE(entry.state == State::Observed);
+            }
+            TEST_ASSERT_TRUE(entry.unassigned.rom != 0U);
+        }
+        TEST_ASSERT_TRUE(onProductBus >= 1U);
+        TEST_ASSERT_TRUE(
+            classifySensorEntry(conflict, kAddRef, std::nullopt).state ==
+            State::ConflictOrOverflow);
+    }
     // A bus without an observation names nothing.
     source.singleDeviceBus = {};
     source.expectedRomBus = bus(Ds18b20DriverResult::Timeout, {});

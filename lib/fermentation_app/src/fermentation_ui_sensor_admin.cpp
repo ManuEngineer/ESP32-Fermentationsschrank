@@ -282,13 +282,17 @@ FermentationUiSensorEntryView classifySensorEntry(
     const bool detectedEntry =
         ref.kind == FermentationUiSensorEntryKind::Detected;
     const bool overview = ref.kind == FermentationUiSensorEntryKind::AddProduct;
-    const bool singleBus =
-        ref.kind == FermentationUiSensorEntryKind::Product || overview;
-    const auto& bus =
-        detectedEntry ? (sensorUnassignedAt(source, ref.productIndex).productBus
-                             ? source.singleDeviceBus
-                             : source.expectedRomBus)
-                      : busFor(source, ref.kind);
+    // Ein nicht zugeordnetes ROM gehoert zu dem Bus, an dem es erkannt wurde;
+    // dieselbe Zuordnung bestimmt Beobachtung und Konfliktregel.
+    const bool detectedOnProductBus =
+        detectedEntry &&
+        sensorUnassignedAt(source, ref.productIndex).productBus;
+    const bool singleBus = ref.kind == FermentationUiSensorEntryKind::Product ||
+                           overview || detectedOnProductBus;
+    const auto& bus = detectedEntry
+                          ? (detectedOnProductBus ? source.singleDeviceBus
+                                                  : source.expectedRomBus)
+                          : busFor(source, ref.kind);
 
     // (1) Zuordnungsebene.
     if (!source.configurationReadable) {

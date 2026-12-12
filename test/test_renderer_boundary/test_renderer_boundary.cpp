@@ -5304,6 +5304,25 @@ void test_sensor_list_marks_a_single_bus_with_several_devices_as_conflict() {
     auto screen = sensorListAt(snapshot, 2U * kLinesPerEntry + 2U);
     TEST_ASSERT_TRUE(hasText(screen, "Bus: bus conflict / too many devices"));
     TEST_ASSERT_FALSE(hasText(screen, "Bus: ROM detected on bus"));
+    // The unregistered device on that bus says "conflict" as well, with its ROM
+    // and bus (entries: air, heatsink, two probes, overview, spare fixed-bus
+    // ROM, spare product probe).
+    screen = sensorListAt(snapshot, 5U * kLinesPerEntry + 2U);
+    TEST_ASSERT_TRUE(hasText(screen, "Bus: observed, nothing to compare"));
+    screen = sensorListAt(snapshot, 6U * kLinesPerEntry + 2U);
+    TEST_ASSERT_TRUE(hasText(screen, "Bus: bus conflict / too many devices"));
+    screen = sensorListAt(snapshot, 6U * kLinesPerEntry);
+    TEST_ASSERT_TRUE(hasText(screen, "Detected, unassigned: single bus"));
+    // Also without a stored record.
+    snapshot.sensors.recordPresent = false;
+    snapshot.sensors.stored = {};
+    const auto last = fermentation::sensorEntryCount(snapshot.sensors) - 1U;
+    screen = sensorListAt(snapshot, last * kLinesPerEntry + 2U);
+    TEST_ASSERT_TRUE(hasText(screen, "Bus: bus conflict / too many devices"));
+    snapshot = sensorSweepSnapshot(false);
+    snapshot.sensors.singleDeviceBus =
+        sensorBusView(device_platform::Ds18b20DriverResult::Ok,
+                      {kSensorProbe1, kSensorSpareProduct});
     // The unregistered device and the spare fixed-bus ROM are named.
     TEST_ASSERT_EQUAL_UINT32(
         2U, fermentation::sensorUnassignedCount(snapshot.sensors));
