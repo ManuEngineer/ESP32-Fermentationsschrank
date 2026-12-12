@@ -5260,8 +5260,7 @@ void test_sensor_list_without_a_record_shows_bus_and_used_identity() {
     auto screen = sensorListAt(snapshot, 0U);
     TEST_ASSERT_TRUE(hasText(screen, "Cabinet air: not assigned"));
     TEST_ASSERT_TRUE(hasText(screen, "Stored: --"));
-    TEST_ASSERT_TRUE(
-        hasText(screen, "Bus: observed, nothing assigned to compare"));
+    TEST_ASSERT_TRUE(hasText(screen, "Bus: observed, nothing to compare"));
     screen = sensorListAt(snapshot, 3U);
     TEST_ASSERT_TRUE(hasText(screen, "Used: 160100000000FF28 valid") ==
                      false);  // another identity is never given its quality
