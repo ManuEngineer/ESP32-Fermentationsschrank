@@ -68,7 +68,11 @@ bool isContentListPage(FermentationUiPage page) noexcept {
     return page == FermentationUiPage::ProgramList ||
            page == FermentationUiPage::Messages ||
            page == FermentationUiPage::HeaderLanguage ||
-           page == FermentationUiPage::Settings;
+           page == FermentationUiPage::Settings ||
+           // Service: one row opening the sensor administration (#28).
+           page == FermentationUiPage::Service ||
+           // Sensor edit: its rows (ROM, offset, remove) are the targets.
+           page == FermentationUiPage::SensorEdit;
 }
 // ProgramSummary start-field rows share the list geometry but leave the right
 // strip (x=256..312) to the two pager buttons (up: y=64..124, down:
@@ -686,6 +690,427 @@ void addDiagnosticsRow(
             {kValueLeft[index], textTop, kValueWidth[index], kLine}, tone,
             ThemeToken::Surface);
     }
+}
+
+// ---- Sensor administration pages (#28) --------------------------------------
+std::string sensorRomText(device_platform::OneWireRom rom) {
+    if (rom == 0U) return "--";
+    char text[17];
+    std::snprintf(text, sizeof(text), "%016llX",
+                  static_cast<unsigned long long>(rom));
+    return text;
+}
+
+std::string sensorOffsetText(double celsius) {
+    char text[24];
+    std::snprintf(text, sizeof(text), "%+.3f", celsius);
+    std::string value = text;
+    while (!value.empty() && value.back() == '0') value.pop_back();
+    if (!value.empty() && value.back() == '.') value.pop_back();
+    if (value == "+0" || value == "-0") value = "0";
+    return value + " C";
+}
+
+FermentationTemperatureRole sensorTemperatureRole(
+    FermentationUiSensorEntryKind kind) noexcept {
+    switch (kind) {
+        case FermentationUiSensorEntryKind::ChamberAir:
+            return FermentationTemperatureRole::CabinetAir;
+        case FermentationUiSensorEntryKind::Heatsink:
+            return FermentationTemperatureRole::Cooling;
+        case FermentationUiSensorEntryKind::Product:
+        case FermentationUiSensorEntryKind::AddProduct:
+        case FermentationUiSensorEntryKind::Detected:
+            return FermentationTemperatureRole::Product;
+    }
+    return FermentationTemperatureRole::Product;
+}
+
+// The identity the pipeline of the role works with (never another role's).
+std::optional<device_platform::OneWireRom> sensorUsedRom(
+    const FermentationUiSnapshot& snapshot,
+    FermentationUiSensorEntryKind kind) noexcept {
+    const auto* view = findTemperature(snapshot, sensorTemperatureRole(kind));
+    if (view == nullptr || !view->quality.identity.has_value()) {
+        return std::nullopt;
+    }
+    return view->quality.identity->value();
+}
+
+device_platform::TextKey sensorConfigTextKey(
+    FermentationUiSensorConfig config) {
+    switch (config) {
+        case FermentationUiSensorConfig::Unreadable:
+            return fermentationTextKey("sensor-state-unreadable");
+        case FermentationUiSensorConfig::RecordInvalid:
+            return fermentationTextKey("sensor-state-invalid");
+        case FermentationUiSensorConfig::NotConfigured:
+            return fermentationTextKey("sensor-state-not-configured");
+        case FermentationUiSensorConfig::Assigned:
+            return fermentationTextKey("sensor-assigned");
+    }
+    return fermentationTextKey("unavailable");
+}
+
+device_platform::TextKey sensorStateTextKey(FermentationUiSensorState state) {
+    switch (state) {
+        case FermentationUiSensorState::EnumerationUnavailable:
+            return fermentationTextKey("sensor-state-enum-unavailable");
+        case FermentationUiSensorState::BusUnreachable:
+            return fermentationTextKey("sensor-state-bus-unreachable");
+        case FermentationUiSensorState::NotConnected:
+            return fermentationTextKey("sensor-state-not-connected");
+        case FermentationUiSensorState::ConflictOrOverflow:
+            return fermentationTextKey("sensor-state-conflict");
+        case FermentationUiSensorState::RomNotDetected:
+            return fermentationTextKey("sensor-state-not-detected");
+        case FermentationUiSensorState::Detected:
+            return fermentationTextKey("sensor-state-detected");
+        case FermentationUiSensorState::Observed:
+            return fermentationTextKey("sensor-bus-observed");
+    }
+    return fermentationTextKey("unavailable");
+}
+
+device_platform::ThemeToken sensorStateTone(
+    FermentationUiSensorState state) noexcept {
+    return state == FermentationUiSensorState::Detected ||
+                   state == FermentationUiSensorState::NotConnected ||
+                   state == FermentationUiSensorState::Observed
+               ? device_platform::ThemeToken::TextPrimary
+               : device_platform::ThemeToken::StatusWarning;
+}
+
+device_platform::TextKey sensorRoleLabelKey(
+    const FermentationUiSensorEntryRef& ref) {
+    if (ref.kind == FermentationUiSensorEntryKind::Detected) {
+        return fermentationTextKey("sensor-detected-unassigned");
+    }
+    return ref.kind == FermentationUiSensorEntryKind::AddProduct
+               ? fermentationTextKey("sensor-add-product")
+               : temperatureRoleTextKey(sensorTemperatureRole(ref.kind));
+}
+
+std::string sensorRoleTitle(
+    const std::vector<device_platform::TextPackManifest>& packs,
+    const device_platform::LocaleId& locale,
+    const FermentationUiSensorEntryRef& ref) {
+    auto text = resolve(packs, locale, sensorRoleLabelKey(ref)).value;
+    if (ref.kind == FermentationUiSensorEntryKind::Product) {
+        text += " " + std::to_string(ref.productIndex + 1U);
+    }
+    return text;
+}
+
+std::string sensorText(
+    const std::vector<device_platform::TextPackManifest>& packs,
+    const device_platform::LocaleId& locale, const char* key) {
+    return resolve(packs, locale, fermentationTextKey(key)).value;
+}
+
+// One line of the sensor list: absolute line index = entry * lines + line.
+// Stored assignment, bus observation and used identity are shown on their own
+// lines, each independent of the others (also without a record).
+void addSensorListLine(
+    std::vector<ScreenDrawCommand>& commands,
+    const std::vector<device_platform::TextPackManifest>& packs,
+    const device_platform::LocaleId& locale,
+    const FermentationUiSnapshot& snapshot, std::size_t line,
+    std::uint16_t top) {
+    using device_platform::ThemeToken;
+    constexpr auto kLine = RepresentativeScreen::kTextLineHeight;
+    const auto textTop =
+        static_cast<std::uint16_t>(top + (kContentRowHeight - kLine) / 2U);
+    addFill(commands,
+            {kContentRowLeft, top, kContentRowWidth,
+             static_cast<std::uint16_t>(kContentRowHeight - 2U)},
+            ThemeToken::Surface);
+    const auto& source = snapshot.sensors;
+    const auto entryIndex = line / kFermentationUiSensorLinesPerEntry;
+    const auto lineInEntry = line % kFermentationUiSensorLinesPerEntry;
+    const auto ref = sensorEntryAt(source, entryIndex);
+    const auto entry =
+        classifySensorEntry(source, ref, sensorUsedRom(snapshot, ref.kind));
+    const bool overview = ref.kind == FermentationUiSensorEntryKind::AddProduct;
+    const bool detected = ref.kind == FermentationUiSensorEntryKind::Detected;
+    const device_platform::DisplayRect rect{12U, textTop, 296U, kLine};
+    const auto bus = [&] {
+        return sensorText(packs, locale, "sensor-bus") +
+               resolve(packs, locale, sensorStateTextKey(entry.state)).value;
+    };
+    std::string text;
+    auto tone = ThemeToken::TextPrimary;
+    switch (lineInEntry) {
+        case 0U:
+            if (detected) {
+                text = sensorRoleTitle(packs, locale, ref) + ": " +
+                       sensorText(packs, locale,
+                                  entry.unassigned.productBus
+                                      ? "sensor-bus-single"
+                                      : "sensor-bus-fixed");
+            } else if (overview) {
+                text = sensorText(packs, locale,
+                                  sensorCanAddProduct(source)
+                                      ? "sensor-add-product"
+                                      : "sensor-product-bus");
+                if (entry.config != FermentationUiSensorConfig::Assigned) {
+                    text += ": " + resolve(packs, locale,
+                                           sensorConfigTextKey(entry.config))
+                                       .value;
+                    tone = ThemeToken::StatusWarning;
+                }
+            } else {
+                text = sensorRoleTitle(packs, locale, ref) + ": " +
+                       resolve(packs, locale, sensorConfigTextKey(entry.config))
+                           .value;
+                tone = entry.config == FermentationUiSensorConfig::Assigned
+                           ? ThemeToken::TextPrimary
+                           : ThemeToken::StatusWarning;
+            }
+            break;
+        case 1U:
+            tone = ThemeToken::TextSecondary;
+            if (detected) {
+                text = sensorText(packs, locale, "sensor-edit-rom") +
+                       sensorRomText(entry.unassigned.rom);
+            } else if (overview) {
+                text = sensorText(packs, locale, "sensor-unassigned") +
+                       std::to_string(entry.unassignedDetected);
+            } else if (entry.storedPresent) {
+                text = sensorText(packs, locale, "sensor-stored") +
+                       sensorRomText(entry.stored.rom) + "  " +
+                       sensorOffsetText(entry.stored.offsetCelsius);
+            } else {
+                text = sensorText(packs, locale, "sensor-stored") + "--";
+            }
+            break;
+        case 2U:
+            text = bus();
+            tone = sensorStateTone(entry.state);
+            break;
+        case 3U:
+            tone = ThemeToken::TextSecondary;
+            if (detected) {
+                text = sensorText(packs, locale, "sensor-detected-hint");
+            } else if (!entry.usedRom.has_value()) {
+                text = sensorText(packs, locale, "sensor-used") +
+                       sensorText(packs, locale, "sensor-used-none");
+            } else {
+                text = sensorText(packs, locale, "sensor-used") +
+                       sensorRomText(*entry.usedRom);
+                if (entry.used == FermentationUiSensorUsed::Matches) {
+                    // Quality only of the identity actually in use.
+                    const auto* view = findTemperature(
+                        snapshot, sensorTemperatureRole(ref.kind));
+                    if (view != nullptr) {
+                        text += " " + resolve(packs, locale,
+                                              temperatureQualityTextKey(*view))
+                                          .value;
+                        tone = temperatureStatusTone(*view);
+                    }
+                } else if (entry.used == FermentationUiSensorUsed::Differs) {
+                    tone = ThemeToken::StatusWarning;
+                }
+            }
+            break;
+        default:
+            tone = ThemeToken::TextSecondary;
+            if (detected) {
+                text = sensorText(packs, locale, "sensor-hint-restart");
+            } else if (overview) {
+                text = sensorText(packs, locale,
+                                  sensorCanAddProduct(source)
+                                      ? "sensor-add-hint"
+                                      : "sensor-hint-restart");
+            } else if (entry.used == FermentationUiSensorUsed::Differs) {
+                text = sensorText(packs, locale, "sensor-used-differs");
+                tone = ThemeToken::StatusWarning;
+            } else {
+                text = sensorText(packs, locale, "sensor-hint");
+            }
+            break;
+    }
+    addFittedRawText(commands, rect, std::move(text), tone,
+                     ThemeToken::Surface);
+}
+
+// One row of the sensor edit page (rows are touch targets).
+void addSensorEditRow(
+    std::vector<ScreenDrawCommand>& commands,
+    const std::vector<device_platform::TextPackManifest>& packs,
+    const device_platform::LocaleId& locale,
+    const FermentationUiSnapshot& snapshot,
+    const FermentationUiSensorPageView& page, std::size_t row) {
+    using device_platform::ThemeToken;
+    constexpr auto kLine = RepresentativeScreen::kTextLineHeight;
+    const auto top =
+        static_cast<std::uint16_t>(kContentRowTop + row * kContentRowHeight);
+    const auto textTop =
+        static_cast<std::uint16_t>(top + (kContentRowHeight - kLine) / 2U);
+    addFill(commands,
+            {kContentRowLeft, top, kContentRowWidth,
+             static_cast<std::uint16_t>(kContentRowHeight - 2U)},
+            ThemeToken::Surface);
+    std::string text;
+    auto tone = ThemeToken::TextPrimary;
+    if (row >= sensorEditRowCount(page.ref)) {
+        // Info row: which entry is edited.
+        text = sensorRoleTitle(packs, locale, page.ref);
+        tone = ThemeToken::TextSecondary;
+    } else {
+        const auto target = sensorEditRowTarget(page.ref, row);
+        const auto* entry = sensorCandidateEntry(page.candidate, target);
+        switch (sensorEditRowAt(page.ref, row)) {
+            case FermentationUiSensorEditRow::Rom: {
+                // First assignment: the role is named in front of the ROM.
+                text = (page.ref.bind
+                            ? sensorRoleTitle(packs, locale, target) + " "
+                            : std::string{}) +
+                       sensorText(packs, locale, "sensor-edit-rom") +
+                       (entry != nullptr && entry->rom != 0U
+                            ? sensorRomText(entry->rom)
+                            : sensorText(packs, locale, "sensor-rom-none"));
+                if (sensorRomChoices(snapshot.sensors, page.candidate, target)
+                        .count == 0U) {
+                    tone = ThemeToken::TextSecondary;
+                }
+                break;
+            }
+            case FermentationUiSensorEditRow::Offset:
+                text =
+                    sensorText(packs, locale, "sensor-offset") + ": " +
+                    (entry != nullptr ? sensorOffsetText(entry->offsetCelsius)
+                                      : std::string{"--"});
+                if (entry == nullptr || entry->rom == 0U)
+                    tone = ThemeToken::TextSecondary;
+                break;
+            case FermentationUiSensorEditRow::Remove:
+                text = sensorText(packs, locale, "sensor-edit-remove");
+                tone = ThemeToken::StatusWarning;
+                break;
+        }
+    }
+    addFittedRawText(commands, {12U, textTop, 296U, kLine}, std::move(text),
+                     tone, ThemeToken::Surface);
+}
+
+// Old -> new of the preview: UI-side comparison only, no second preview
+// mechanism (the Application validates and commits).
+void addSensorPreview(
+    std::vector<ScreenDrawCommand>& commands,
+    const std::vector<device_platform::TextPackManifest>& packs,
+    const device_platform::LocaleId& locale,
+    const FermentationUiSnapshot& snapshot,
+    const FermentationUiSensorPageView& page) {
+    using device_platform::ThemeToken;
+    constexpr auto kLine = RepresentativeScreen::kTextLineHeight;
+    const auto changes =
+        diffSensorCandidate(snapshot.sensors.stored, page.candidate);
+    std::string lines[3];
+    ThemeToken tones[3] = {ThemeToken::TextPrimary, ThemeToken::TextPrimary,
+                           ThemeToken::TextSecondary};
+    if (changes.count == 0U) {
+        lines[0] = sensorText(packs, locale, "sensor-result-nochange");
+    } else if (changes.count > 1U) {
+        // Several entries change together (first assignment of both fixed
+        // roles): one line each, with the ROM that will be stored.
+        for (std::size_t index = 0U; index < 3U && index < changes.count;
+             ++index) {
+            const auto& change = changes.changes[index];
+            lines[index] = sensorRoleTitle(packs, locale, change.ref) + ": ";
+            if (change.kind == FermentationUiSensorChangeKind::ProductRemoved) {
+                lines[index] +=
+                    sensorText(packs, locale, "sensor-change-removed");
+            } else if (change.kind ==
+                       FermentationUiSensorChangeKind::OffsetChanged) {
+                lines[index] += sensorOffsetText(change.after.offsetCelsius);
+            } else {
+                lines[index] += sensorRomText(change.after.rom);
+            }
+            tones[index] = ThemeToken::TextPrimary;
+        }
+    } else {
+        const auto& change = changes.changes[0];
+        lines[0] = sensorRoleTitle(packs, locale, change.ref);
+        const char* kind = "sensor-change-offset";
+        switch (change.kind) {
+            case FermentationUiSensorChangeKind::RomChanged:
+                kind = "sensor-change-rom";
+                break;
+            case FermentationUiSensorChangeKind::OffsetChanged:
+                kind = "sensor-change-offset";
+                break;
+            case FermentationUiSensorChangeKind::ProductAdded:
+                kind = "sensor-change-added";
+                break;
+            case FermentationUiSensorChangeKind::ProductRemoved:
+                kind = "sensor-change-removed";
+                break;
+        }
+        lines[0] += ": " + sensorText(packs, locale, kind);
+        // Old -> new. A new ROM starts at offset 0 (no transfer of an offset to
+        // another identity); a removed probe loses its offset.
+        if (change.kind == FermentationUiSensorChangeKind::OffsetChanged) {
+            lines[1] = sensorRomText(change.after.rom) + "  " +
+                       sensorOffsetText(change.before.offsetCelsius) + " -> " +
+                       sensorOffsetText(change.after.offsetCelsius);
+        } else {
+            lines[1] = sensorRomText(change.before.rom) + " -> " +
+                       sensorRomText(change.after.rom);
+            lines[2] = sensorText(packs, locale, "sensor-offset") + ": " +
+                       sensorOffsetText(change.before.offsetCelsius) + " -> " +
+                       sensorOffsetText(change.after.offsetCelsius);
+        }
+    }
+    if (lines[2].empty()) {
+        lines[2] = sensorText(packs, locale, "sensor-hint-restart");
+    }
+    for (std::size_t row = 0U; row < 3U; ++row) {
+        const auto top = static_cast<std::uint16_t>(kContentRowTop +
+                                                    row * kContentRowHeight);
+        addFill(commands,
+                {kContentRowLeft, top, kContentRowWidth,
+                 static_cast<std::uint16_t>(kContentRowHeight - 2U)},
+                ThemeToken::Surface);
+        addFittedRawText(
+            commands,
+            {12U,
+             static_cast<std::uint16_t>(top + (kContentRowHeight - kLine) / 2U),
+             296U, kLine},
+            std::move(lines[row]), tones[row], ThemeToken::Surface);
+    }
+}
+
+const char* sensorOutcomeTextId(FermentationUiSensorOutcome outcome) noexcept {
+    switch (outcome) {
+        case FermentationUiSensorOutcome::Applied:
+            return "sensor-result-applied";
+        case FermentationUiSensorOutcome::NoChange:
+            return "sensor-result-nochange";
+        case FermentationUiSensorOutcome::InvalidCandidate:
+            return "sensor-result-invalid";
+        case FermentationUiSensorOutcome::ConfigurationChanged:
+            return "sensor-result-changed";
+        case FermentationUiSensorOutcome::RunActive:
+            return "sensor-result-run";
+        case FermentationUiSensorOutcome::ServiceLocked:
+            return "sensor-result-locked";
+        case FermentationUiSensorOutcome::SessionChanged:
+            return "sensor-result-session";
+        case FermentationUiSensorOutcome::WriteNotAuthorized:
+            return "sensor-result-write";
+        case FermentationUiSensorOutcome::IdentityNotObserved:
+            return "sensor-result-observed";
+        case FermentationUiSensorOutcome::DeltaNotAllowed:
+            return "sensor-result-delta";
+        case FermentationUiSensorOutcome::Failed:
+            return "sensor-result-failed";
+        case FermentationUiSensorOutcome::Discarded:
+            return "sensor-result-discarded";
+        case FermentationUiSensorOutcome::None:
+            break;
+    }
+    return nullptr;
 }
 
 std::string minutesText(const std::optional<std::uint32_t>& minutes) {
@@ -1869,13 +2294,46 @@ RepresentativeScreen makeRepresentativeScreen(
                                                index * kContentRowHeight));
             }
         } else if (screen.workspace.page == FermentationUiPage::Service) {
-            // Content is owned by #28; no function is promised here.
-            addText(commands, textPacks, locale,
-                    fermentationTextKey("deferred-28"),
-                    {kPageLineLeft, 68U, kPageLineWidth,
-                     RepresentativeScreen::kTextLineHeight},
-                    device_platform::ThemeToken::TextSecondary,
-                    device_platform::ThemeToken::Canvas);
+            // One row opens the local sensor administration (#28). The read
+            // view needs no PIN; only its edit flow does.
+            addFill(commands,
+                    {kContentRowLeft, kContentRowTop, kContentRowWidth,
+                     static_cast<std::uint16_t>(kContentRowHeight - 2U)},
+                    device_platform::ThemeToken::Surface);
+            addText(
+                commands, textPacks, locale, fermentationTextKey("sensors"),
+                {12U,
+                 static_cast<std::uint16_t>(
+                     kContentRowTop + (kContentRowHeight -
+                                       RepresentativeScreen::kTextLineHeight) /
+                                          2U),
+                 292U, RepresentativeScreen::kTextLineHeight},
+                device_platform::ThemeToken::TextPrimary,
+                device_platform::ThemeToken::Surface);
+        } else if (screen.workspace.page == FermentationUiPage::SensorList &&
+                   screen.workspace.sensors.has_value()) {
+            // Read-only window over the lines of all entries; the pager moves
+            // one line at a time (like the diagnostics page).
+            const auto first = screen.workspace.pager.currentIndex;
+            const auto rowCount =
+                visibleRowCount(screen.workspace.pager.itemCount, first);
+            for (std::size_t index = 0U; index < rowCount; ++index) {
+                addSensorListLine(
+                    commands, textPacks, locale, snapshot, first + index,
+                    static_cast<std::uint16_t>(kContentRowTop +
+                                               index * kContentRowHeight));
+            }
+        } else if (screen.workspace.page == FermentationUiPage::SensorEdit &&
+                   screen.workspace.sensors.has_value()) {
+            for (std::size_t row = 0U; row < kFermentationUiListVisibleRows;
+                 ++row) {
+                addSensorEditRow(commands, textPacks, locale, snapshot,
+                                 *screen.workspace.sensors, row);
+            }
+        } else if (screen.workspace.page == FermentationUiPage::SensorPreview &&
+                   screen.workspace.sensors.has_value()) {
+            addSensorPreview(commands, textPacks, locale, snapshot,
+                             *screen.workspace.sensors);
         } else if (screen.workspace.confirmationProgramName.has_value()) {
             addRawText(commands,
                        {8U, 68U, 304U, RepresentativeScreen::kTextLineHeight},
@@ -1883,7 +2341,23 @@ RepresentativeScreen makeRepresentativeScreen(
                        device_platform::ThemeToken::TextPrimary,
                        device_platform::ThemeToken::Canvas);
         }
-        if (screen.workspace.blockedReason.has_value()) {
+        if (screen.workspace.page == FermentationUiPage::SensorList &&
+            screen.workspace.sensors.has_value() &&
+            sensorOutcomeTextId(screen.workspace.sensors->outcome) != nullptr) {
+            // Result of the last edit step (transient, ended by the next
+            // press); it comes before the standing blocking reason.
+            const auto outcome = screen.workspace.sensors->outcome;
+            addFittedText(
+                commands, textPacks, locale,
+                fermentationTextKey(sensorOutcomeTextId(outcome)),
+                {8U, kListReasonTop, 304U,
+                 RepresentativeScreen::kTextLineHeight},
+                outcome == FermentationUiSensorOutcome::Applied ||
+                        outcome == FermentationUiSensorOutcome::NoChange
+                    ? device_platform::ThemeToken::StatusInformation
+                    : device_platform::ThemeToken::StatusWarning,
+                device_platform::ThemeToken::Canvas);
+        } else if (screen.workspace.blockedReason.has_value()) {
             addText(commands, textPacks, locale,
                     *screen.workspace.blockedReason,
                     {8U,
@@ -1891,7 +2365,8 @@ RepresentativeScreen makeRepresentativeScreen(
                              screen.workspace.page !=
                                  FermentationUiPage::HeaderLanguage &&
                              !screen.workspace.programSummary.has_value() &&
-                             !screen.workspace.settings.has_value()
+                             !screen.workspace.settings.has_value() &&
+                             !screen.workspace.sensors.has_value()
                          ? std::uint16_t{128U}
                          : kListReasonTop,
                      304U, RepresentativeScreen::kTextLineHeight},
@@ -1911,7 +2386,9 @@ RepresentativeScreen makeRepresentativeScreen(
 
     if (screen.workspace.pager.itemCount > 0U &&
         screen.workspace.pager.valid() &&
-        screen.workspace.page != FermentationUiPage::HeaderLanguage) {
+        screen.workspace.page != FermentationUiPage::HeaderLanguage &&
+        screen.workspace.page != FermentationUiPage::Service &&
+        screen.workspace.page != FermentationUiPage::SensorEdit) {
         // The n/N counter sits right in the title row so it never overlaps
         // content rows.
         addRawText(commands,
@@ -2167,6 +2644,26 @@ ScreenRenderKey makeScreenRenderKey(
     key.timeZoneOffsetMinutes =
         presentation.timeZoneRule().standardOffsetMinutes;
     key.accessPointRevision = accessPointRevision;
+    if (key.page == FermentationUiPage::SensorList ||
+        key.page == FermentationUiPage::SensorEdit ||
+        key.page == FermentationUiPage::SensorPreview) {
+        // FNV-1a over what the sensor pages show of the live measurement path:
+        // per role the quality state, the basis and the used identity.
+        std::uint64_t hash = 14695981039346656037ULL;
+        const auto mix = [&hash](std::uint64_t value) noexcept {
+            hash ^= value;
+            hash *= 1099511628211ULL;
+        };
+        for (const auto& view : snapshot.temperatures) {
+            mix(static_cast<std::uint64_t>(view.role));
+            mix(static_cast<std::uint64_t>(view.quality.quality));
+            mix(static_cast<std::uint64_t>(view.basis));
+            mix(view.quality.identity.has_value()
+                    ? view.quality.identity->value()
+                    : 0U);
+        }
+        key.sensorFingerprint = hash;
+    }
     fillTemperatureRenderKey(key, snapshot, workspace.pagerIndex());
     return key;
 }

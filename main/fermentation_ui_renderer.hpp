@@ -194,6 +194,9 @@ struct ScreenRenderKey {
     std::int16_t timeZoneOffsetMinutes{0};
     std::uint64_t accessPointRevision{0U};
     std::size_t temperatureCount{0U};
+    // Sensor pages (#28): the visible per-role identity and quality, which the
+    // refresh revision (non-temperature fields) does not cover.
+    std::uint64_t sensorFingerprint{0U};
     ControlFaultEpisodes controlFaultAckTargets{};
     std::array<TemperatureRowRenderKey, kFermentationUiListVisibleRows>
         temperatureRows{};
@@ -217,6 +220,7 @@ struct ScreenRenderKey {
                left.accessPointRevision == right.accessPointRevision &&
                left.controlFaultAckTargets == right.controlFaultAckTargets &&
                left.temperatureCount == right.temperatureCount &&
+               left.sensorFingerprint == right.sensorFingerprint &&
                left.temperatureRows == right.temperatureRows;
     }
     friend bool operator!=(const ScreenRenderKey& left,

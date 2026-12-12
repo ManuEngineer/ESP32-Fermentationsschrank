@@ -357,6 +357,26 @@ class FermentationApplication {
     // runtime exists (unbound).
     [[nodiscard]] std::optional<FermentationSensorCommissioningSnapshot>
     sensorCommissioning() const;
+    // Local touch entry of the sensor commissioning (#28). Enforced HERE at
+    // execution time, independent of the workspace and before any
+    // configuration access: (1) the local service area is available (active
+    // lease, validated STANDBY, no recovery pending), (2) `sessionId` is the
+    // session the candidate was opened in (a new lease never authorizes an old
+    // candidate), (3) the composition releases sensor writing. Then the
+    // existing logic of applySensorCommissioning decides (active run, record
+    // validation, revision conflict) with the local display as origin.
+    [[nodiscard]] LocalSensorCommissioningResult applyLocalSensorCommissioning(
+        const FermentationUiSensorCandidate& candidate, std::uint64_t sessionId,
+        const std::optional<ServiceConfigurationRevision>& expectedRevision);
+    // Composition feature: whether the local touch flow may write the sensor
+    // commissioning record. Default false (read-only); the device composition
+    // never enables it in this change, only native test fixtures do.
+    void setSensorCommissioningWriteAuthorized(bool authorized) noexcept;
+    // Last enumeration of both buses, handed in by the composition root from
+    // the sampler (value copy, no ESP-IDF access here). Read-only evidence for
+    // the sensor page; it neither binds nor changes anything.
+    void publishSensorEnumeration(
+        const device_platform::Ds18b20EnumerationReport& report);
     // Actuator planner parameters in the ServiceConfiguration (R1 trial plan
     // S4, owner decision D2). Written only through preview, revision
     // validation and confirmation, never while a run is active, and only with
@@ -676,6 +696,15 @@ class FermentationApplication {
     // service.available and for ending an existing lease.
     [[nodiscard]] bool localServiceEntryAllowedUnlocked() const noexcept;
     [[nodiscard]] bool localServiceAvailableUnlocked() const noexcept;
+    // Shared commit logic of the sensor commissioning (caller holds the
+    // Application gate); the origin is chosen by the owning entry.
+    [[nodiscard]] ApplicationConfigurationChangeResult
+    applySensorCommissioningUnlocked(
+        const std::optional<SensorCommissioningRecord>& record,
+        const std::optional<ServiceConfigurationRevision>& expectedRevision,
+        const ChangeOrigin& origin,
+        const FermentationUiSensorCandidate* localDelta = nullptr,
+        LocalSensorCommissioningGate* gate = nullptr);
     // Variant A of the factory reset is bound to the lease it began under.
     [[nodiscard]] bool pinProtectedFlowPendingUnlocked() const noexcept;
     void cancelPinProtectedFlowUnlocked() noexcept;
@@ -751,6 +780,14 @@ class FermentationApplication {
     // Local touch service lease (Issue #188 A), separate from web sessions;
     // RAM only, so a restart never restores it.
     device_platform::ServiceSessionLease localServiceLease_;
+    // Monotonic identifier of the local service session (#28): advanced at
+    // every grant and every end of the lease, never reused or persisted. An
+    // expired lease needs no event: it fails the lease check and any later
+    // grant advances the identifier.
+    std::uint64_t localServiceSessionId_{0U};
+    bool sensorCommissioningWriteAuthorized_{false};
+    bool sensorEnumerationReported_{false};
+    device_platform::Ds18b20EnumerationReport sensorEnumeration_{};
     bool webProvisioningWindowOpen_{false};
     std::uint64_t webProvisioningWindowOpenedAtMs_{0U};
     std::unique_ptr<AuthenticationRecordStore> authenticationRecordStore_;

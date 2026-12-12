@@ -3119,6 +3119,889 @@ void test_memory_skip_requires_observed_release_and_new_hold_for_a_and_b() {
     }
 }
 
+// ---- #28: local sensor administration end to end (real touch path, real
+// ConfigurationService on the simulated persistent store; synthetic data) -----
+
+namespace sensor_admin_e2e {
+
+constexpr device_platform::OneWireRom kAir = 0x160100000000FF28ULL;
+constexpr device_platform::OneWireRom kHeat = 0xF40200000000FF28ULL;
+constexpr device_platform::OneWireRom kProbe1 = 0x8B1100000000FF28ULL;
+constexpr device_platform::OneWireRom kProbe2 = 0x691200000000FF28ULL;
+constexpr device_platform::OneWireRom kSpareAir = 0xD100000000000A28ULL;
+constexpr device_platform::OneWireRom kSpareProduct = 0xE600000000000B28ULL;
+
+device_platform::SensorOffset offsetOf(double celsius) {
+    return device_platform::SensorOffset::create(celsius).offset.value();
+}
+
+SensorCommissioningRecord seedRecord(bool withProbe) {
+    SensorCommissioningRecord record;
+    record.chamberAir = SensorRomOffset{kAir, offsetOf(0.5)};
+    record.heatsink = SensorRomOffset{kHeat, offsetOf(-0.25)};
+    if (withProbe) {
+        record.productProbes.push_back(
+            SensorRomOffset{kProbe1, offsetOf(0.125)});
+    }
+    return record;
+}
+
+device_platform::Ds18b20EnumerationReport enumeration(
+    device_platform::OneWireRom productRom = kSpareProduct) {
+    using device_platform::Ds18b20DriverResult;
+    device_platform::Ds18b20EnumerationReport report;
+    report.bindingValid = true;
+    report.expectedRomBus.presence = Ds18b20DriverResult::Ok;
+    report.expectedRomBus.enumeration.result = Ds18b20DriverResult::Ok;
+    report.expectedRomBus.enumeration.roms = {kAir, kHeat, kSpareAir, 0U};
+    report.expectedRomBus.enumeration.count = 3U;
+    report.singleDeviceBus.presence = Ds18b20DriverResult::Ok;
+    report.singleDeviceBus.enumeration.result = Ds18b20DriverResult::Ok;
+    // Exactly one device on the product bus (several would be a wrong
+    // connection): a spare probe, not the registered one.
+    report.singleDeviceBus.enumeration.roms = {productRom, 0U, 0U, 0U};
+    report.singleDeviceBus.enumeration.count = 1U;
+    return report;
+}
+
+struct Fixture : LocalServiceFixture {
+    FermentationTouchWorkspace workspace;
+    std::uint64_t now{1000U};
+
+    explicit Fixture(bool writeAuthorized = true, bool withProbe = true,
+                     bool seed = true) {
+        provision();
+        app().setSensorCommissioningWriteAuthorized(writeAuthorized);
+        app().publishSensorEnumeration(enumeration());
+        if (!seed) return;
+        const auto seeded =
+            app().applySensorCommissioning(seedRecord(withProbe), revision());
+        TEST_ASSERT_TRUE(seeded.commit == ConfigurationCommitStatus::Activated);
+    }
+
+    std::optional<ServiceConfigurationRevision> revision() {
+        const auto snapshot = app().sensorCommissioning();
+        TEST_ASSERT_TRUE(snapshot.has_value());
+        return snapshot->revision;
+    }
+    std::optional<SensorCommissioningRecord> record() {
+        return app().sensorCommissioning()->record;
+    }
+    // A restart builds a new Application: the composition feature and the
+    // sampler evidence are fed again, exactly as the boot composition does.
+    void restartComposition(bool writeAuthorized = true) {
+        restart();
+        workspace = FermentationTouchWorkspace{};
+        app().setSensorCommissioningWriteAuthorized(writeAuthorized);
+        app().publishSensorEnumeration(enumeration());
+    }
+    void signIn() {
+        TEST_ASSERT_TRUE(app().verifyLocalServicePin("1234").status ==
+                         LocalServicePinStatus::Authorized);
+    }
+    WorkspaceTouchTickResult touch(const device_platform::DeviceUiTarget& t) {
+        now += 10U;
+        return touchUi(app(), workspace, t, now);
+    }
+    void openSensorList() {
+        tapSettingsServiceRow(app(), workspace, now);
+        TEST_ASSERT_TRUE(workspace.page() == FermentationUiPage::Service);
+        touch(contentCell(0U, 0U));
+        TEST_ASSERT_TRUE(workspace.page() == FermentationUiPage::SensorList);
+    }
+    // Pager to the first line of the entry, then "edit".
+    void beginEdit(std::size_t entry) {
+        for (std::size_t line = 0U;
+             line < entry * kFermentationUiSensorLinesPerEntry; ++line) {
+            touch(bottomSlot(2U));
+        }
+        touch(bottomSlot(3U));
+    }
+};
+
+void assertRecordEquals(const std::optional<SensorCommissioningRecord>& actual,
+                        const SensorCommissioningRecord& expected) {
+    TEST_ASSERT_TRUE(actual.has_value());
+    TEST_ASSERT_TRUE(*actual == expected);
+}
+
+// Gate result of a direct command at the Application boundary (no workspace).
+FermentationUiCommandResult directCommand(
+    Fixture& fixture, const FermentationUiSensorCandidate& candidate,
+    std::uint64_t sessionId,
+    std::optional<ServiceConfigurationRevision> revision) {
+    return FermentationUiCommandBridge::applySensorCommissioning(
+        fixture.app(), {candidate, sessionId, revision});
+}
+
+FermentationUiSensorCandidate storedCandidate(Fixture& fixture) {
+    return fixture.app().uiSnapshot().sensors.stored;
+}
+
+void assertDetail(const FermentationUiCommandResult& result,
+                  FermentationUiDetailStatus expected) {
+    TEST_ASSERT_TRUE(
+        std::holds_alternative<FermentationUiDetailStatus>(result.detail));
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(expected),
+        static_cast<int>(std::get<FermentationUiDetailStatus>(result.detail)));
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(FermentationUiCommandPhase::DecisionOnly),
+        static_cast<int>(result.phase));
+}
+
+}  // namespace sensor_admin_e2e
+
+void test_sensor_source_reflects_owner_state_session_and_enumeration() {
+    using namespace sensor_admin_e2e;
+    LocalServiceFixture raw;
+    raw.provision();
+    // Before anything is published the source says "not enumerated yet" and
+    // the device default is read-only.
+    auto sensors = raw.app().uiSnapshot().sensors;
+    TEST_ASSERT_TRUE(sensors.configurationReadable);
+    TEST_ASSERT_FALSE(sensors.recordPresent);
+    TEST_ASSERT_FALSE(sensors.expectedRomBus.reported);
+    TEST_ASSERT_FALSE(sensors.singleDeviceBus.reported);
+    TEST_ASSERT_FALSE(sensors.writeAuthorized);
+    TEST_ASSERT_FALSE(sensors.runBlocksEdit);
+    Fixture fixture;
+    sensors = fixture.app().uiSnapshot().sensors;
+    TEST_ASSERT_TRUE(sensors.recordPresent && sensors.recordValid &&
+                     sensors.recordFits);
+    TEST_ASSERT_TRUE(sensors.writeAuthorized);
+    TEST_ASSERT_TRUE(sensors.expectedRomBus.reported);
+    TEST_ASSERT_EQUAL_UINT8(3U, sensors.expectedRomBus.count);
+    TEST_ASSERT_EQUAL_UINT8(1U, sensors.singleDeviceBus.count);
+    TEST_ASSERT_TRUE(sensors.bindingValid);
+    TEST_ASSERT_TRUE(sensors.revision == fixture.revision());
+    TEST_ASSERT_EQUAL_UINT64(kAir, sensors.stored.chamberAir.rom);
+    TEST_ASSERT_EQUAL_DOUBLE(0.5, sensors.stored.chamberAir.offsetCelsius);
+    TEST_ASSERT_EQUAL_UINT8(1U, sensors.stored.productCount);
+    // The session id advances with every grant and every end, never reused.
+    const auto id0 = sensors.sessionId;
+    fixture.signIn();
+    const auto id1 = fixture.app().uiSnapshot().sensors.sessionId;
+    TEST_ASSERT_TRUE(id1 > id0);
+    fixture.app().endLocalServiceSession();
+    const auto id2 = fixture.app().uiSnapshot().sensors.sessionId;
+    TEST_ASSERT_TRUE(id2 > id1);
+    fixture.signIn();
+    TEST_ASSERT_TRUE(fixture.app().uiSnapshot().sensors.sessionId > id2);
+    // A running manual run blocks editing in the source.
+    FermentationApplicationTestAccess::setActiveManualRun(fixture.app(), true);
+    TEST_ASSERT_TRUE(fixture.app().uiSnapshot().sensors.runBlocksEdit);
+    FermentationApplicationTestAccess::setActiveManualRun(fixture.app(), false);
+}
+
+void test_sensor_read_view_needs_no_pin_and_edit_needs_the_lease() {
+    using namespace sensor_admin_e2e;
+    Fixture fixture;
+    // Without a lease: Settings -> Service -> Sensors is reachable (read), the
+    // edit slot is disabled with the service reason.
+    tapSettingsServiceRow(fixture.app(), fixture.workspace, 100U);
+    TEST_ASSERT_TRUE(fixture.workspace.page() == FermentationUiPage::Pin);
+    // Back to Settings; reach the service page through the diagnostics route.
+    fixture.touch(bottomSlot(0U));
+    fixture.touch(bottomSlot(0U));
+    TEST_ASSERT_TRUE(fixture.workspace.page() == FermentationUiPage::Home);
+    fixture.touch(bottomSlot(2U));  // status
+    fixture.touch(bottomSlot(2U));  // diagnostics
+    fixture.touch(bottomSlot(3U));  // service
+    TEST_ASSERT_TRUE(fixture.workspace.page() == FermentationUiPage::Service);
+    fixture.touch(contentCell(0U, 0U));
+    TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                     FermentationUiPage::SensorList);
+    auto view = fixture.workspace.view(fixture.app().uiSnapshot());
+    TEST_ASSERT_FALSE(view.bottomSlots[3].enabled);
+    TEST_ASSERT_TRUE(view.blockedReason ==
+                     std::optional<device_platform::TextKey>{
+                         fermentationTextKey("service-locked")});
+    fixture.touch(bottomSlot(3U));
+    TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                     FermentationUiPage::SensorList);
+    TEST_ASSERT_FALSE(fixture.workspace.hasSensorCandidate());
+    // With the lease the same slot opens the edit page.
+    fixture.signIn();
+    view = fixture.workspace.view(fixture.app().uiSnapshot());
+    TEST_ASSERT_TRUE(view.bottomSlots[3].enabled);
+    fixture.touch(bottomSlot(3U));
+    TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                     FermentationUiPage::SensorEdit);
+}
+
+void test_sensor_edit_commit_and_reload_with_the_real_configuration_service() {
+    using namespace sensor_admin_e2e;
+    Fixture fixture;
+    fixture.signIn();
+    fixture.openSensorList();
+    const auto before = fixture.revision();
+    fixture.beginEdit(0U);  // chamber air
+    TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                     FermentationUiPage::SensorEdit);
+    fixture.touch(contentCell(0U, 0U));  // next detected ROM
+    fixture.touch(bottomSlot(2U));       // preview
+    TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                     FermentationUiPage::SensorPreview);
+    // Nothing is written before the explicit confirmation.
+    TEST_ASSERT_TRUE(fixture.revision() == before);
+    assertRecordEquals(fixture.record(), seedRecord(true));
+    fixture.touch(bottomSlot(3U));  // confirm
+    // Result feedback on the list; the candidate is gone.
+    TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                     FermentationUiPage::SensorList);
+    TEST_ASSERT_FALSE(fixture.workspace.hasSensorCandidate());
+    TEST_ASSERT_TRUE(
+        fixture.workspace.view(fixture.app().uiSnapshot()).sensors->outcome ==
+        FermentationUiSensorOutcome::Applied);
+    // The new ROM starts with offset 0; everything else is untouched.
+    auto expected = seedRecord(true);
+    expected.chamberAir = SensorRomOffset{kSpareAir, offsetOf(0.0)};
+    assertRecordEquals(fixture.record(), expected);
+    TEST_ASSERT_TRUE(fixture.revision() != before);
+    // Restart on the same store: the committed record is loaded again and the
+    // sensor source shows it (commit and reload).
+    const auto committedRevision = fixture.revision();
+    fixture.restart();
+    assertRecordEquals(fixture.record(), expected);
+    TEST_ASSERT_TRUE(fixture.revision() == committedRevision);
+    const auto reloaded = fixture.app().uiSnapshot().sensors;
+    TEST_ASSERT_EQUAL_UINT64(kSpareAir, reloaded.stored.chamberAir.rom);
+    TEST_ASSERT_EQUAL_DOUBLE(0.0, reloaded.stored.chamberAir.offsetCelsius);
+    // After the restart the old lease and session are gone.
+    TEST_ASSERT_FALSE(fixture.serviceAvailable());
+}
+
+void test_sensor_offset_edit_through_the_keypad_commits_and_persists() {
+    using namespace sensor_admin_e2e;
+    Fixture fixture;
+    fixture.signIn();
+    fixture.openSensorList();
+    fixture.beginEdit(1U);               // heatsink
+    fixture.touch(contentCell(1U, 0U));  // offset row -> keypad
+    TEST_ASSERT_TRUE(fixture.workspace.page() == FermentationUiPage::ValueEdit);
+    fixture.touch(bottomSlot(2U));       // clear
+    fixture.touch(contentCell(3U, 2U));  // +/-
+    fixture.touch(contentCell(0U, 1U));  // 2
+    fixture.touch(contentCell(3U, 0U));  // .
+    fixture.touch(contentCell(1U, 1U));  // 5
+    fixture.touch(bottomSlot(3U));       // ok -> edit page
+    TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                     FermentationUiPage::SensorEdit);
+    fixture.touch(bottomSlot(2U));  // preview
+    fixture.touch(bottomSlot(3U));  // confirm
+    auto expected = seedRecord(true);
+    expected.heatsink = SensorRomOffset{kHeat, offsetOf(-2.5)};
+    assertRecordEquals(fixture.record(), expected);
+    fixture.restart();
+    assertRecordEquals(fixture.record(), expected);
+}
+
+void test_sensor_abort_leaves_configuration_and_revision_untouched() {
+    using namespace sensor_admin_e2e;
+    Fixture fixture;
+    fixture.signIn();
+    fixture.openSensorList();
+    const auto before = fixture.revision();
+    const auto journalHead = readHead(fixture.store);
+    fixture.beginEdit(0U);
+    fixture.touch(contentCell(0U, 0U));
+    fixture.touch(bottomSlot(2U));  // preview
+    fixture.touch(bottomSlot(1U));  // cancel
+    TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                     FermentationUiPage::SensorList);
+    TEST_ASSERT_FALSE(fixture.workspace.hasSensorCandidate());
+    TEST_ASSERT_TRUE(fixture.revision() == before);
+    assertRecordEquals(fixture.record(), seedRecord(true));
+    assertSameHead(journalHead, readHead(fixture.store));
+    // Abort from the edit page as well.
+    fixture.beginEdit(0U);
+    fixture.touch(contentCell(0U, 0U));
+    fixture.touch(bottomSlot(0U));
+    TEST_ASSERT_TRUE(fixture.revision() == before);
+    assertRecordEquals(fixture.record(), seedRecord(true));
+}
+
+void test_sensor_invalid_and_inconsistent_candidates_are_rejected_without_change() {
+    using namespace sensor_admin_e2e;
+    Fixture fixture;
+    fixture.signIn();
+    const auto session = fixture.app().uiSnapshot().sensors.sessionId;
+    const auto before = fixture.revision();
+    const auto head = readHead(fixture.store);
+    auto candidate = storedCandidate(fixture);
+
+    const auto expectRejected = [&](const FermentationUiSensorCandidate& bad) {
+        const auto result = directCommand(fixture, bad, session, before);
+        TEST_ASSERT_TRUE(
+            result.category ==
+            device_platform::DeviceUiCommandOutcomeCategory::Rejected);
+        TEST_ASSERT_TRUE(fixture.revision() == before);
+        assertRecordEquals(fixture.record(), seedRecord(true));
+        assertSameHead(head, readHead(fixture.store));
+    };
+    auto duplicate = candidate;
+    duplicate.heatsink.rom = duplicate.chamberAir.rom;
+    expectRejected(duplicate);
+    auto zero = candidate;
+    zero.chamberAir.rom = 0U;
+    expectRejected(zero);
+    auto badCrc = candidate;
+    badCrc.chamberAir.rom ^= 0x0100000000000000ULL;
+    expectRejected(badCrc);
+    auto range = candidate;
+    range.chamberAir.offsetCelsius = 10.5;
+    expectRejected(range);
+    auto nonFinite = candidate;
+    nonFinite.heatsink.offsetCelsius = std::nan("");
+    expectRejected(nonFinite);
+    auto missingRole = candidate;
+    missingRole.hasHeatsink = false;
+    expectRejected(missingRole);
+    auto productClash = candidate;
+    productClash.products[0].rom = candidate.heatsink.rom;
+    expectRejected(productClash);
+    // The same candidate unchanged is accepted as "no change", not an error.
+    const auto same = directCommand(fixture, candidate, session, before);
+    TEST_ASSERT_TRUE(std::get<ConfigurationCommitStatus>(same.detail) ==
+                     ConfigurationCommitStatus::NoChange);
+}
+
+void test_sensor_session_end_expiry_and_new_login_reject_old_candidates() {
+    using namespace sensor_admin_e2e;
+    // (a) sign-out between opening and confirming
+    {
+        Fixture fixture;
+        fixture.signIn();
+        fixture.openSensorList();
+        const auto before = fixture.revision();
+        fixture.beginEdit(0U);
+        fixture.touch(contentCell(0U, 0U));
+        fixture.touch(bottomSlot(2U));
+        // The workspace holds a confirmable preview ...
+        const auto press =
+            fixture.workspace.press(fixture.app().uiSnapshot(), bottomSlot(3U));
+        TEST_ASSERT_TRUE(press.applySensorCommissioning.has_value());
+        const auto command = *press.applySensorCommissioning;
+        fixture.app().endLocalServiceSession();
+        // ... and the Application refuses it on its own.
+        assertDetail(FermentationUiCommandBridge::applySensorCommissioning(
+                         fixture.app(), command),
+                     FermentationUiDetailStatus::SensorServiceLocked);
+        TEST_ASSERT_TRUE(fixture.revision() == before);
+        assertRecordEquals(fixture.record(), seedRecord(true));
+    }
+    // (b) lease expiry without activity
+    {
+        Fixture fixture;
+        fixture.signIn();
+        const auto session = fixture.app().uiSnapshot().sensors.sessionId;
+        auto candidate = storedCandidate(fixture);
+        candidate.chamberAir.offsetCelsius = 1.0;
+        const auto revision = fixture.revision();
+        fixture.timeSource.advanceMonotonicMillis(kLocalServiceInactivityMs);
+        assertDetail(directCommand(fixture, candidate, session, revision),
+                     FermentationUiDetailStatus::SensorServiceLocked);
+        assertRecordEquals(fixture.record(), seedRecord(true));
+    }
+    // (c) sign-out and a fresh login: the lease is valid again, the session is
+    // another one -> the old candidate stays refused; a new one is accepted.
+    {
+        Fixture fixture;
+        fixture.signIn();
+        const auto oldSession = fixture.app().uiSnapshot().sensors.sessionId;
+        auto candidate = storedCandidate(fixture);
+        candidate.chamberAir.offsetCelsius = 1.0;
+        const auto revision = fixture.revision();
+        fixture.app().endLocalServiceSession();
+        fixture.signIn();
+        TEST_ASSERT_TRUE(fixture.serviceAvailable());
+        assertDetail(directCommand(fixture, candidate, oldSession, revision),
+                     FermentationUiDetailStatus::SensorSessionChanged);
+        TEST_ASSERT_TRUE(fixture.revision() == revision);
+        assertRecordEquals(fixture.record(), seedRecord(true));
+        const auto newSession = fixture.app().uiSnapshot().sensors.sessionId;
+        TEST_ASSERT_TRUE(newSession != oldSession);
+        const auto accepted =
+            directCommand(fixture, candidate, newSession, revision);
+        TEST_ASSERT_TRUE(
+            accepted.category ==
+            device_platform::DeviceUiCommandOutcomeCategory::Accepted);
+    }
+    // (d) the workspace drops the candidate on its own when the session
+    // changes (no stale preview survives a re-login).
+    {
+        Fixture fixture;
+        fixture.signIn();
+        fixture.openSensorList();
+        fixture.beginEdit(0U);
+        fixture.touch(contentCell(0U, 0U));
+        fixture.touch(bottomSlot(2U));
+        TEST_ASSERT_TRUE(fixture.workspace.hasSensorCandidate());
+        fixture.app().endLocalServiceSession();
+        fixture.signIn();
+        fixture.workspace.reconcileSensorSession(fixture.app().uiSnapshot());
+        TEST_ASSERT_FALSE(fixture.workspace.hasSensorCandidate());
+        TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                         FermentationUiPage::SensorList);
+    }
+}
+
+void test_sensor_state_and_revision_changes_are_refused_by_the_application() {
+    using namespace sensor_admin_e2e;
+    // Run / recovery / service-required: the entry predicate fails.
+    for (int kind = 0; kind < 3; ++kind) {
+        Fixture fixture;
+        fixture.signIn();
+        const auto session = fixture.app().uiSnapshot().sensors.sessionId;
+        auto candidate = storedCandidate(fixture);
+        candidate.chamberAir.offsetCelsius = 1.0;
+        const auto revision = fixture.revision();
+        if (kind == 0) {
+            FermentationApplicationTestAccess::setActiveManualRun(fixture.app(),
+                                                                  true);
+        } else if (kind == 1) {
+            FermentationApplicationTestAccess::setRecoveryDisposition(
+                fixture.app(),
+                RecoveryDisposition::RecoveryRejectedOrFailClosed);
+        } else {
+            FermentationApplicationTestAccess::requireService(fixture.app());
+        }
+        assertDetail(directCommand(fixture, candidate, session, revision),
+                     FermentationUiDetailStatus::SensorServiceLocked);
+        if (kind == 0) {
+            FermentationApplicationTestAccess::setActiveManualRun(fixture.app(),
+                                                                  false);
+        } else if (kind == 1) {
+            FermentationApplicationTestAccess::setRecoveryDisposition(
+                fixture.app(), std::nullopt);
+        }
+        TEST_ASSERT_TRUE(fixture.revision() == revision);
+        assertRecordEquals(fixture.record(), seedRecord(true));
+    }
+    // Revision change between opening and confirming.
+    Fixture fixture;
+    fixture.signIn();
+    fixture.openSensorList();
+    fixture.beginEdit(0U);
+    fixture.touch(contentCell(0U, 0U));
+    fixture.touch(bottomSlot(2U));
+    const auto press =
+        fixture.workspace.press(fixture.app().uiSnapshot(), bottomSlot(3U));
+    TEST_ASSERT_TRUE(press.applySensorCommissioning.has_value());
+    const auto command = *press.applySensorCommissioning;
+    // A second change (bring-up path) moves the service revision.
+    auto other = seedRecord(true);
+    other.heatsink = SensorRomOffset{kHeat, offsetOf(1.0)};
+    TEST_ASSERT_TRUE(fixture.app()
+                         .applySensorCommissioning(other, fixture.revision())
+                         .commit == ConfigurationCommitStatus::Activated);
+    const auto changedRevision = fixture.revision();
+    const auto result = FermentationUiCommandBridge::applySensorCommissioning(
+        fixture.app(), command);
+    TEST_ASSERT_TRUE(
+        std::holds_alternative<ConfigurationPreviewStatus>(result.detail));
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(ConfigurationPreviewStatus::StateChanged),
+        static_cast<int>(std::get<ConfigurationPreviewStatus>(result.detail)));
+    TEST_ASSERT_TRUE(fixture.revision() == changedRevision);
+    assertRecordEquals(fixture.record(), other);
+    // Missing expected revision is refused as well (fail closed).
+    const auto session = fixture.app().uiSnapshot().sensors.sessionId;
+    const auto missing =
+        directCommand(fixture, storedCandidate(fixture), session, std::nullopt);
+    TEST_ASSERT_TRUE(missing.category ==
+                     device_platform::DeviceUiCommandOutcomeCategory::Rejected);
+    // The workspace dropped its stale preview on the next snapshot.
+    fixture.workspace.reconcileSensorSession(fixture.app().uiSnapshot());
+    TEST_ASSERT_FALSE(fixture.workspace.hasSensorCandidate());
+}
+
+void test_sensor_device_path_without_write_release_stays_read_only() {
+    using namespace sensor_admin_e2e;
+    Fixture fixture(false);
+    fixture.signIn();
+    fixture.openSensorList();
+    const auto before = fixture.revision();
+    // The edit slot is disabled and names the permanent reason.
+    const auto view = fixture.workspace.view(fixture.app().uiSnapshot());
+    TEST_ASSERT_FALSE(view.bottomSlots[3].enabled);
+    TEST_ASSERT_TRUE(view.blockedReason ==
+                     std::optional<device_platform::TextKey>{
+                         fermentationTextKey("sensor-blocked-write")});
+    for (std::size_t entry = 0U; entry < 4U; ++entry) {
+        fixture.beginEdit(entry);
+        TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                         FermentationUiPage::SensorList);
+        TEST_ASSERT_FALSE(fixture.workspace.hasSensorCandidate());
+        fixture.workspace.setPage(FermentationUiPage::SensorList);
+    }
+    // A direct command at the Application is refused with a valid lease,
+    // session and revision: the gate is enforced there, not in the UI.
+    const auto session = fixture.app().uiSnapshot().sensors.sessionId;
+    auto candidate = storedCandidate(fixture);
+    candidate.chamberAir.offsetCelsius = 1.0;
+    assertDetail(directCommand(fixture, candidate, session, before),
+                 FermentationUiDetailStatus::SensorWriteNotAuthorized);
+    TEST_ASSERT_TRUE(fixture.revision() == before);
+    assertRecordEquals(fixture.record(), seedRecord(true));
+    // The read view still shows the stored values.
+    TEST_ASSERT_EQUAL_UINT64(
+        kAir, fixture.app().uiSnapshot().sensors.stored.chamberAir.rom);
+}
+
+void test_sensor_direct_command_without_any_login_is_refused() {
+    using namespace sensor_admin_e2e;
+    Fixture fixture;
+    const auto candidate = [&] {
+        auto value = storedCandidate(fixture);
+        value.chamberAir.offsetCelsius = 1.0;
+        return value;
+    }();
+    const auto revision = fixture.revision();
+    assertDetail(directCommand(fixture, candidate, 0U, revision),
+                 FermentationUiDetailStatus::SensorServiceLocked);
+    assertDetail(
+        directCommand(fixture, candidate,
+                      fixture.app().uiSnapshot().sensors.sessionId, revision),
+        FermentationUiDetailStatus::SensorServiceLocked);
+    assertRecordEquals(fixture.record(), seedRecord(true));
+}
+
+void test_sensor_product_probes_can_be_added_and_removed_within_capacity() {
+    using namespace sensor_admin_e2e;
+    Fixture fixture;
+    fixture.signIn();
+    fixture.openSensorList();
+    // Add: last entry (air, heatsink, probe 1, add).
+    fixture.beginEdit(3U);
+    TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                     FermentationUiPage::SensorEdit);
+    fixture.touch(contentCell(0U, 0U));  // the detected, unassigned product ROM
+    fixture.touch(bottomSlot(2U));       // preview
+    fixture.touch(bottomSlot(3U));       // confirm
+    auto expected = seedRecord(true);
+    expected.productProbes.push_back(
+        SensorRomOffset{kSpareProduct, offsetOf(0.0)});
+    assertRecordEquals(fixture.record(), expected);
+    fixture.restartComposition();
+    assertRecordEquals(fixture.record(), expected);
+    // Remove the first probe: its offset is gone with it.
+    fixture.signIn();
+    fixture.openSensorList();
+    fixture.beginEdit(2U);
+    fixture.touch(contentCell(1U, 0U));  // "remove" -> preview
+    TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                     FermentationUiPage::SensorPreview);
+    fixture.touch(bottomSlot(3U));
+    auto afterRemoval = seedRecord(false);
+    afterRemoval.productProbes.push_back(
+        SensorRomOffset{kSpareProduct, offsetOf(0.0)});
+    assertRecordEquals(fixture.record(), afterRemoval);
+    // Re-adding the removed ROM starts at offset 0, not at the old 0.125. The
+    // removed probe is now the (single) device on the product bus.
+    fixture.app().publishSensorEnumeration(enumeration(kProbe1));
+    fixture.workspace = FermentationTouchWorkspace{};
+    fixture.openSensorList();
+    fixture.beginEdit(3U);
+    fixture.touch(contentCell(0U, 0U));
+    fixture.touch(bottomSlot(2U));
+    fixture.touch(bottomSlot(3U));
+    TEST_ASSERT_TRUE(fixture.record().has_value());
+    TEST_ASSERT_EQUAL_UINT32(2U, fixture.record()->productProbes.size());
+    TEST_ASSERT_EQUAL_DOUBLE(
+        0.0, fixture.record()->productProbes[1].offset.celsius());
+}
+
+void test_sensor_first_assignment_of_both_fixed_roles_commits_on_an_empty_store() {
+    using namespace sensor_admin_e2e;
+    for (const std::size_t entry : {std::size_t{0U}, std::size_t{1U}}) {
+        // No record at all: the very first commissioning case.
+        Fixture fixture(true, true, false);
+        TEST_ASSERT_FALSE(fixture.record().has_value());
+        fixture.signIn();
+        fixture.openSensorList();
+        const auto before = fixture.revision();
+        // Both fixed roles are listed unassigned, the product bus overview
+        // offers nothing to add, and the detected ROMs are named.
+        const auto sensors = fixture.app().uiSnapshot().sensors;
+        TEST_ASSERT_FALSE(sensorCanAddProduct(sensors));
+        TEST_ASSERT_EQUAL_UINT32(2U + 1U + 4U, sensorEntryCount(sensors));
+        TEST_ASSERT_EQUAL_UINT32(
+            sensorEntryCount(sensors) * kFermentationUiSensorLinesPerEntry,
+            fixture.workspace.view(fixture.app().uiSnapshot()).pager.itemCount);
+        fixture.beginEdit(entry);
+        TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                         FermentationUiPage::SensorEdit);
+        // Both fixed roles are one candidate: with only the air ROM chosen the
+        // candidate is still incomplete and the preview is not offered.
+        fixture.touch(contentCell(0U, 0U));
+        TEST_ASSERT_FALSE(fixture.workspace.view(fixture.app().uiSnapshot())
+                              .bottomSlots[2]
+                              .enabled);
+        fixture.touch(contentCell(1U, 0U));
+        const auto edit = fixture.workspace.view(fixture.app().uiSnapshot());
+        TEST_ASSERT_TRUE(edit.bottomSlots[2].enabled);
+        TEST_ASSERT_EQUAL_UINT64(kAir, edit.sensors->candidate.chamberAir.rom);
+        TEST_ASSERT_EQUAL_UINT64(kHeat, edit.sensors->candidate.heatsink.rom);
+        fixture.touch(bottomSlot(2U));  // preview
+        TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                         FermentationUiPage::SensorPreview);
+        TEST_ASSERT_FALSE(fixture.record().has_value());
+        fixture.touch(bottomSlot(3U));  // confirm
+        TEST_ASSERT_TRUE(fixture.workspace.view(fixture.app().uiSnapshot())
+                             .sensors->outcome ==
+                         FermentationUiSensorOutcome::Applied);
+        auto zeroed = seedRecord(false);
+        zeroed.chamberAir->offset = offsetOf(0.0);
+        zeroed.heatsink->offset = offsetOf(0.0);
+        assertRecordEquals(fixture.record(), zeroed);
+        TEST_ASSERT_TRUE(fixture.revision() != before);
+        fixture.restartComposition();
+        assertRecordEquals(fixture.record(), zeroed);
+        // Afterwards the entries are editable one by one (offset row exists).
+        fixture.signIn();
+        fixture.openSensorList();
+        fixture.beginEdit(0U);
+        TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                         FermentationUiPage::SensorEdit);
+        TEST_ASSERT_FALSE(fixture.workspace.view(fixture.app().uiSnapshot())
+                              .sensors->ref.bind);
+    }
+}
+
+void test_sensor_application_enforces_the_delta_and_the_bus_observation() {
+    using namespace sensor_admin_e2e;
+    constexpr FermentationUiDetailStatus kNotObserved =
+        FermentationUiDetailStatus::SensorIdentityNotObserved;
+    constexpr FermentationUiDetailStatus kNotAllowed =
+        FermentationUiDetailStatus::SensorDeltaNotAllowed;
+    {
+        Fixture fixture;
+        fixture.signIn();
+        const auto session = fixture.app().uiSnapshot().sensors.sessionId;
+        const auto revision = fixture.revision();
+        const auto head = readHead(fixture.store);
+        const auto stored = storedCandidate(fixture);
+        const auto expectRejected =
+            [&](const FermentationUiSensorCandidate& bad,
+                FermentationUiDetailStatus status) {
+                assertDetail(directCommand(fixture, bad, session, revision),
+                             status);
+                TEST_ASSERT_TRUE(fixture.revision() == revision);
+                assertRecordEquals(fixture.record(), seedRecord(true));
+                assertSameHead(head, readHead(fixture.store));
+            };
+        // A valid but never observed ROM for a fixed role.
+        auto unseen = stored;
+        unseen.chamberAir = {kProbe2, 0.0, false};
+        expectRejected(unseen, kNotObserved);
+        // Observed, but on the wrong bus (a product-bus ROM for the air role).
+        auto wrongBus = stored;
+        wrongBus.chamberAir = {kSpareProduct, 0.0, false};
+        expectRejected(wrongBus, kNotObserved);
+        // A new probe that is not on the product bus.
+        auto unseenProbe = stored;
+        unseenProbe.products[1] = {kProbe2, 0.0, false};
+        unseenProbe.productCount = 2U;
+        expectRejected(unseenProbe, kNotObserved);
+        // An old offset carried to a new identity without an explicit edit.
+        auto carried = stored;
+        carried.chamberAir = {kSpareAir, 0.5, false};
+        expectRejected(carried, kNotAllowed);
+        auto carriedProbe = stored;
+        carriedProbe.products[1] = {kSpareProduct, 0.125, false};
+        carriedProbe.productCount = 2U;
+        expectRejected(carriedProbe, kNotAllowed);
+        // More than one changed entry in one confirmation.
+        auto two = stored;
+        two.chamberAir.offsetCelsius = 1.0;
+        two.heatsink.offsetCelsius = 1.0;
+        expectRejected(two, kNotAllowed);
+        // Replacing a probe (remove + add) is two changes, not one.
+        auto replaced = stored;
+        replaced.products[0] = {kSpareProduct, 0.0, false};
+        expectRejected(replaced, kNotAllowed);
+        // Accepted: observed identity with the reset offset, and the same value
+        // after an explicit offset edit is a separate intent.
+        auto good = stored;
+        good.chamberAir = {kSpareAir, 0.0, false};
+        TEST_ASSERT_TRUE(
+            directCommand(fixture, good, session, revision).category ==
+            device_platform::DeviceUiCommandOutcomeCategory::Accepted);
+        auto expected = seedRecord(true);
+        expected.chamberAir = SensorRomOffset{kSpareAir, offsetOf(0.0)};
+        assertRecordEquals(fixture.record(), expected);
+    }
+    {
+        // An explicitly edited offset for a new identity is accepted.
+        Fixture fixture;
+        fixture.signIn();
+        auto candidate = storedCandidate(fixture);
+        candidate.products[1] = {kSpareProduct, 0.75, true};
+        candidate.productCount = 2U;
+        TEST_ASSERT_TRUE(
+            directCommand(fixture, candidate,
+                          fixture.app().uiSnapshot().sensors.sessionId,
+                          fixture.revision())
+                .category ==
+            device_platform::DeviceUiCommandOutcomeCategory::Accepted);
+        TEST_ASSERT_EQUAL_UINT32(2U, fixture.record()->productProbes.size());
+        TEST_ASSERT_EQUAL_DOUBLE(
+            0.75, fixture.record()->productProbes[1].offset.celsius());
+    }
+    {
+        // The observation changes between preview and confirmation: the
+        // Application checks the current observation, not the preview's.
+        Fixture fixture;
+        fixture.signIn();
+        fixture.openSensorList();
+        const auto before = fixture.revision();
+        const auto head = readHead(fixture.store);
+        fixture.beginEdit(0U);
+        fixture.touch(contentCell(0U, 0U));  // spare air ROM
+        fixture.touch(bottomSlot(2U));       // preview
+        const auto press =
+            fixture.workspace.press(fixture.app().uiSnapshot(), bottomSlot(3U));
+        TEST_ASSERT_TRUE(press.applySensorCommissioning.has_value());
+        auto changed = enumeration();
+        changed.expectedRomBus.enumeration.roms = {kAir, kHeat, 0U, 0U};
+        changed.expectedRomBus.enumeration.count = 2U;
+        fixture.app().publishSensorEnumeration(changed);
+        assertDetail(FermentationUiCommandBridge::applySensorCommissioning(
+                         fixture.app(), *press.applySensorCommissioning),
+                     kNotObserved);
+        TEST_ASSERT_TRUE(fixture.revision() == before);
+        assertRecordEquals(fixture.record(), seedRecord(true));
+        assertSameHead(head, readHead(fixture.store));
+        // The bus is down altogether: the same candidate is refused as well.
+        auto down = enumeration();
+        down.expectedRomBus.presence =
+            device_platform::Ds18b20DriverResult::Timeout;
+        fixture.app().publishSensorEnumeration(down);
+        assertDetail(FermentationUiCommandBridge::applySensorCommissioning(
+                         fixture.app(), *press.applySensorCommissioning),
+                     kNotObserved);
+        // The sampler's initial report (no cycle yet) counts as no observation.
+        device_platform::Ds18b20EnumerationReport initial;
+        fixture.app().publishSensorEnumeration(initial);
+        assertDetail(FermentationUiCommandBridge::applySensorCommissioning(
+                         fixture.app(), *press.applySensorCommissioning),
+                     kNotObserved);
+        TEST_ASSERT_FALSE(
+            fixture.app().uiSnapshot().sensors.expectedRomBus.reported &&
+            sensorBusObserved(
+                fixture.app().uiSnapshot().sensors.expectedRomBus));
+        assertRecordEquals(fixture.record(), seedRecord(true));
+    }
+    {
+        // Unchanged registered identities stay without any current presence:
+        // an offset edit of the heatsink while no bus answers is accepted.
+        Fixture fixture;
+        fixture.signIn();
+        auto down = enumeration();
+        down.expectedRomBus.presence =
+            device_platform::Ds18b20DriverResult::Timeout;
+        down.singleDeviceBus.presence =
+            device_platform::Ds18b20DriverResult::NotFound;
+        fixture.app().publishSensorEnumeration(down);
+        auto candidate = storedCandidate(fixture);
+        candidate.heatsink.offsetCelsius = 1.0;
+        candidate.heatsink.offsetEdited = true;
+        TEST_ASSERT_TRUE(
+            directCommand(fixture, candidate,
+                          fixture.app().uiSnapshot().sensors.sessionId,
+                          fixture.revision())
+                .category ==
+            device_platform::DeviceUiCommandOutcomeCategory::Accepted);
+        auto expected = seedRecord(true);
+        expected.heatsink = SensorRomOffset{kHeat, offsetOf(1.0)};
+        assertRecordEquals(fixture.record(), expected);
+    }
+    {
+        // First assignment: unseen identities and extra probes are refused.
+        Fixture fixture(true, true, false);
+        fixture.signIn();
+        const auto session = fixture.app().uiSnapshot().sensors.sessionId;
+        const auto revision = fixture.revision();
+        FermentationUiSensorCandidate bind;
+        bind.hasChamberAir = bind.hasHeatsink = true;
+        bind.chamberAir = {kProbe2, 0.0, false};
+        bind.heatsink = {kHeat, 0.0, false};
+        assertDetail(directCommand(fixture, bind, session, revision),
+                     kNotObserved);
+        bind.chamberAir = {kAir, 0.0, false};
+        bind.productCount = 1U;
+        bind.products[0] = {kSpareProduct, 0.0, false};
+        assertDetail(directCommand(fixture, bind, session, revision),
+                     kNotAllowed);
+        TEST_ASSERT_FALSE(fixture.record().has_value());
+        TEST_ASSERT_TRUE(fixture.revision() == revision);
+    }
+}
+
+void test_sensor_capacity_limit_has_no_fifth_probe() {
+    using namespace sensor_admin_e2e;
+    Fixture fixture;
+    // Four registered probes through the existing owner path.
+    SensorCommissioningRecord four = seedRecord(false);
+    const device_platform::OneWireRom roms[] = {
+        kProbe1, kProbe2, 0x6300000000000C28ULL, 0x5400000000000D28ULL};
+    for (const auto rom : roms) {
+        four.productProbes.push_back(SensorRomOffset{rom, offsetOf(0.0)});
+    }
+    TEST_ASSERT_TRUE(fixture.app()
+                         .applySensorCommissioning(four, fixture.revision())
+                         .commit == ConfigurationCommitStatus::Activated);
+    fixture.signIn();
+    fixture.openSensorList();
+    const auto view = fixture.workspace.view(fixture.app().uiSnapshot());
+    // air, heatsink and four probes; no add entry.
+    TEST_ASSERT_EQUAL_UINT32(
+        sensorEntryCount(fixture.app().uiSnapshot().sensors) *
+            kFermentationUiSensorLinesPerEntry,
+        view.pager.itemCount);
+    // A direct command with a fifth probe cannot even be built (fixed
+    // capacity), and a sixth-entry stale index is refused by the model.
+    FermentationUiSensorEntryRef add{FermentationUiSensorEntryKind::AddProduct,
+                                     0U, false};
+    FermentationUiSensorCandidate unchanged;
+    TEST_ASSERT_FALSE(beginSensorCandidate(fixture.app().uiSnapshot().sensors,
+                                           add, unchanged));
+}
+
+void test_sensor_identity_change_after_boot_is_visible_and_not_aligned() {
+    using namespace sensor_admin_e2e;
+    Fixture fixture;
+    fixture.signIn();
+    // Edit the chamber air ROM: the stored assignment changes, the identity the
+    // pipeline uses (published by the sampler at boot) does not, and the page
+    // classifies it as "differs" instead of aligning it.
+    auto snapshot = fixture.app().uiSnapshot();
+    const auto before = classifySensorEntry(
+        snapshot.sensors,
+        {FermentationUiSensorEntryKind::ChamberAir, 0U, false}, kAir);
+    TEST_ASSERT_TRUE(before.used == FermentationUiSensorUsed::Matches);
+    auto candidate = snapshot.sensors.stored;
+    candidate.chamberAir = {kSpareAir, 0.0};
+    const auto result =
+        directCommand(fixture, candidate, snapshot.sensors.sessionId,
+                      snapshot.sensors.revision);
+    TEST_ASSERT_TRUE(result.category ==
+                     device_platform::DeviceUiCommandOutcomeCategory::Accepted);
+    snapshot = fixture.app().uiSnapshot();
+    const auto after = classifySensorEntry(
+        snapshot.sensors,
+        {FermentationUiSensorEntryKind::ChamberAir, 0U, false}, kAir);
+    TEST_ASSERT_TRUE(after.used == FermentationUiSensorUsed::Differs);
+    TEST_ASSERT_EQUAL_UINT64(kSpareAir, after.stored.rom);
+    TEST_ASSERT_EQUAL_UINT64(kAir, *after.usedRom);
+    // The binding of the sampler is a boot-time fact: the enumeration source
+    // still reports the boot binding as valid and the application did not
+    // rebind anything.
+    TEST_ASSERT_TRUE(snapshot.sensors.bindingValid);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(
@@ -3214,5 +4097,27 @@ int main() {
         test_touch_pin_protected_reset_cancel_and_interrupted_hold_change_nothing);
     RUN_TEST(test_touch_forgot_pin_is_disabled_without_the_factory_reset_owner);
     RUN_TEST(test_touch_expired_lease_locks_the_open_service_page);
+    RUN_TEST(test_sensor_source_reflects_owner_state_session_and_enumeration);
+    RUN_TEST(test_sensor_read_view_needs_no_pin_and_edit_needs_the_lease);
+    RUN_TEST(
+        test_sensor_edit_commit_and_reload_with_the_real_configuration_service);
+    RUN_TEST(test_sensor_offset_edit_through_the_keypad_commits_and_persists);
+    RUN_TEST(test_sensor_abort_leaves_configuration_and_revision_untouched);
+    RUN_TEST(
+        test_sensor_invalid_and_inconsistent_candidates_are_rejected_without_change);
+    RUN_TEST(
+        test_sensor_session_end_expiry_and_new_login_reject_old_candidates);
+    RUN_TEST(
+        test_sensor_state_and_revision_changes_are_refused_by_the_application);
+    RUN_TEST(test_sensor_device_path_without_write_release_stays_read_only);
+    RUN_TEST(test_sensor_direct_command_without_any_login_is_refused);
+    RUN_TEST(
+        test_sensor_product_probes_can_be_added_and_removed_within_capacity);
+    RUN_TEST(
+        test_sensor_first_assignment_of_both_fixed_roles_commits_on_an_empty_store);
+    RUN_TEST(
+        test_sensor_application_enforces_the_delta_and_the_bus_observation);
+    RUN_TEST(test_sensor_capacity_limit_has_no_fifth_probe);
+    RUN_TEST(test_sensor_identity_change_after_boot_is_visible_and_not_aligned);
     return UNITY_END();
 }

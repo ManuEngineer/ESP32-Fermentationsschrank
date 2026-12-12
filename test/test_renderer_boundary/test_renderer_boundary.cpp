@@ -1871,7 +1871,7 @@ void test_issue222_bottom_slot_labels_cover_the_versioned_list() {
     // Every other page with service locked/released, every factory reset stage
     // and a program selected or not.
     for (int page = static_cast<int>(FermentationUiPage::ProgramList);
-         page <= static_cast<int>(FermentationUiPage::FactoryReset); ++page) {
+         page <= static_cast<int>(FermentationUiPage::SensorPreview); ++page) {
         for (const bool service : {false, true}) {
             for (int stage = 0;
                  stage <=
@@ -2338,19 +2338,17 @@ void test_recovery_page_names_mode_and_unavailable_time_correction() {
     TEST_ASSERT_TRUE(hasText(safeBoot, "Time correction: not available (R1)"));
 }
 
-void test_deferred_pages_show_the_hint_in_all_locales_and_keep_owner_reason() {
+void test_service_page_offers_the_sensor_row_in_all_locales_and_keeps_owner_reason() {
     for (const auto* locale : {"en", "de", "es"}) {
-        // #28 D1: Diagnostics now has real content; Service keeps the hint.
+        // #28: Diagnostics has real content and the Service page now offers
+        // the sensor administration instead of the "deferred" hint (the hint
+        // text no longer exists in the packs).
         fermentation::FermentationUiSnapshot snapshot;
         snapshot.home.mode = fermentation::FermentationHomeMode::Standby;
         fermentation::FermentationTouchWorkspace workspace;
         workspace.setPage(fermentation::FermentationUiPage::Service);
         const auto screen = pageScreen(snapshot, workspace, locale);
-        TEST_ASSERT_TRUE(hasText(screen, localized(locale, "deferred-28")));
-        fermentation::FermentationTouchWorkspace diagnostics;
-        diagnostics.setPage(fermentation::FermentationUiPage::Diagnostics);
-        TEST_ASSERT_FALSE(hasText(pageScreen(snapshot, diagnostics, locale),
-                                  localized(locale, "deferred-28")));
+        TEST_ASSERT_TRUE(hasText(screen, localized(locale, "sensors")));
     }
     // The Service page keeps the owner's unavailable reason as a second line.
     fermentation::FermentationUiSnapshot snapshot;
@@ -2358,12 +2356,11 @@ void test_deferred_pages_show_the_hint_in_all_locales_and_keep_owner_reason() {
     fermentation::FermentationTouchWorkspace workspace;
     workspace.setPage(fermentation::FermentationUiPage::Service);
     const auto screen = pageScreen(snapshot, workspace);
-    TEST_ASSERT_TRUE(hasText(screen, "Deferred (#28)"));
+    TEST_ASSERT_TRUE(hasText(screen, "Sensors"));
     TEST_ASSERT_TRUE(hasText(screen, "Service unavailable"));
     // The PIN page is the real PIN entry now (Issue #188 A).
     workspace.setPage(fermentation::FermentationUiPage::Pin);
     const auto pin = pageScreen(snapshot, workspace);
-    TEST_ASSERT_FALSE(hasText(pin, "Deferred (#28)"));
     TEST_ASSERT_TRUE(hasText(pin, "Enter 4-digit PIN"));
 }
 
@@ -3711,7 +3708,7 @@ void test_all_pages_draw_vector_stays_within_structural_bound() {
     using namespace fermentation::main_ui;
     const auto packs = makeFermentationUiTextPacks();
     for (unsigned page = 0U;
-         page <= static_cast<unsigned>(FermentationUiPage::FactoryReset);
+         page <= static_cast<unsigned>(FermentationUiPage::SensorPreview);
          ++page) {
         for (const auto locale : {"de", "en", "es"}) {
             for (const auto mode : {FermentationHomeMode::Standby,
@@ -4066,6 +4063,299 @@ fermentation::RuntimeMessage makeMessage(std::uint32_t id,
 // Every page, with every page state, over the text-selecting inputs: the
 // states of the page itself, the values of each enumeration on its own (no
 // product of independent states) and every pager window.
+// ---- #28 sensor administration: every state of the sensor pages ------------
+fermentation::FermentationUiSensorBusView sensorBusView(
+    device_platform::Ds18b20DriverResult presence,
+    std::initializer_list<device_platform::OneWireRom> roms,
+    bool overflow = false, bool conflict = false) {
+    fermentation::FermentationUiSensorBusView bus;
+    bus.reported = true;
+    bus.presence = presence;
+    bus.enumerationResult = presence;
+    for (const auto rom : roms) bus.roms[bus.count++] = rom;
+    bus.overflow = overflow;
+    bus.bindingConflict = conflict;
+    return bus;
+}
+
+// Real ROMs with valid Dallas CRC (the canonical record validation checks it).
+constexpr device_platform::OneWireRom kSensorAir = 0x160100000000FF28ULL;
+constexpr device_platform::OneWireRom kSensorHeat = 0xF40200000000FF28ULL;
+constexpr device_platform::OneWireRom kSensorProbe1 = 0x8B1100000000FF28ULL;
+constexpr device_platform::OneWireRom kSensorProbe2 = 0x691200000000FF28ULL;
+constexpr device_platform::OneWireRom kSensorProbe3 = 0x6300000000000C28ULL;
+constexpr device_platform::OneWireRom kSensorProbe4 = 0x5400000000000D28ULL;
+constexpr device_platform::OneWireRom kSensorSpareAir = 0xD100000000000A28ULL;
+constexpr device_platform::OneWireRom kSensorSpareProduct =
+    0xE600000000000B28ULL;
+
+// A readable, valid record (two fixed roles, two product probes) on detected
+// buses; `worst` puts the widest ROM text and the largest offsets through.
+fermentation::FermentationUiSnapshot sensorSweepSnapshot(bool worst) {
+    using device_platform::Ds18b20DriverResult;
+    fermentation::FermentationUiSnapshot snapshot;
+    snapshot.home.mode = fermentation::FermentationHomeMode::Standby;
+    snapshot.service.available = true;
+    const device_platform::OneWireRom air = kSensorAir;
+    // The widest offset text is "-9.999 C" (three decimals); the firmware limit
+    // itself is +-10 C.
+    const double offset = worst ? 9.999 : 0.5;
+    auto& sensors = snapshot.sensors;
+    sensors.configurationReadable = true;
+    sensors.revision = fermentation::ServiceConfigurationRevision{7U};
+    sensors.recordPresent = true;
+    sensors.recordValid = true;
+    sensors.recordFits = true;
+    sensors.stored.hasChamberAir = true;
+    sensors.stored.chamberAir = {air, offset};
+    sensors.stored.hasHeatsink = true;
+    sensors.stored.heatsink = {kSensorHeat, -offset};
+    sensors.stored.productCount = 2U;
+    sensors.stored.products[0] = {kSensorProbe1, offset};
+    sensors.stored.products[1] = {kSensorProbe2, 0.0};
+    sensors.bindingValid = true;
+    sensors.expectedRomBus = sensorBusView(Ds18b20DriverResult::Ok,
+                                           {air, kSensorHeat, kSensorSpareAir});
+    // Exactly one device on the product bus (several are a wrong connection).
+    sensors.singleDeviceBus =
+        sensorBusView(Ds18b20DriverResult::Ok, {kSensorSpareProduct});
+    sensors.sessionId = 3U;
+    sensors.writeAuthorized = true;
+    addTemperatures(snapshot, device_platform::SensorQuality::Valid, 21.5,
+                    fermentation::TemperatureValueBasis::Qualified, 1200U);
+    snapshot.temperatures[0].quality.identity =
+        device_platform::SensorIdentity::create(air).identity;
+    snapshot.temperatures[2].quality.identity =
+        device_platform::SensorIdentity::create(kSensorHeat).identity;
+    snapshot.temperatures[1].quality.identity =
+        device_platform::SensorIdentity::create(kSensorProbe1).identity;
+    return snapshot;
+}
+
+void sweepSensorTexts(TextInventory& inventory, bool worst) {
+    using device_platform::Ds18b20DriverResult;
+    using fermentation::FermentationUiPage;
+    using fermentation::FermentationUiWorkspaceSlotAction;
+    const auto collectPage =
+        [&](const fermentation::FermentationUiSnapshot& snapshot,
+            fermentation::FermentationTouchWorkspace& workspace) {
+            collectPagerWindows(
+                inventory,
+                seitenName(static_cast<int>(workspace.page())).c_str(),
+                {&snapshot, &workspace, nullptr, std::nullopt, {}}, worst);
+        };
+    const auto openList =
+        [](const fermentation::FermentationUiSnapshot& snapshot) {
+            fermentation::FermentationTouchWorkspace workspace;
+            workspace.setPage(FermentationUiPage::SensorList);
+            static_cast<void>(snapshot);
+            return workspace;
+        };
+    const auto base = sensorSweepSnapshot(worst);
+
+    // List states: configuration, record, enumeration and identity states.
+    std::vector<fermentation::FermentationUiSnapshot> states;
+    states.push_back(base);
+    {
+        auto s = base;
+        s.sensors.configurationReadable = false;
+        states.push_back(s);
+        s = base;
+        s.sensors.recordPresent = false;
+        s.sensors.stored = {};
+        states.push_back(s);
+        s = base;
+        s.sensors.recordValid = false;
+        states.push_back(s);
+        s = base;
+        s.sensors.recordFits = false;
+        states.push_back(s);
+        s = base;
+        s.sensors.expectedRomBus = {};
+        s.sensors.singleDeviceBus = {};
+        states.push_back(s);
+        s = base;
+        s.sensors.expectedRomBus =
+            sensorBusView(Ds18b20DriverResult::Timeout, {});
+        s.sensors.singleDeviceBus =
+            sensorBusView(Ds18b20DriverResult::NotFound, {});
+        states.push_back(s);
+        s = base;
+        s.sensors.expectedRomBus = sensorBusView(Ds18b20DriverResult::Ok,
+                                                 {1U, 2U, 3U, 4U}, true, true);
+        s.sensors.singleDeviceBus =
+            sensorBusView(Ds18b20DriverResult::Ok, {1U, 2U, 3U, 4U}, true);
+        states.push_back(s);
+        s = base;
+        // Several devices on the product bus: a conflict, all listed.
+        s.sensors.singleDeviceBus = sensorBusView(
+            Ds18b20DriverResult::Ok, {kSensorProbe1, kSensorSpareProduct});
+        states.push_back(s);
+        // The sampler's initial report: no determined fault.
+        s = base;
+        s.sensors.expectedRomBus = fermentation::FermentationUiSensorBusView{};
+        s.sensors.expectedRomBus.reported = true;
+        s.sensors.singleDeviceBus = s.sensors.expectedRomBus;
+        states.push_back(s);
+        // An existing but invalid record.
+        s = base;
+        s.sensors.recordValid = false;
+        states.push_back(s);
+        s = base;
+        s.sensors.expectedRomBus = sensorBusView(Ds18b20DriverResult::Ok, {9U});
+        s.sensors.singleDeviceBus =
+            sensorBusView(Ds18b20DriverResult::Ok, {9U});
+        states.push_back(s);
+        // Used identity differs from the stored one, and no identity at all.
+        s = base;
+        s.temperatures[0].quality.identity =
+            device_platform::SensorIdentity::create(0x1234U).identity;
+        s.temperatures[1].quality.identity =
+            device_platform::SensorIdentity::create(0x5678U).identity;
+        s.temperatures[2].quality.identity.reset();
+        states.push_back(s);
+        for (const auto quality : {device_platform::SensorQuality::Stale,
+                                   device_platform::SensorQuality::Failed}) {
+            s = base;
+            for (auto& view : s.temperatures) view.quality.quality = quality;
+            states.push_back(s);
+        }
+        // Blocking reasons of the edit slot.
+        s = base;
+        s.sensors.writeAuthorized = false;
+        states.push_back(s);
+        s = base;
+        s.service.available = false;
+        states.push_back(s);
+        s = base;
+        s.sensors.runBlocksEdit = true;
+        states.push_back(s);
+        // A full product list has no add entry.
+        s = base;
+        s.sensors.stored.productCount = 4U;
+        s.sensors.stored.products[2] = {kSensorProbe3, 0.0};
+        s.sensors.stored.products[3] = {kSensorProbe4, 0.0};
+        states.push_back(s);
+    }
+    for (const auto& snapshot : states) {
+        auto workspace = openList(snapshot);
+        collectPage(snapshot, workspace);
+    }
+
+    // Result feedback of every verdict.
+    using fermentation::FermentationUiCommandResult;
+    using Detail = fermentation::FermentationUiDetailStatus;
+    const std::vector<fermentation::FermentationUiCommandDetail> verdicts{
+        fermentation::ConfigurationCommitStatus::Activated,
+        fermentation::ConfigurationCommitStatus::NoChange,
+        fermentation::ConfigurationCommitStatus::ConfigurationConflictFailure,
+        fermentation::ConfigurationCommitStatus::ConfigurationValidationFailure,
+        fermentation::ConfigurationCommitStatus::PersistenceFailure,
+        fermentation::ConfigurationPreviewStatus::NotAllowed,
+        fermentation::ConfigurationPreviewStatus::InvalidCandidate,
+        fermentation::ConfigurationPreviewStatus::StateChanged,
+        Detail::SensorServiceLocked,
+        Detail::SensorSessionChanged,
+        Detail::SensorWriteNotAuthorized,
+        Detail::SensorIdentityNotObserved,
+        Detail::SensorDeltaNotAllowed,
+    };
+    for (const auto& verdict : verdicts) {
+        auto workspace = openList(base);
+        FermentationUiCommandResult result;
+        result.detail = verdict;
+        workspace.noteSensorCommissioningOutcome(result);
+        collectPage(base, workspace);
+    }
+    {
+        // An open candidate dropped by a session change shows "discarded".
+        fermentation::FermentationTouchWorkspace workspace;
+        workspace.setPage(FermentationUiPage::SensorList);
+        static_cast<void>(workspace.press(
+            base, {device_platform::DeviceUiTargetKind::BottomSlot, 3U}));
+        auto changed = base;
+        changed.sensors.sessionId = 4U;
+        workspace.reconcileSensorSession(changed);
+        collectPage(changed, workspace);
+    }
+
+    // Edit and preview pages of every entry kind, driven by real presses.
+    const auto slot = [&](fermentation::FermentationTouchWorkspace& workspace,
+                          std::uint8_t index) {
+        return workspace.press(
+            base, {device_platform::DeviceUiTargetKind::BottomSlot, index});
+    };
+    const auto cell = [&](fermentation::FermentationTouchWorkspace& workspace,
+                          std::uint8_t row) {
+        return workspace.press(
+            base,
+            {device_platform::DeviceUiTargetKind::ContentCell, 0U, row, 0U});
+    };
+    {
+        // First assignment of both fixed roles on an empty record: the edit
+        // page with a ROM row per role and the two-change preview.
+        auto unbound = base;
+        unbound.sensors.recordPresent = false;
+        unbound.sensors.stored = {};
+        fermentation::FermentationTouchWorkspace workspace;
+        workspace.setPage(FermentationUiPage::SensorList);
+        static_cast<void>(workspace.press(
+            unbound, {device_platform::DeviceUiTargetKind::BottomSlot, 3U}));
+        collectPage(unbound, workspace);
+        static_cast<void>(workspace.press(
+            unbound,
+            {device_platform::DeviceUiTargetKind::ContentCell, 0U, 0U, 0U}));
+        static_cast<void>(workspace.press(
+            unbound,
+            {device_platform::DeviceUiTargetKind::ContentCell, 0U, 1U, 0U}));
+        collectPage(unbound, workspace);
+        static_cast<void>(workspace.press(
+            unbound, {device_platform::DeviceUiTargetKind::BottomSlot, 2U}));
+        collectPage(unbound, workspace);
+    }
+    const auto entryCount = fermentation::sensorEntryCount(base.sensors);
+    for (std::size_t entry = 0U; entry < entryCount; ++entry) {
+        fermentation::FermentationTouchWorkspace workspace;
+        workspace.setPage(FermentationUiPage::SensorList);
+        for (std::size_t line = 0U;
+             line < entry * fermentation::kFermentationUiSensorLinesPerEntry;
+             ++line) {
+            static_cast<void>(slot(workspace, 2U));
+        }
+        static_cast<void>(slot(workspace, 3U));  // edit
+        collectPage(base, workspace);
+        // Row 0 (ROM or, for a stored product, the offset), then the other
+        // row, then the preview.
+        auto afterRom = workspace;
+        static_cast<void>(cell(afterRom, 0U));
+        collectPage(base, afterRom);
+        static_cast<void>(slot(afterRom, 2U));  // preview (if offered)
+        collectPage(base, afterRom);
+        auto afterSecond = workspace;
+        static_cast<void>(cell(afterSecond, 1U));  // offset, remove or ROM
+        collectPage(base, afterSecond);
+        // The offset keypad (after choosing a ROM for an added probe), a digit
+        // and "ok", then the preview of the offset change.
+        auto offsetFlow = workspace;
+        const auto ref = offsetFlow.view(base).sensors->ref;
+        if (ref.added) static_cast<void>(cell(offsetFlow, 0U));
+        std::uint8_t offsetRow = 0U;
+        for (std::uint8_t row = 0U; row < 2U; ++row) {
+            if (fermentation::sensorEditRowAt(ref, row) ==
+                fermentation::FermentationUiSensorEditRow::Offset)
+                offsetRow = row;
+        }
+        static_cast<void>(cell(offsetFlow, offsetRow));
+        collectPage(base, offsetFlow);
+        static_cast<void>(offsetFlow.press(
+            base,
+            {device_platform::DeviceUiTargetKind::ContentCell, 0U, 1U, 1U}));
+        static_cast<void>(slot(offsetFlow, 3U));  // ok
+        static_cast<void>(slot(offsetFlow, 2U));  // preview
+        collectPage(base, offsetFlow);
+    }
+}
+
 void sweepAllTexts(TextInventory& inventory) {
     using fermentation::FermentationHomeMode;
     using fermentation::FermentationUiPage;
@@ -4171,7 +4461,7 @@ void sweepAllTexts(TextInventory& inventory) {
         pageStates.push_back(state);
     }
     for (int page = static_cast<int>(FermentationUiPage::ProgramList);
-         page <= static_cast<int>(FermentationUiPage::FactoryReset); ++page) {
+         page <= static_cast<int>(FermentationUiPage::SensorPreview); ++page) {
         for (const auto& state : pageStates) {
             fermentation::FermentationUiSnapshot snapshot;
             snapshot.home.mode = FermentationHomeMode::Standby;
@@ -4509,6 +4799,8 @@ void sweepAllTexts(TextInventory& inventory) {
                 &catalog));
         }
     }
+    // Sensor administration (#28): every state of the sensor pages.
+    sweepSensorTexts(inventory, false);
 }
 
 // T222-13 (d), O4: the delete confirmation overlay shows the warning alone in
@@ -4756,6 +5048,7 @@ void sweepWorstCases(TextInventory& inventory) {
                     page == FermentationUiPage::ProgramEdit);
         };
         if (values) {
+            sweepSensorTexts(inventory, true);
             // Temperatures and ages on every page that shows them.
             for (const double extreme :
                  {125.0, -55.0, 999.4, -999.4, 1000.0, -1000.0, -99.9}) {
@@ -4784,7 +5077,7 @@ void sweepWorstCases(TextInventory& inventory) {
         }
         // Every page once, at standby and with an active run.
         for (int page = 0;
-             page <= static_cast<int>(FermentationUiPage::FactoryReset);
+             page <= static_cast<int>(FermentationUiPage::SensorPreview);
              ++page) {
             for (const auto mode : {FermentationHomeMode::Standby,
                                     FermentationHomeMode::ActiveRun}) {
@@ -4937,8 +5230,164 @@ void test_issue222_every_text_command_is_in_the_versioned_inventory() {
                                  ("stale not-drawn key " + key).c_str());
 }
 
+// ---- #28 B1: the sensor list shows the three levels independently ----------
+
+// The screen with the pager at `line` (the first visible line).
+fermentation::main_ui::RepresentativeScreen sensorListAt(
+    const fermentation::FermentationUiSnapshot& snapshot, std::size_t line,
+    const char* locale = "en") {
+    fermentation::FermentationTouchWorkspace workspace;
+    workspace.setPage(fermentation::FermentationUiPage::SensorList);
+    for (std::size_t step = 0U; step < line; ++step) {
+        TEST_ASSERT_TRUE(
+            workspace
+                .press(snapshot,
+                       {device_platform::DeviceUiTargetKind::BottomSlot, 2U})
+                .navigated);
+    }
+    return pageScreen(snapshot, workspace, locale);
+}
+
+constexpr std::size_t kLinesPerEntry =
+    fermentation::kFermentationUiSensorLinesPerEntry;
+
+void test_sensor_list_without_a_record_shows_bus_and_used_identity() {
+    auto snapshot = sensorSweepSnapshot(false);
+    snapshot.sensors.recordPresent = false;
+    snapshot.sensors.stored = {};
+    // Entry 0 (air): not assigned, nothing stored, the bus observed and the
+    // used identity named although nothing is stored.
+    auto screen = sensorListAt(snapshot, 0U);
+    TEST_ASSERT_TRUE(hasText(screen, "Cabinet air: not assigned"));
+    TEST_ASSERT_TRUE(hasText(screen, "Stored: --"));
+    TEST_ASSERT_TRUE(hasText(screen, "Bus: observed, nothing to compare"));
+    screen = sensorListAt(snapshot, 3U);
+    TEST_ASSERT_TRUE(hasText(screen, "Used: 160100000000FF28 valid") ==
+                     false);  // another identity is never given its quality
+    TEST_ASSERT_TRUE(hasText(screen, "Used: 160100000000FF28"));
+    // The detected ROMs are listed, identifiable by value and bus.
+    const auto entries = fermentation::sensorEntryCount(snapshot.sensors);
+    TEST_ASSERT_EQUAL_UINT32(2U + 1U + 4U, entries);
+    screen = sensorListAt(snapshot, 2U * kLinesPerEntry);
+    TEST_ASSERT_TRUE(hasText(screen, "Product probes (bus): not assigned"));
+    screen = sensorListAt(snapshot, 3U * kLinesPerEntry);
+    TEST_ASSERT_TRUE(hasText(screen, "Detected, unassigned: fixed-ROM bus"));
+    TEST_ASSERT_TRUE(hasText(screen, "ROM: 160100000000FF28"));
+}
+
+void test_sensor_list_names_unassigned_roms_with_a_full_registration() {
+    auto snapshot = sensorSweepSnapshot(false);
+    auto& stored = snapshot.sensors.stored;
+    stored.productCount = 4U;
+    stored.products[1] = {kSensorProbe2, 0.0};
+    stored.products[2] = {kSensorProbe3, 0.0};
+    stored.products[3] = {kSensorProbe4, 0.0};
+    // air, heatsink, four probes, overview (nothing to add), two detected.
+    TEST_ASSERT_EQUAL_UINT32(2U + 4U + 1U + 2U,
+                             fermentation::sensorEntryCount(snapshot.sensors));
+    auto screen = sensorListAt(snapshot, 6U * kLinesPerEntry);
+    TEST_ASSERT_TRUE(hasText(screen, "Product probes (bus)"));
+    TEST_ASSERT_FALSE(hasText(screen, "+ Add product probe"));
+    TEST_ASSERT_TRUE(hasText(screen, "detected, unassigned: 1"));
+    screen = sensorListAt(snapshot, 8U * kLinesPerEntry);
+    TEST_ASSERT_TRUE(hasText(screen, "Detected, unassigned: single bus"));
+    TEST_ASSERT_TRUE(hasText(screen, "ROM: E600000000000B28"));
+}
+
+void test_sensor_list_marks_a_single_bus_with_several_devices_as_conflict() {
+    auto snapshot = sensorSweepSnapshot(false);
+    snapshot.sensors.singleDeviceBus =
+        sensorBusView(device_platform::Ds18b20DriverResult::Ok,
+                      {kSensorProbe1, kSensorSpareProduct});
+    // Product entry (index 2): the registered probe is on the bus, but the
+    // bus is a wrong connection and never delivers a sample.
+    auto screen = sensorListAt(snapshot, 2U * kLinesPerEntry + 2U);
+    TEST_ASSERT_TRUE(hasText(screen, "Bus: bus conflict / too many devices"));
+    TEST_ASSERT_FALSE(hasText(screen, "Bus: ROM detected on bus"));
+    // The unregistered device on that bus says "conflict" as well, with its ROM
+    // and bus (entries: air, heatsink, two probes, overview, spare fixed-bus
+    // ROM, spare product probe).
+    screen = sensorListAt(snapshot, 5U * kLinesPerEntry + 2U);
+    TEST_ASSERT_TRUE(hasText(screen, "Bus: observed, nothing to compare"));
+    screen = sensorListAt(snapshot, 6U * kLinesPerEntry + 2U);
+    TEST_ASSERT_TRUE(hasText(screen, "Bus: bus conflict / too many devices"));
+    screen = sensorListAt(snapshot, 6U * kLinesPerEntry);
+    TEST_ASSERT_TRUE(hasText(screen, "Detected, unassigned: single bus"));
+    // Also without a stored record.
+    snapshot.sensors.recordPresent = false;
+    snapshot.sensors.stored = {};
+    const auto last = fermentation::sensorEntryCount(snapshot.sensors) - 1U;
+    screen = sensorListAt(snapshot, last * kLinesPerEntry + 2U);
+    TEST_ASSERT_TRUE(hasText(screen, "Bus: bus conflict / too many devices"));
+    snapshot = sensorSweepSnapshot(false);
+    snapshot.sensors.singleDeviceBus =
+        sensorBusView(device_platform::Ds18b20DriverResult::Ok,
+                      {kSensorProbe1, kSensorSpareProduct});
+    // The unregistered device and the spare fixed-bus ROM are named.
+    TEST_ASSERT_EQUAL_UINT32(
+        2U, fermentation::sensorUnassignedCount(snapshot.sensors));
+}
+
+void test_sensor_list_does_not_report_a_bus_fault_before_the_first_cycle() {
+    auto snapshot = sensorSweepSnapshot(false);
+    snapshot.sensors.expectedRomBus =
+        fermentation::FermentationUiSensorBusView{};
+    snapshot.sensors.expectedRomBus.reported = true;
+    snapshot.sensors.singleDeviceBus = snapshot.sensors.expectedRomBus;
+    const auto screen = sensorListAt(snapshot, 2U);
+    TEST_ASSERT_TRUE(hasText(screen, "Bus: bus not enumerated yet"));
+    TEST_ASSERT_FALSE(hasText(screen, "Bus: bus not reachable"));
+}
+
+void test_sensor_list_attributes_quality_only_to_the_matching_identity() {
+    auto snapshot = sensorSweepSnapshot(false);
+    // Matching identity: the role's quality and the used ROM are shown.
+    auto screen = sensorListAt(snapshot, 3U);
+    TEST_ASSERT_TRUE(hasText(screen, "Used: 160100000000FF28 valid"));
+    // A different identity in use: named, with a warning, and no quality.
+    snapshot.temperatures[0].quality.identity =
+        device_platform::SensorIdentity::create(kSensorSpareAir).identity;
+    screen = sensorListAt(snapshot, 3U);
+    TEST_ASSERT_TRUE(hasText(screen, "Used: D100000000000A28"));
+    TEST_ASSERT_FALSE(hasText(screen, "Used: D100000000000A28 valid"));
+    screen = sensorListAt(snapshot, 4U);
+    TEST_ASSERT_TRUE(hasText(screen, "differs - effective after restart"));
+    // No sample yet: nothing is invented.
+    snapshot.temperatures[0].quality.identity.reset();
+    screen = sensorListAt(snapshot, 3U);
+    TEST_ASSERT_TRUE(hasText(screen, "Used: no sample yet"));
+}
+
+void test_a_transient_result_is_not_hidden_by_the_blocking_reason() {
+    auto snapshot = sensorSweepSnapshot(false);
+    snapshot.service.available = false;
+    fermentation::FermentationTouchWorkspace workspace;
+    workspace.setPage(fermentation::FermentationUiPage::SensorList);
+    fermentation::FermentationUiCommandResult result;
+    result.detail =
+        fermentation::FermentationUiDetailStatus::SensorSessionChanged;
+    workspace.noteSensorCommissioningOutcome(result);
+    auto screen = pageScreen(snapshot, workspace, "en");
+    TEST_ASSERT_TRUE(hasText(screen, "Rejected: session changed"));
+    TEST_ASSERT_FALSE(hasText(screen, "Service unavailable"));
+    // The next press ends the result; the standing reason is shown again.
+    static_cast<void>(workspace.press(
+        snapshot, {device_platform::DeviceUiTargetKind::BottomSlot, 1U}));
+    screen = pageScreen(snapshot, workspace, "en");
+    TEST_ASSERT_FALSE(hasText(screen, "Rejected: session changed"));
+    TEST_ASSERT_TRUE(hasText(screen, "Service unavailable"));
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_sensor_list_without_a_record_shows_bus_and_used_identity);
+    RUN_TEST(test_sensor_list_names_unassigned_roms_with_a_full_registration);
+    RUN_TEST(
+        test_sensor_list_marks_a_single_bus_with_several_devices_as_conflict);
+    RUN_TEST(
+        test_sensor_list_does_not_report_a_bus_fault_before_the_first_cycle);
+    RUN_TEST(test_sensor_list_attributes_quality_only_to_the_matching_identity);
+    RUN_TEST(test_a_transient_result_is_not_hidden_by_the_blocking_reason);
     RUN_TEST(test_all_pages_draw_vector_stays_within_structural_bound);
     RUN_TEST(
         test_representative_screen_uses_existing_workspace_and_three_locales);
@@ -5020,7 +5469,7 @@ int main() {
         test_control_fault_rows_are_visible_and_have_distinct_touch_targets);
     RUN_TEST(test_recovery_page_names_mode_and_unavailable_time_correction);
     RUN_TEST(
-        test_deferred_pages_show_the_hint_in_all_locales_and_keep_owner_reason);
+        test_service_page_offers_the_sensor_row_in_all_locales_and_keeps_owner_reason);
     RUN_TEST(test_messages_page_shows_an_empty_state_only_without_messages);
     RUN_TEST(test_diagnostics_fixed_rows_show_reset_cause_fault_and_state);
     RUN_TEST(test_diagnostics_state_row_shows_the_established_process_state);

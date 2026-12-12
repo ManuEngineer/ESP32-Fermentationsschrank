@@ -14,6 +14,7 @@
 #include "device_ui_theme.hpp"
 #include "network_mode.hpp"
 #include "factory_reset_flow.hpp"
+#include "fermentation_ui_sensor_admin.hpp"
 #include "local_time.hpp"
 #include "presentation_state.hpp"
 #include "run_commands.hpp"
@@ -198,6 +199,8 @@ struct FermentationUiSnapshot {
     FermentationWebAccessState webAccess{
         FermentationWebAccessState::NotApplicable};
     FermentationFactoryResetView factoryReset;
+    // Local sensor administration (#28): read-only source, fixed capacity.
+    FermentationUiSensorSource sensors;
     std::optional<device_platform::UiRefreshRevision> refreshRevision;
 };
 

@@ -101,22 +101,29 @@ SensorCommissioningStatus validateSensorCommissioning(
     if (record.productProbes.size() > kMaximumKnownProductProbes) {
         return SensorCommissioningStatus::TooManyProductProbes;
     }
-    std::vector<device_platform::OneWireRom> roms;
-    roms.push_back(record.chamberAir->rom);
-    roms.push_back(record.heatsink->rom);
-    for (const auto& probe : record.productProbes) roms.push_back(probe.rom);
-    for (const auto rom : roms) {
-        if (rom == 0U) return SensorCommissioningStatus::ZeroRom;
+    // Feste Kapazitaet (zwei feste Rollen plus hoechstens
+    // kMaximumKnownProductProbes Produktfuehler): die Validierung allokiert
+    // nicht, weil sie auch in der UI-Schleife (Projektion) laeuft.
+    std::array<device_platform::OneWireRom, 2U + kMaximumKnownProductProbes>
+        roms{};
+    std::size_t count = 0U;
+    roms[count++] = record.chamberAir->rom;
+    roms[count++] = record.heatsink->rom;
+    for (const auto& probe : record.productProbes) roms[count++] = probe.rom;
+    for (std::size_t i = 0U; i < count; ++i) {
+        if (roms[i] == 0U) return SensorCommissioningStatus::ZeroRom;
     }
     // Kanonische Grenze fuer Parser, Codec und Boot-Bindung: ein ROM mit
     // ungueltiger 1-Wire-CRC ist keine feste Sensorbindung (fail-closed).
-    for (const auto rom : roms) {
-        if (!device_platform::hasValidOneWireRomCrc(rom)) {
+    for (std::size_t i = 0U; i < count; ++i) {
+        if (!device_platform::hasValidOneWireRomCrc(roms[i])) {
             return SensorCommissioningStatus::InvalidRomCrc;
         }
     }
-    std::sort(roms.begin(), roms.end());
-    if (std::adjacent_find(roms.begin(), roms.end()) != roms.end()) {
+    std::sort(roms.begin(), roms.begin() + static_cast<std::ptrdiff_t>(count));
+    if (std::adjacent_find(roms.begin(),
+                           roms.begin() + static_cast<std::ptrdiff_t>(count)) !=
+        roms.begin() + static_cast<std::ptrdiff_t>(count)) {
         return SensorCommissioningStatus::DuplicateRom;
     }
     return SensorCommissioningStatus::Success;

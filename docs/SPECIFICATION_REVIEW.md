@@ -173,6 +173,11 @@ Freigaben bleiben bei #34/#35 und den jeweiligen Hardware-/Safety-Ownern.
 - `R2_KANDIDAT`: zusaetzliches Boot-Selbsttest-Dashboard/-modell und gefuehrte
   Service-UI/Mock-Aktor-Sequenz (#28), nur bei konkretem Zusatznutzen; keine
   zweite Boot-/Safetyentscheidung und keine Ersatzqualifikation fuer Hardware.
+  **Ausnahme (Ownerentscheid 2026-12-12, PR #239, E1=YES):** die lokale
+  Sensorverwaltung (Anzeige und Bearbeitung des vorhandenen
+  Sensor-Inbetriebnahmedatensatzes ueber die vorhandene Service-Lease) ist
+  R1-Umfang; im Geraetepfad bleibt sie lesend (Schreiben nicht freigegeben). Der
+  allgemeine R2-Serviceassistent bleibt `R2_KANDIDAT`.
 - `FUTURE_BEI_BEDARF`: Web-Favicon (#204), keine R1-Releasepflicht.
 - **R1-Scopeentscheid Summer (Owner 2026-11-20, D7): Der Summer entfaellt aus R1.**
   Es gibt keinen Summer-Treiber, keine Signalmuster, keine OUT3-Pulse und keine

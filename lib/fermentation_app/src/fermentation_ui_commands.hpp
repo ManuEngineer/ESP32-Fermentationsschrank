@@ -121,6 +121,49 @@ struct FermentationUiVerifyServicePinCommand {
     std::string pin;
 };
 
+// Local sensor commissioning (#28). The candidate is the fixed-capacity form of
+// the one existing SensorCommissioningRecord; the Application owns the
+// validation, the lease/state/session checks and the commit. Local only, like
+// the factory reset: deliberately NOT part of
+// `FermentationUiCommand::operation` (never reachable from a web or other
+// non-local surface).
+struct FermentationUiApplySensorCommissioningCommand {
+    FermentationUiSensorCandidate candidate;
+    // Identifier of the local service session the candidate was opened in.
+    std::uint64_t sessionId{0U};
+    // Service revision the candidate was built on.
+    std::optional<ServiceConfigurationRevision> expectedServiceRevision;
+};
+
+// Gate decided by the Application at execution time, before any configuration
+// access. Passed means the configuration path decided (see
+// LocalSensorCommissioningResult::preview/commit).
+enum class LocalSensorCommissioningGate : std::uint8_t {
+    Passed,
+    // No active local service lease or not in a validated STANDBY.
+    ServiceLocked,
+    // The candidate belongs to another (ended or replaced) service session.
+    SessionChanged,
+    // The composition does not release sensor writing (device path).
+    WriteNotAuthorized,
+    // A newly assigned identity is not reliably observed on the bus of its
+    // role (never seen, wrong bus, or the observation changed since the
+    // preview).
+    IdentityNotObserved,
+    // The change exceeds the permitted delta against the stored record.
+    DeltaNotAllowed,
+};
+
+struct LocalSensorCommissioningResult {
+    LocalSensorCommissioningGate gate{
+        LocalSensorCommissioningGate::ServiceLocked};
+    // Owning configuration statuses; meaningful only for gate == Passed.
+    ConfigurationPreviewStatus preview{
+        ConfigurationPreviewStatus::ConfigurationRuntimeUnavailable};
+    ConfigurationCommitStatus commit{
+        ConfigurationCommitStatus::ConfigurationRuntimeFailure};
+};
+
 // One deliberate local step of the factory reset flow (Issue #19). The
 // Application owns the flow and every precondition; the UI carries the intent
 // only. Deliberately NOT part of `FermentationUiCommand::operation`: the reset
@@ -349,6 +392,13 @@ enum class FermentationUiDetailStatus : std::uint8_t {
     // Owning outcomes of the local factory reset flow steps.
     FactoryResetStepAccepted,
     FactoryResetStepRejected,
+    // Gates of the local sensor commissioning (#28), decided by the
+    // Application before any configuration access.
+    SensorServiceLocked,
+    SensorSessionChanged,
+    SensorWriteNotAuthorized,
+    SensorIdentityNotObserved,
+    SensorDeltaNotAllowed,
 };
 
 // A canonical Proposed decision is not an owning apply/persist outcome.  The
@@ -456,6 +506,9 @@ class FermentationUiCommandBridge {
     [[nodiscard]] static FermentationUiCommandResult factoryResetStep(
         FermentationApplication& application,
         const FermentationUiFactoryResetCommand& command);
+    [[nodiscard]] static FermentationUiCommandResult applySensorCommissioning(
+        FermentationApplication& application,
+        const FermentationUiApplySensorCommissioningCommand& command);
     [[nodiscard]] static FermentationUiCommandResult setDeviceName(
         FermentationApplication& application,
         const FermentationUiSetDeviceNameCommand& command);

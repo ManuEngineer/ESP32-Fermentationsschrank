@@ -11,4 +11,4 @@
 "diagnostics", "sign-out", "pin", "forgot-pin", "factory-reset-hold",
 "kbd-lower", "kbd-upper", "kbd-digits", "kbd-symbols", "network", "clock",
 "network-ap-only", "network-home-wifi", "network-reconfigure",
-"web-access-open", "language",
+"web-access-open", "language", "preview",
