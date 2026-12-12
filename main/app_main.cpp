@@ -2,6 +2,7 @@
 #include <memory>
 #include <new>
 #include <optional>
+#include <variant>
 #include <string>
 #include <utility>
 
@@ -77,6 +78,35 @@
 namespace {
 
 constexpr char kTag[] = "app_main";
+
+// Diagnostic only: names why a typed press did not start anything. The
+// category and detail come from the existing bridge result; -1 = not set.
+void logTouchDispatch(
+    const fermentation::main_ui::WorkspacePressDispatchResult& dispatch) {
+    if (dispatch.outcome ==
+        fermentation::main_ui::WorkspacePressDispatchOutcome::NoTypedPayload) {
+        return;
+    }
+    const auto asInt = [](const auto& status) {
+        return status.has_value() ? static_cast<int>(*status) : -1;
+    };
+    int category = -1;
+    int detailKind = -1;
+    int detailValue = -1;
+    if (dispatch.commandResult.has_value()) {
+        const auto& result = *dispatch.commandResult;
+        category = static_cast<int>(result.category);
+        detailKind = static_cast<int>(result.detail.index());
+        detailValue = std::visit(
+            [](const auto& value) { return static_cast<int>(value); },
+            result.detail);
+    }
+    ESP_LOGI(kTag,
+             "touch press dispatch: outcome=%d prepare=%d confirm=%d "
+             "category=%d detail=%d/%d",
+             static_cast<int>(dispatch.outcome), asInt(dispatch.prepareStatus),
+             asInt(dispatch.confirmStatus), category, detailKind, detailValue);
+}
 
 const char* binaryOutputBeginResultName(
     device_platform_esp_idf::BinaryOutputBeginResult result) {
@@ -672,34 +702,6 @@ void publishSensorEnumerationIfRunning(
     if (sampler.running()) {
         application.publishSensorEnumeration(sampler.report());
     }
-}
-
-// Diagnostic only: names why a typed press did not start anything. The
-// category and detail come from the existing bridge result; -1 = not set.
-void logTouchDispatch(
-    const fermentation::main_ui::WorkspacePressDispatchResult& dispatch) {
-    if (dispatch.outcome ==
-        fermentation::main_ui::WorkspacePressDispatchOutcome::NoTypedPayload) {
-        return;
-    }
-    const int prepare = dispatch.prepareStatus.has_value()
-                            ? static_cast<int>(*dispatch.prepareStatus)
-                            : -1;
-    const int confirm = dispatch.confirmStatus.has_value()
-                            ? static_cast<int>(*dispatch.confirmStatus)
-                            : -1;
-    const int category =
-        dispatch.commandResult.has_value()
-            ? static_cast<int>(dispatch.commandResult->category)
-            : -1;
-    const int detail = dispatch.commandResult.has_value()
-                           ? static_cast<int>(dispatch.commandResult->detail)
-                           : -1;
-    ESP_LOGI(kTag,
-             "touch press dispatch: outcome=%d prepare=%d confirm=%d "
-             "category=%d detail=%d",
-             static_cast<int>(dispatch.outcome), prepare, confirm, category,
-             detail);
 }
 
 }  // namespace
