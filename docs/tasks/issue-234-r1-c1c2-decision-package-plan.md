@@ -18,7 +18,7 @@ K0=DECIDED   Q-A=ACCEPTED_CLARIFICATION   Q-B=ACCEPTED(#35)   Q-C=A (Vertragszie
 INDEPENDENT_SLICES=I1,I2,I4,I6 (DONE)   CONDITIONAL_SLICES=I3,I5,I7 (Richtungen §9: O-5=L3 angestrebt, O-7a=M′ bevorzugt, O-7b/c=B mit Rückfall A, O-7d=B, O-8=B, O-9=A; Umsetzung nur nach Plan-, Vertrags- und Umsetzungsfreigabe; Rev. 7: aus dem Abschlussumfang dieses PR herausgenommen und offen, §10.3)
 FINAL_EVIDENCE=I8 (Rev. 7: auf dem endgültigen reduzierten PR-Softwarestand nach §10; kein Gesamtkonformitätsnachweis; §§7.2, 7.3, 7.6)
 F-3=DECIDED (kein automatischer Teilabschluss; Reduktion des Abschlussumfangs nur per separatem Ownerentscheid – dieser liegt mit Variante B vor, §10)
-PLAN_REV7=PENDING_OWNER_APPROVAL (Abschlussumfang Variante B, §10)
+PLAN_REV7=APPROVED (6d12ad25883312a077857b9a66b1970ec6a4553d; Abschlussumfang Variante B, §10)   PLAN_REVIEW_GO=YES   OPEN_PLAN_BLOCKERS=0   KISS_REVIEW=PASS
 ACTUATOR_RELEASE=NO   C1=NOT_RUN   C2=BLOCKED   G-P1/G-T/G-C1/G-P2/G-C2=NOT_GRANTED   TARGET_IMAGE=UNBOUND_PENDING_SOFTWARE_WORK
 ```
 
@@ -487,7 +487,7 @@ Ein konkreter Konflikt in 10.5 Nr. 2, eine Änderung an Produktionscode außerha
 **Kontextnachweis:** `CONTEXT_BASELINE_BRANCH=agent/issue-234-r1-c1c2-decision-package`; `CONTEXT_BASELINE_SHA=b36c59ed9ff355ace757775031ccecacaf2dbb84` (reviewter Baseline-Sync); `CONTEXT_HEAD_SHA=b36c59ed9ff355ace757775031ccecacaf2dbb84` (vor dieser Planänderung); `CONTEXT_PLAN_SHA=NONE_PENDING_OWNER_APPROVAL`.
 
 ```text
-PLAN_REV7=PENDING_OWNER_APPROVAL   SCOPE_DECISION=VARIANT_B_OWNER_EXPLICIT   F-3_REDUCTION=EXPLICIT_OWNER_DECISION
+PLAN_REV7=APPROVED (6d12ad25883312a077857b9a66b1970ec6a4553d)   SCOPE_DECISION=VARIANT_B_OWNER_EXPLICIT   F-3_REDUCTION=EXPLICIT_OWNER_DECISION
 REDUCED_SCOPE=I1,I2,I4,I6,CONFIG_PREPARATION_INTEGRATION(2e428bf,724959c),DECISIONS(O-9,Q-A)
 REMOVED_OPEN=I3_PRODUCTIVE,I5_PRODUCTIVE,I7_QUALIFICATION,V1,V2_REST(V2-6,V2-7,V2-9,V2-10),W5M4,B4_EVIDENCE
 I8=ON_REDUCED_PR_STATE_ONLY   V2-6_CLAIM=NONE   D-1_BINDING=PRESERVED   ISSUE_234=REMAINS_OPEN

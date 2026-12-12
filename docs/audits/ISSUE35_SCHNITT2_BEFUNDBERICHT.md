@@ -559,7 +559,7 @@ unbekannt (Messgröße C3) und nur am Gerät messbar (`NOT_RUN`, V2-7). R-b (Kon
 Erzeugungsmöglichkeit besteht; es entsteht deshalb **kein** Produktionscode. R-c löst nicht aus (Test oben). Damit bleibt: F3 ist im Produkt über R-a erreichbar, ob und wie oft, ist offen.
 Eine Vertragsabweichung wurde in I1 **nicht** festgestellt.
 
-Weiter offen (nicht Teil von I1): V2-4 (Ack/Boot am Gerät), V2-6 (Effektivkonfiguration je HEAD, wird in I8 erhoben), V2-7, V2-9, V2-10 und die Frage, welche V2-Lücken Vorgänger von `G-P2` sind (Fachperson, O-8).
+Weiter offen (nicht Teil von I1): V2-4 (Ack/Boot am Gerät), V2-6 (Effektivkonfiguration je HEAD, wird in I8 erhoben; Plan Rev. 7: im reduzierten PR-Umfang nur als Beobachtung, V2-6 bleibt offen), V2-7, V2-9, V2-10 und die Frage, welche V2-Lücken Vorgänger von `G-P2` sind (Fachperson, O-8).
 Eine V2-Konformität insgesamt ist nicht belegt.
 
 ### 10.2 V1-vorbereitend: Run-Checkpoint-Decoder (I2, B1-F2)

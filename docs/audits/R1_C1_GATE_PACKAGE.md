@@ -432,7 +432,7 @@ M′ ist bevorzugter Untersuchungskandidat, keine qualifizierte Lösung. Weder d
 
 ### A.4 O-8 – V2-Restnachweise
 
-Digital erledigt und mit Aussagegrenzen (Host, Mocks) angerechnet: V2-1 bis V2-3 ([§10.1](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#101-v2-digital-in-der-kette-i1)) und V2-5 (R-a strukturell erreichbar, reale Latenz unter V2-7; R-b kein Produktpfad gefunden, nicht testbelegt; R-c getestet). V2-6 ist Teil von I8. V2-8 ist mit O-9 = A ohne neuen Pfad entschieden (Eignung A.5). Offen sind nur ([Kriterienliste](../tasks/issue-32-33-joint-commissioning-evidence-plan.md)):
+Digital erledigt und mit Aussagegrenzen (Host, Mocks) angerechnet: V2-1 bis V2-3 ([§10.1](ISSUE35_SCHNITT2_BEFUNDBERICHT.md#101-v2-digital-in-der-kette-i1)) und V2-5 (R-a strukturell erreichbar, reale Latenz unter V2-7; R-b kein Produktpfad gefunden, nicht testbelegt; R-c getestet). V2-6 ist Teil von I8 (Plan Rev. 7: im reduzierten PR-Umfang erhebt I8 die Effektivkonfiguration nur als Beobachtung; V2-6 bleibt offen). V2-8 ist mit O-9 = A ohne neuen Pfad entschieden (Eignung A.5). Offen sind nur ([Kriterienliste](../tasks/issue-32-33-joint-commissioning-evidence-plan.md)):
 
 | Kriterium | Vorhandener Beleg | Fehlende fachliche Aussage | Vertrag und Freigabe | Gate-Bezug |
 |---|---|---|---|---|
