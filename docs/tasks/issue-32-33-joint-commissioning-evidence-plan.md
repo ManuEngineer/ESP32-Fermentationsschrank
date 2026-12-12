@@ -173,6 +173,8 @@ Es wird keine Konfiguration oder Implementierung entworfen. Ob und wie W5 erfül
 
 ## 9. Abschliessende Liste tatsächlich offener Entscheidungen und Nachweise
 
+Entscheidungsvorlage für die unabhängige Fachperson (O-1, O-2 bis O-5, O-7 bis O-9; unbeantwortet, keine Statusänderung der Punkte): [Gatepaket C1 §10](../audits/R1_C1_GATE_PACKAGE.md#10-entscheidungsvorlage-für-die-fachperson-plan-234-anlage-a).
+
 | Nr. | Offen (Entscheidung oder fehlender Nachweis) | Zuständig | Kanonische Quelle |
 |---|---|---|---|
 | O-1 | **Ausschliesslich** eine mögliche Vertragsrevision (gemeinsame Kampagne, Stufenfolge, Anrechenbarkeit bestromter Evidenz; Q-1/Q-2, externe Vertrags-/Sicherheitsbeurteilung); aus der offenen Frage folgt keine neue Abhängigkeit | unabhängig qualifizierte Fachperson, dann Owner | Trial-Plan §8, Abhängigkeitsplan §4 |

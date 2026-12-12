@@ -71,6 +71,10 @@ class FermentationApplicationTestAccess {
         const FermentationApplication& application) {
         return application.controlChain_->planner;
     }
+    static const TemperatureController& controller(
+        const FermentationApplication& application) {
+        return application.controlChain_->controller;
+    }
     static void setLoadStatus(FermentationApplication& application,
                               RunPersistenceLoadStatus status) {
         application.persistenceLoadStatus_ = status;
@@ -98,8 +102,9 @@ class ScriptedSource final : public device_platform::ITemperatureSource {
         failed_ = false;
     }
     void setFailed() { failed_ = true; }
+    void freezeTimestamp() { frozenTimestamp_ = time_.monotonicMillis(); }
     [[nodiscard]] device_platform::TemperatureReading read() const override {
-        const auto now = time_.monotonicMillis();
+        const auto now = frozenTimestamp_.value_or(time_.monotonicMillis());
         if (failed_) {
             return device_platform::TemperatureReading::create(
                        std::nullopt, now,
@@ -117,6 +122,7 @@ class ScriptedSource final : public device_platform::ITemperatureSource {
     const device_platform::VirtualTimeSource& time_;
     double celsius_{20.0};
     bool failed_{false};
+    std::optional<std::uint64_t> frozenTimestamp_;
 };
 
 // TEST values only.
@@ -1394,6 +1400,86 @@ void test_v2_p1_f1_publication_outage_gates_without_latch_and_reopens() {
     TEST_ASSERT_TRUE(reopened);
 }
 
+// Frozen acquisition timestamp with ongoing producer publications and ticks.
+// Synthetic values only: distinguish sample age from missing publications.
+void test_i5_frozen_sample_timestamp_closes_gate_despite_publications() {
+    Chain chain(testChainParameters());
+    v2EstablishHeating(chain);
+    chain.air.freezeTimestamp();
+    const auto frozenAt = chain.time.monotonicMillis();
+    bool gateClosed = false;
+    bool ageFailureObserved = false;
+    for (int i = 0; i < 12; ++i) {
+        chain.time.advanceMonotonicMillis(1'000U);
+        chain.application.publishRawTemperatureSamples(
+            chain.producer->readRawSamples());
+        const auto phase = chain.application.publishedProcessState()
+                               .value_or(ProcessRuntimeState{})
+                               .state;
+        const auto evidence = chain.producer->sample(phase);
+        TEST_ASSERT_TRUE(evidence.has_value());
+        TEST_ASSERT_EQUAL_UINT64(chain.time.monotonicMillis(),
+                                 evidence->evaluationMonotonicMillis);
+        TEST_ASSERT_EQUAL_UINT64(frozenAt,
+                                 chain.air.read().monotonicTimestampMs());
+        if (chain.time.monotonicMillis() - frozenAt > 10'000U) {
+            TEST_ASSERT_TRUE(evidence->air.quality ==
+                             device_platform::SensorQuality::Failed);
+            ageFailureObserved = true;
+        }
+        chain.application.publishOwningRuntimeEvidence(*evidence);
+        chain.application.update();
+        chain.assertSafeOutputs();
+        const auto observation = chain.application.actuationObservation();
+        TEST_ASSERT_TRUE(observation.has_value());
+        if (chain.time.monotonicMillis() - frozenAt == 6'000U) {
+            const auto thermal = chain.application.thermalSafetyEvaluation();
+            TEST_ASSERT_TRUE(thermal.status == ThermalSafetyStatus::Blocked);
+            TEST_ASSERT_TRUE(thermal.reason ==
+                             ThermalSafetyReason::SampleStale);
+            TEST_ASSERT_TRUE(observation->interlockPermission !=
+                             ActuatorSafetyGateStatus::Allowed);
+            TEST_ASSERT_FALSE(chain.peltierOn());
+        }
+        if (observation->interlockPermission !=
+            ActuatorSafetyGateStatus::Allowed) {
+            gateClosed = true;
+            TEST_ASSERT_FALSE(chain.peltierOn());
+        }
+        if (ageFailureObserved) {
+            TEST_ASSERT_TRUE(observation->interlockPermission !=
+                             ActuatorSafetyGateStatus::Allowed);
+            TEST_ASSERT_FALSE(chain.peltierOn());
+        }
+    }
+    TEST_ASSERT_TRUE(gateClosed);
+    TEST_ASSERT_TRUE(ageFailureObserved);
+}
+
+// Fault injection into an otherwise active host chain, not a demonstration
+// that normal production lifecycle reaches this inconsistent state.
+void test_i5_missing_runtime_state_skips_planner_with_active_mock_output() {
+    Chain chain(testChainParameters());
+    v2EstablishHeating(chain);
+    const auto commandCount = chain.peltier.commandJournal().size();
+    const auto before =
+        FermentationApplicationTestAccess::planner(chain.application)
+            .state()
+            .lastNewRequestAcceptedAtMonotonicMillis;
+    TEST_ASSERT_TRUE(before.has_value());
+    TEST_ASSERT_TRUE(chain.peltierOn());
+    FermentationApplicationTestAccess::dropRuntimeRunState(chain.application);
+    chain.time.advanceMonotonicMillis(10'000U);
+    chain.application.update();
+    TEST_ASSERT_FALSE(chain.application.actuationObservation().has_value());
+    TEST_ASSERT_TRUE(chain.peltierOn());
+    TEST_ASSERT_EQUAL_UINT(commandCount, chain.peltier.commandJournal().size());
+    TEST_ASSERT_TRUE(
+        FermentationApplicationTestAccess::planner(chain.application)
+            .state()
+            .lastNewRequestAcceptedAtMonotonicMillis == before);
+}
+
 // (i) F2. An arrival rejection (StaleOnArrivalWatchdog) with a closed gate
 // leaves NO latch: the held-up loop is longer than the thermal-protection
 // sample age, so the interlock verdict is not Allowed at the tick; phase B
@@ -1478,6 +1564,203 @@ void test_v2_p3_f3_running_watchdog_trip_through_the_chain_and_f4_latch_persists
         chain.step();
         TEST_ASSERT_FALSE(chain.peltierOn());
         TEST_ASSERT_TRUE(v2LatchPresent(chain));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Issue #234 I1 (V2-1, V2-2, V2-3, V2-5; Befundbericht §10). Test fixtures
+// only: all numbers are TEST inputs, not proposals. They characterise EXISTING
+// code and change no product code. Labels as above: (i) assertion of a quoted
+// contract sentence, (ii) observation pinned so that a change becomes visible.
+// ---------------------------------------------------------------------------
+
+// Small positive error (target 30 C, TEST sensor value 27.5 C): the quote is
+// below the minimum-pulse fraction, so the planner accumulates, and after the
+// first pulse the integral contribution is positive. Establishes the state in
+// which "Akkumulator verwerfen" and "Integralanteil sperren" are observable.
+void v2EstablishAccumulatingWithIntegral(Chain& chain) {
+    chain.installPlannerParameters(true, v2PlannerParameters());
+    chain.air.setCelsius(27.5);
+    chain.cooling.setCelsius(27.5);
+    chain.product.setCelsius(27.5);
+    chain.warmUpSensors();
+    chain.startManualRun();
+    const auto& planner =
+        FermentationApplicationTestAccess::planner(chain.application).state();
+    const auto& controller =
+        FermentationApplicationTestAccess::controller(chain.application)
+            .state();
+    bool established = false;
+    for (int i = 0; i < 40 && !established; ++i) {
+        chain.step();
+        chain.assertSafeOutputs();
+        established = controller.integralContributionQuote > 0.0 &&
+                      planner.accumulator.accumulatedMillis > 0.0;
+    }
+    TEST_ASSERT_TRUE(established);
+    TEST_ASSERT_FALSE(planner.latchedWatchdogFault.has_value());
+    const auto live = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(live.has_value());
+    TEST_ASSERT_TRUE(live->interlockPermission ==
+                     ActuatorSafetyGateStatus::Allowed);
+}
+
+// (i) V2-1 / F2 in the integrated chain. An arrival rejection writes the
+// planner feedback `Rejected` and does NOT rebase the running watchdog base
+// (a rejected arrival is not a "neue gueltige Regelanforderung"). The base is
+// read from the planner state before and after the rejected tick.
+void test_v2_i1_f2_arrival_rejection_writes_rejected_feedback_and_keeps_base() {
+    Chain chain(testChainParameters());
+    v2EstablishAccumulatingWithIntegral(chain);
+    const auto& planner =
+        FermentationApplicationTestAccess::planner(chain.application).state();
+
+    const auto baseBefore = planner.lastNewRequestAcceptedAtMonotonicMillis;
+    TEST_ASSERT_TRUE(baseBefore.has_value());
+    TEST_ASSERT_TRUE(!planner.pendingFeedback.has_value() ||
+                     planner.pendingFeedback->disposition !=
+                         PreviousControlRequestFeedback::Disposition::Rejected);
+
+    chain.stepWithLatency(1'000U, 6'000U);
+    chain.assertSafeOutputs();
+    const auto value = chain.application.actuationObservation();
+    TEST_ASSERT_TRUE(value.has_value());
+    TEST_ASSERT_TRUE(value->admissionOutcome ==
+                     ActuatorAdmissionOutcome::StaleOnArrivalWatchdog);
+    TEST_ASSERT_TRUE(planner.pendingFeedback.has_value());
+    TEST_ASSERT_TRUE(planner.pendingFeedback->disposition ==
+                     PreviousControlRequestFeedback::Disposition::Rejected);
+    TEST_ASSERT_TRUE(planner.lastNewRequestAcceptedAtMonotonicMillis ==
+                     baseBefore);
+    TEST_ASSERT_FALSE(planner.latchedWatchdogFault.has_value());
+}
+
+// (i) V2-2 and V2-3 in the integrated chain, for the closed-gate rejection (F2)
+// and for the running watchdog trip (F3): the accumulated request is
+// discarded ("... wird die angesammelte Anforderung verworfen",
+// ACTUATOR_TIMING.md, precondition accumulatedMillis > 0 is asserted), the
+// planner feedback `Rejected` reaches the controller, and the integral
+// contribution is locked: it does not grow over the following ticks although
+// the control error stays positive. (ii) Not specified by a contract sentence
+// and therefore only pinned: the locked integral is HELD, not reset.
+void test_v2_i1_trip_discards_the_accumulator_and_locks_the_integral() {
+    struct Case {
+        std::uint64_t latencyMs;
+        bool latchExpected;
+    };
+    const Case cases[] = {{6'000U, false}, {3'000U, true}};
+    for (const auto& scenario : cases) {
+        Chain chain(testChainParameters());
+        v2EstablishAccumulatingWithIntegral(chain);
+        const auto& planner =
+            FermentationApplicationTestAccess::planner(chain.application)
+                .state();
+        const auto& controller =
+            FermentationApplicationTestAccess::controller(chain.application)
+                .state();
+        const double integralBefore = controller.integralContributionQuote;
+        TEST_ASSERT_TRUE(integralBefore > 0.0);
+        TEST_ASSERT_TRUE(planner.accumulator.accumulatedMillis > 0.0);
+
+        chain.stepWithLatency(1'000U, scenario.latencyMs);
+        chain.assertSafeOutputs();
+        TEST_ASSERT_EQUAL_DOUBLE(0.0, planner.accumulator.accumulatedMillis);
+        TEST_ASSERT_TRUE(planner.pendingFeedback.has_value());
+        TEST_ASSERT_TRUE(planner.pendingFeedback->disposition ==
+                         PreviousControlRequestFeedback::Disposition::Rejected);
+        TEST_ASSERT_EQUAL_INT(scenario.latchExpected ? 1 : 0,
+                              planner.latchedWatchdogFault.has_value() ? 1 : 0);
+
+        for (int i = 0; i < 4; ++i) {
+            chain.step();
+            chain.assertSafeOutputs();
+            TEST_ASSERT_FALSE(chain.peltierOn());
+            TEST_ASSERT_TRUE(controller.integralContributionQuote <=
+                             integralBefore);
+            TEST_ASSERT_EQUAL_DOUBLE(0.0,
+                                     planner.accumulator.accumulatedMillis);
+        }
+        // (ii) pinned observation: held, not reset.
+        TEST_ASSERT_EQUAL_DOUBLE(integralBefore,
+                                 controller.integralContributionQuote);
+    }
+}
+
+// #234 Rev. 6, lifecycle precondition of the accumulator bound
+// (credit < minimum-on of the bound run): credit built in run A does not
+// survive the committed run change into run B. Run B binds a minimum-on time
+// below A's remaining credit, so a surviving credit would break the bound.
+// Synthetic TEST parameters.
+void test_i3_run_change_discards_credit_before_rebinding_parameters() {
+    Chain chain(testChainParameters());
+    v2EstablishAccumulatingWithIntegral(chain);
+    const auto& planner =
+        FermentationApplicationTestAccess::planner(chain.application);
+    const double creditOfRunA = planner.state().accumulator.accumulatedMillis;
+    TEST_ASSERT_TRUE(creditOfRunA >= 2.0);
+
+    chain.stopRun();
+    TEST_ASSERT_EQUAL_DOUBLE(0.0,
+                             planner.state().accumulator.accumulatedMillis);
+
+    ActuatorPlannerParameters runB = v2PlannerParameters();
+    runB.minimumOnMillis = static_cast<std::uint64_t>(creditOfRunA / 2.0);
+    chain.installPlannerParameters(false, runB);
+    chain.warmUpSensors();
+    chain.startManualRun();
+    TEST_ASSERT_EQUAL_UINT64(runB.minimumOnMillis,
+                             planner.parameters().minimumOnMillis);
+    TEST_ASSERT_EQUAL_DOUBLE(0.0,
+                             planner.state().accumulator.accumulatedMillis);
+    for (int i = 0; i < 10; ++i) {
+        chain.step();
+        chain.assertSafeOutputs();
+        TEST_ASSERT_TRUE(planner.state().accumulator.accumulatedMillis <
+                         static_cast<double>(runB.minimumOnMillis));
+    }
+}
+
+// (i) V2-5 route R-c: an open gate without a candidate does not trip the
+// watchdog. Target reached (TEST sensor value equals the target): the
+// evaluation carries no demand, the planner accepts it (Phase A sets the base)
+// and the running base never expires over many watchdog periods.
+void test_v2_i1_r_c_open_gate_without_demand_never_trips_the_watchdog() {
+    Chain chain(testChainParameters());
+    chain.installPlannerParameters(true, v2PlannerParameters());
+    chain.air.setCelsius(30.0);
+    chain.cooling.setCelsius(30.0);
+    chain.product.setCelsius(30.0);
+    chain.warmUpSensors();
+    chain.startManualRun();
+    const auto& planner =
+        FermentationApplicationTestAccess::planner(chain.application).state();
+    std::optional<std::uint64_t> previousBase;
+    for (int i = 0; i < 20; ++i) {
+        chain.step();
+        chain.assertSafeOutputs();
+        TEST_ASSERT_FALSE(chain.peltierOn());
+        TEST_ASSERT_FALSE(planner.latchedWatchdogFault.has_value());
+        const auto value = chain.application.actuationObservation();
+        TEST_ASSERT_TRUE(value.has_value());
+        TEST_ASSERT_TRUE(value->interlockPermission ==
+                         ActuatorSafetyGateStatus::Allowed);
+        TEST_ASSERT_FALSE(value->watchdogFaultActive);
+        // Observable state: the last evaluation carries a request with
+        // direction Idle and no time quote, and the planner reason is
+        // NeutralIdle. acceptedCommand is empty here and NoValidRequest is not
+        // observable, so it is not asserted.
+        TEST_ASSERT_TRUE(value->planReason == ActuatorPlanReason::NeutralIdle);
+        TEST_ASSERT_TRUE(value->evaluation.has_value());
+        TEST_ASSERT_TRUE(value->evaluation->requestDirection ==
+                         AbstractControlDirection::Idle);
+        TEST_ASSERT_EQUAL_DOUBLE(0.0, value->evaluation->requestTimeQuote);
+        TEST_ASSERT_TRUE(
+            planner.lastNewRequestAcceptedAtMonotonicMillis.has_value());
+        if (previousBase.has_value() && i > 2) {
+            TEST_ASSERT_TRUE(*planner.lastNewRequestAcceptedAtMonotonicMillis >
+                             *previousBase);
+        }
+        previousBase = planner.lastNewRequestAcceptedAtMonotonicMillis;
     }
 }
 
@@ -1799,11 +2082,19 @@ int main(int, char**) {
     RUN_TEST(test_m3_touch_ack_binds_the_successfully_rendered_episode);
     RUN_TEST(test_m3_ack_is_independent_and_watchdog_survives_until_rebuild);
     RUN_TEST(test_v2_p1_f1_publication_outage_gates_without_latch_and_reopens);
+    RUN_TEST(test_i5_frozen_sample_timestamp_closes_gate_despite_publications);
+    RUN_TEST(
+        test_i5_missing_runtime_state_skips_planner_with_active_mock_output);
     RUN_TEST(test_v2_p2_f2_arrival_rejection_with_closed_gate_sets_no_latch);
     RUN_TEST(
         test_v2_p3_f3_running_watchdog_trip_through_the_chain_and_f4_latch_persists);
     RUN_TEST(
         test_v2_obs_f1_lifecycle_inner_fan_and_recovery_are_unchanged_by_the_outage);
     RUN_TEST(test_v2_obs_f3_verdict_lifecycle_and_latch_across_run_end);
+    RUN_TEST(
+        test_v2_i1_f2_arrival_rejection_writes_rejected_feedback_and_keeps_base);
+    RUN_TEST(test_v2_i1_trip_discards_the_accumulator_and_locks_the_integral);
+    RUN_TEST(test_i3_run_change_discards_credit_before_rebinding_parameters);
+    RUN_TEST(test_v2_i1_r_c_open_gate_without_demand_never_trips_the_watchdog);
     return UNITY_END();
 }

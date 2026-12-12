@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "configuration_documents.hpp"
+#include "configuration_parameter_draft.hpp"
 #include "configuration_document_codec.hpp"
 #include "configuration_graph.hpp"
 #include "configuration_graph_codec.hpp"
@@ -425,9 +426,13 @@ fermentation::ConfigurationRecordReference<Version> reference(
 fermentation::LoadedConfigurationGraph seedGraphWithCatalog(
     LocalStore& store, const Resolver& resolver,
     const fermentation::ProgramCatalog& catalog,
-    fermentation::UserConfiguration user = fermentation::UserConfiguration{
-        "de", "Europe/Zurich", "Fermentationsschrank"}) {
-    const fermentation::ServiceConfiguration service;
+    fermentation::UserConfiguration user =
+        fermentation::UserConfiguration{"de", "Europe/Zurich",
+                                        "Fermentationsschrank"},
+    std::optional<fermentation::ActuatorPlannerParameters> planner =
+        std::nullopt) {
+    fermentation::ServiceConfiguration service;
+    service.actuatorPlannerParameters = planner;
     std::string userPayload;
     std::string servicePayload;
     std::string catalogPayload;
@@ -1036,6 +1041,246 @@ fermentation::ProgramCatalog maximumCountCatalog() {
     TEST_ASSERT_TRUE(fermentation::validateProgramCatalog(catalog) ==
                      fermentation::ProgramCatalogStatus::Success);
     return catalog;
+}
+
+// Existing producer is observed only. A detached draft cannot install/commit
+// parameters, alter an absent source, or replace a previously stored source.
+void test_detached_parameter_drafts_do_not_change_existing_runtime_producer() {
+    using namespace fermentation;
+    Fixture noParameters;
+    auto absent = noParameters.service.acquireRuntime();
+    TEST_ASSERT_TRUE(absent.status ==
+                     RuntimeConfigurationReadStatus::RuntimeLeaseGranted);
+    TEST_ASSERT_FALSE(absent.lease->serviceConfiguration()
+                          .actuatorPlannerParameters.has_value());
+    ActuatorPlannerParameters zero;
+    TEST_ASSERT_TRUE(classifyActuatorPlannerParameters(zero) ==
+                     ActuatorPlannerParametersValidation::Unconfigured);
+    TEST_ASSERT_TRUE(previewCapDelta(zero, 1U, 1U).status ==
+                     CapDeltaDraftStatus::UnconfiguredSource);
+    auto valid = contractPlannerParameters();
+    const auto before = valid;
+    auto partial = valid;
+    partial.requestWatchdogMillis = 0U;
+    TEST_ASSERT_TRUE(previewCapDelta(partial, 1U, 1U).status ==
+                     CapDeltaDraftStatus::InvalidSource);
+    TEST_ASSERT_TRUE(previewCapDelta(valid, std::nullopt, 1U).status ==
+                     CapDeltaDraftStatus::Incomplete);
+    const auto delta = displayCapDeltaMillis(valid);
+    TEST_ASSERT_TRUE(delta.has_value());
+    TEST_ASSERT_TRUE(
+        previewCapDelta(valid, valid.minimumOnMillis, delta).status ==
+        CapDeltaDraftStatus::StructurallyValid);
+    auto stillAbsent = noParameters.service.acquireRuntime();
+    TEST_ASSERT_TRUE(stillAbsent.status ==
+                     RuntimeConfigurationReadStatus::RuntimeLeaseGranted);
+    TEST_ASSERT_FALSE(stillAbsent.lease->serviceConfiguration()
+                          .actuatorPlannerParameters.has_value());
+    TEST_ASSERT_TRUE(valid == before);
+
+    LocalStore store;
+    Resolver resolver;
+    auto graph = seedGraphWithCatalog(
+        store, resolver, makeFactoryProgramCatalog(),
+        UserConfiguration{"de", "Europe/Zurich", "Fermentationsschrank"},
+        valid);
+    ConfigurationGraphStore graphStore{store, resolver};
+    ConfigurationMutationCoordinator coordinator;
+    ConfigurationService service{coordinator, graphStore, resolver};
+    TEST_ASSERT_TRUE(
+        ConfigurationServiceTestAccess::initialize(service, graph));
+    auto existing = service.acquireRuntime();
+    TEST_ASSERT_TRUE(existing.status ==
+                     RuntimeConfigurationReadStatus::RuntimeLeaseGranted);
+    TEST_ASSERT_TRUE(existing.lease->serviceConfiguration()
+                         .actuatorPlannerParameters.has_value());
+    const auto existingParams =
+        *existing.lease->serviceConfiguration().actuatorPlannerParameters;
+    TEST_ASSERT_TRUE(existingParams == valid);
+    const auto widened =
+        previewCapDelta(existingParams, existingParams.minimumOnMillis,
+                        *displayCapDeltaMillis(existingParams) + 1U);
+    TEST_ASSERT_TRUE(widened.status == CapDeltaDraftStatus::StructurallyValid);
+    TEST_ASSERT_TRUE(widened.widensExistingCap);
+    auto after = service.acquireRuntime();
+    TEST_ASSERT_TRUE(after.status ==
+                     RuntimeConfigurationReadStatus::RuntimeLeaseGranted);
+    TEST_ASSERT_TRUE(
+        *after.lease->serviceConfiguration().actuatorPlannerParameters ==
+        existingParams);
+}
+
+// Read and validate at the real service boundary. No preview is confirmed;
+// draft fan modes are not part of the persisted service schema.
+void test_service_delta_view_and_native_candidate_validation() {
+    using namespace fermentation;
+    LocalStore store;
+    Resolver resolver;
+    const auto params = contractPlannerParameters();
+    static_cast<void>(seedGraphWithCatalog(
+        store, resolver, makeFactoryProgramCatalog(),
+        UserConfiguration{"de", "Europe/Zurich", "Fermentationsschrank"},
+        params));
+    ConfigurationGraphStore graphStore{store, resolver};
+    const auto loaded =
+        graphStore.loadCanonicalGraph(device_platform::StorageEpoch{1U});
+    TEST_ASSERT_TRUE(loaded.graph.has_value());
+    ConfigurationMutationCoordinator coordinator;
+    ConfigurationService service{coordinator, graphStore, resolver};
+    TEST_ASSERT_TRUE(
+        ConfigurationServiceTestAccess::initialize(service, *loaded.graph));
+    {
+        auto runtime = service.acquireRuntime();
+        TEST_ASSERT_TRUE(runtime.status ==
+                         RuntimeConfigurationReadStatus::RuntimeLeaseGranted);
+        const auto delta =
+            runtime.lease->serviceConfiguration().actuatorCapDeltaMillis();
+        TEST_ASSERT_TRUE(delta.has_value());
+        TEST_ASSERT_EQUAL_UINT64(
+            params.pulseAccumulatorCapMillis - params.minimumOnMillis, *delta);
+    }
+    {
+        auto build = service.beginPreview();
+        TEST_ASSERT_TRUE(build.status == ConfigurationPreviewStatus::Success);
+        auto& candidate = build.lease.serviceConfiguration();
+        TEST_ASSERT_TRUE(candidate.actuatorPlannerParameters.has_value());
+        const auto original = *candidate.actuatorPlannerParameters;
+        const auto display = candidate.actuatorCapDeltaMillis();
+        TEST_ASSERT_TRUE(display.has_value());
+        const auto unchanged =
+            previewCapDelta(original, original.minimumOnMillis, display);
+        TEST_ASSERT_TRUE(unchanged.status ==
+                         CapDeltaDraftStatus::StructurallyValid);
+        TEST_ASSERT_EQUAL_UINT64(original.pulseAccumulatorCapMillis,
+                                 *unchanged.absoluteCapMillis);
+        TEST_ASSERT_FALSE(unchanged.widensExistingCap);
+        const auto invalid = previewCapDelta(original, 0U, display);
+        TEST_ASSERT_TRUE(invalid.status ==
+                         CapDeltaDraftStatus::InvalidCandidate);
+        TEST_ASSERT_TRUE(*candidate.actuatorPlannerParameters == original);
+
+        // Existing duration is transferred from the service candidate to the
+        // detached draft. No mode can be transferred back to schema 2/3.
+        InnerFanConfigurationDraft fan;
+        TEST_ASSERT_TRUE(fan.setAutoRunOnMillis(
+            std::to_string(original.innerFanPostRunMillis)));
+        TEST_ASSERT_TRUE(fan.setMode(InnerFanDraftMode::Automatic));
+        TEST_ASSERT_FALSE(fan.setModeCode(256U));
+        TEST_ASSERT_TRUE(fan.mode() == InnerFanDraftMode::Automatic);
+        TEST_ASSERT_EQUAL_UINT64(original.innerFanPostRunMillis,
+                                 *fan.autoRunOnMillis());
+        // Only the existing duration is transferred into this native-only
+        // preview; no fan mode is stored or connected to a runtime policy.
+        TEST_ASSERT_TRUE(fan.setAutoRunOnMillis("750"));
+        TEST_ASSERT_TRUE(fan.setMode(InnerFanDraftMode::AlwaysOff));
+        TEST_ASSERT_TRUE(fan.setMode(InnerFanDraftMode::Automatic));
+        candidate.actuatorPlannerParameters->innerFanPostRunMillis =
+            *fan.autoRunOnMillis();
+        const auto smaller =
+            previewCapDelta(original, original.minimumOnMillis, *display - 1U);
+        TEST_ASSERT_TRUE(smaller.status ==
+                         CapDeltaDraftStatus::StructurallyValid);
+        TEST_ASSERT_FALSE(smaller.widensExistingCap);
+        candidate.actuatorPlannerParameters->pulseAccumulatorCapMillis =
+            *smaller.absoluteCapMillis;
+        std::string payload;
+        TEST_ASSERT_TRUE(
+            encodeServiceConfigurationPayload(candidate, payload) ==
+            ConfigurationCodecStatus::Success);
+        const auto decoded = decodeServiceConfigurationPayload(
+            kCurrentServiceConfigurationSchemaVersion, payload);
+        TEST_ASSERT_TRUE(decoded.document.has_value());
+        TEST_ASSERT_EQUAL_UINT64(*display - 1U,
+                                 *decoded.document->actuatorCapDeltaMillis());
+        TEST_ASSERT_TRUE(
+            decoded.document->actuatorPlannerParameters.has_value());
+        TEST_ASSERT_EQUAL_UINT64(
+            750U,
+            decoded.document->actuatorPlannerParameters->innerFanPostRunMillis);
+        const auto installed = service.installPreview(
+            std::move(build.lease), decodeChangeOrigin(2U),
+            decodeChangeOperation(1U));
+        TEST_ASSERT_TRUE(installed.status ==
+                         ConfigurationPreviewStatus::Success);
+        TEST_ASSERT_TRUE(installed.preview.has_value());
+        TEST_ASSERT_TRUE(installed.preview->changes.serviceConfiguration);
+        TEST_ASSERT_EQUAL_UINT32(
+            payload.size(), installed.preview->integrity.servicePayloadLength);
+        TEST_ASSERT_TRUE(service.cancelPreview(installed.preview->handle) ==
+                         ConfigurationPreviewStatus::Success);
+    }
+    {
+        auto invalidBuild = service.beginPreview();
+        TEST_ASSERT_TRUE(invalidBuild.status ==
+                         ConfigurationPreviewStatus::Success);
+        invalidBuild.lease.serviceConfiguration()
+            .actuatorPlannerParameters->minimumOnMillis = 0U;
+        const auto invalidPreview = service.installPreview(
+            std::move(invalidBuild.lease), decodeChangeOrigin(2U),
+            decodeChangeOperation(1U));
+        TEST_ASSERT_TRUE(invalidPreview.status ==
+                         ConfigurationPreviewStatus::InvalidCandidate);
+    }
+    auto after = service.acquireRuntime();
+    TEST_ASSERT_TRUE(after.status ==
+                     RuntimeConfigurationReadStatus::RuntimeLeaseGranted);
+    TEST_ASSERT_TRUE(after.lease->serviceConfiguration()
+                         .actuatorPlannerParameters.has_value());
+    TEST_ASSERT_TRUE(
+        *after.lease->serviceConfiguration().actuatorPlannerParameters ==
+        params);
+    const auto reread =
+        graphStore.loadCanonicalGraph(device_platform::StorageEpoch{1U});
+    TEST_ASSERT_TRUE(reread.graph.has_value());
+    TEST_ASSERT_TRUE(
+        *reread.graph->active.serviceConfiguration->actuatorPlannerParameters ==
+        params);
+}
+
+// All Owner values stay in this native-only fixture; no installation or
+// confirmation occurs, even though the existing codec can validate them.
+void test_owner_factory_fixture_is_validated_without_installation() {
+    using namespace fermentation;
+    Fixture fixture;
+    auto source = fixture.service.acquireRuntime();
+    TEST_ASSERT_TRUE(source.status ==
+                     RuntimeConfigurationReadStatus::RuntimeLeaseGranted);
+    TEST_ASSERT_FALSE(source.lease->serviceConfiguration()
+                          .actuatorPlannerParameters.has_value());
+    TEST_ASSERT_FALSE(source.lease->serviceConfiguration()
+                          .actuatorCapDeltaMillis()
+                          .has_value());
+    ActuatorPlannerParameters p;
+    p.switchingWindowMillis = 10'000U;
+    p.minimumOnMillis = 2'000U;
+    p.minimumOffMillis = 2'000U;
+    p.polarityDeadTimeMillis = 500U;
+    constexpr std::uint64_t requestedDeadTimeLowerBound =
+        50U;  // Test-only wish.
+    TEST_ASSERT_TRUE(p.polarityDeadTimeMillis >= requestedDeadTimeLowerBound);
+    p.pulseAccumulatorCapMillis = 3'000U;
+    p.counterDirectionConfirmationQuoteThreshold = 0.5;
+    p.counterDirectionConfirmationDurationMillis = 10'000U;
+    p.requestWatchdogMillis = 20'000U;
+    p.outerFanPostRunMillis = 15'000U;
+    p.innerFanPostRunMillis = 0U;
+    InnerFanConfigurationDraft fan;
+    TEST_ASSERT_TRUE(fan.mode() == InnerFanDraftMode::AlwaysOn);
+    TEST_ASSERT_TRUE(fan.autoRunOnMillis().has_value());
+    TEST_ASSERT_EQUAL_UINT64(0U, *fan.autoRunOnMillis());
+    ServiceConfiguration testOnly;
+    testOnly.actuatorPlannerParameters = p;
+    TEST_ASSERT_TRUE(classifyActuatorPlannerParameters(p) ==
+                     ActuatorPlannerParametersValidation::Valid);
+    TEST_ASSERT_EQUAL_UINT64(1'000U, *testOnly.actuatorCapDeltaMillis());
+    std::string bytes;
+    TEST_ASSERT_TRUE(encodeServiceConfigurationPayload(testOnly, bytes) ==
+                     ConfigurationCodecStatus::Success);
+    auto after = fixture.service.acquireRuntime();
+    TEST_ASSERT_TRUE(after.status ==
+                     RuntimeConfigurationReadStatus::RuntimeLeaseGranted);
+    TEST_ASSERT_FALSE(after.lease->serviceConfiguration()
+                          .actuatorPlannerParameters.has_value());
 }
 
 void test_initial_runtime_is_available_through_move_only_lease() {
@@ -2382,6 +2627,10 @@ void test_persistent_failure_causes_remain_distinct() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_fresh_start_snapshot_contract_binds_only_after_applied);
+    RUN_TEST(
+        test_detached_parameter_drafts_do_not_change_existing_runtime_producer);
+    RUN_TEST(test_service_delta_view_and_native_candidate_validation);
+    RUN_TEST(test_owner_factory_fixture_is_validated_without_installation);
     RUN_TEST(test_initial_runtime_is_available_through_move_only_lease);
     RUN_TEST(test_runtime_reader_limit_is_enforced_and_released);
     RUN_TEST(test_changed_preview_owns_the_only_second_model_generation);

@@ -5,11 +5,19 @@
 #include <set>
 
 #include "configuration_limits.hpp"
+#include "configuration_parameter_draft.hpp"
 #include "configuration_text.hpp"
 #include "firmware_configuration_catalog.hpp"
 #include "standard_program_catalog.hpp"
 
 namespace fermentation {
+
+std::optional<std::uint64_t> ServiceConfiguration::actuatorCapDeltaMillis()
+    const noexcept {
+    if (!actuatorPlannerParameters.has_value()) return std::nullopt;
+    return displayCapDeltaMillis(*actuatorPlannerParameters);
+}
+
 namespace {
 
 bool isReservedFactoryId(const std::string& identifier,
