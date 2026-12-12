@@ -3165,10 +3165,12 @@ struct Fixture : LocalServiceFixture {
     FermentationTouchWorkspace workspace;
     std::uint64_t now{1000U};
 
-    explicit Fixture(bool writeAuthorized = true, bool withProbe = true) {
+    explicit Fixture(bool writeAuthorized = true, bool withProbe = true,
+                     bool seed = true) {
         provision();
         app().setSensorCommissioningWriteAuthorized(writeAuthorized);
         app().publishSensorEnumeration(enumeration());
+        if (!seed) return;
         const auto seeded =
             app().applySensorCommissioning(seedRecord(withProbe), revision());
         TEST_ASSERT_TRUE(seeded.commit == ConfigurationCommitStatus::Activated);
@@ -3706,6 +3708,59 @@ void test_sensor_product_probes_can_be_added_and_removed_within_capacity() {
         0.0, fixture.record()->productProbes[1].offset.celsius());
 }
 
+void test_sensor_first_assignment_of_both_fixed_roles_commits_on_an_empty_store() {
+    using namespace sensor_admin_e2e;
+    for (const std::size_t entry : {std::size_t{0U}, std::size_t{1U}}) {
+        // No record at all: the very first commissioning case.
+        Fixture fixture(true, true, false);
+        TEST_ASSERT_FALSE(fixture.record().has_value());
+        fixture.signIn();
+        fixture.openSensorList();
+        const auto before = fixture.revision();
+        // Only the two fixed roles exist; there is nothing to add yet.
+        TEST_ASSERT_EQUAL_UINT32(
+            2U * kFermentationUiSensorLinesPerEntry,
+            fixture.workspace.view(fixture.app().uiSnapshot()).pager.itemCount);
+        fixture.beginEdit(entry);
+        TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                         FermentationUiPage::SensorEdit);
+        // Both fixed roles are one candidate: with only the air ROM chosen the
+        // candidate is still incomplete and the preview is not offered.
+        fixture.touch(contentCell(0U, 0U));
+        TEST_ASSERT_FALSE(fixture.workspace.view(fixture.app().uiSnapshot())
+                              .bottomSlots[2]
+                              .enabled);
+        fixture.touch(contentCell(1U, 0U));
+        const auto edit = fixture.workspace.view(fixture.app().uiSnapshot());
+        TEST_ASSERT_TRUE(edit.bottomSlots[2].enabled);
+        TEST_ASSERT_EQUAL_UINT64(kAir, edit.sensors->candidate.chamberAir.rom);
+        TEST_ASSERT_EQUAL_UINT64(kHeat, edit.sensors->candidate.heatsink.rom);
+        fixture.touch(bottomSlot(2U));  // preview
+        TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                         FermentationUiPage::SensorPreview);
+        TEST_ASSERT_FALSE(fixture.record().has_value());
+        fixture.touch(bottomSlot(3U));  // confirm
+        TEST_ASSERT_TRUE(fixture.workspace.view(fixture.app().uiSnapshot())
+                             .sensors->outcome ==
+                         FermentationUiSensorOutcome::Applied);
+        auto zeroed = seedRecord(false);
+        zeroed.chamberAir->offset = offsetOf(0.0);
+        zeroed.heatsink->offset = offsetOf(0.0);
+        assertRecordEquals(fixture.record(), zeroed);
+        TEST_ASSERT_TRUE(fixture.revision() != before);
+        fixture.restartComposition();
+        assertRecordEquals(fixture.record(), zeroed);
+        // Afterwards the entries are editable one by one (offset row exists).
+        fixture.signIn();
+        fixture.openSensorList();
+        fixture.beginEdit(0U);
+        TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                         FermentationUiPage::SensorEdit);
+        TEST_ASSERT_FALSE(fixture.workspace.view(fixture.app().uiSnapshot())
+                              .sensors->ref.bind);
+    }
+}
+
 void test_sensor_capacity_limit_has_no_fifth_probe() {
     using namespace sensor_admin_e2e;
     Fixture fixture;
@@ -3877,6 +3932,8 @@ int main() {
     RUN_TEST(test_sensor_direct_command_without_any_login_is_refused);
     RUN_TEST(
         test_sensor_product_probes_can_be_added_and_removed_within_capacity);
+    RUN_TEST(
+        test_sensor_first_assignment_of_both_fixed_roles_commits_on_an_empty_store);
     RUN_TEST(test_sensor_capacity_limit_has_no_fifth_probe);
     RUN_TEST(test_sensor_identity_change_after_boot_is_visible_and_not_aligned);
     return UNITY_END();

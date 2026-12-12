@@ -81,10 +81,10 @@ Umsetzungsstand `Service (PIN)` in Release 1 (Issue #188 A, Plan
   Neustart sowie bei Werksreset oder Neuinitialisierung der Authentifizierung.
   Sie ist von Web-Sitzungen getrennt.
 - Nach korrekter PIN ist die Service-Seite der geschuetzte Einstieg mit
-  `Abmelden`. Servicefunktionen hinter diesem Einstieg (Aktortests,
-  Sensorzuordnung, Parameter, normales Wiederherstellungsmenue,
-  Touchkalibrierung) sind bis zu ihrem Owner (#28) nicht umgesetzt; die Seite
-  zeigt weiter den Hinweis `zurueckgestellt`. Der PIN-geschuetzte Werksreset
+  `Abmelden`. Die Seite bietet eine Zeile `Sensoren` (lokale Sensorverwaltung,
+  siehe unten); weitere Servicefunktionen hinter diesem Einstieg (Aktortests,
+  Parameter, normales Wiederherstellungsmenue, Touchkalibrierung) sind bis zu
+  ihrem Owner (#28) nicht umgesetzt. Der PIN-geschuetzte Werksreset
   (#19 Ablauf A) ist umgesetzt: auf der **entsperrten** Service-Seite belegt
   `Werksreset` den Slot 2 (ersetzt dort `Status`, der ueber Diagnose und
   Startseite erreichbar bleibt); die gesperrte Seite zeigt weiter `Status`.
@@ -93,9 +93,49 @@ Umsetzungsstand `Service (PIN)` in Release 1 (Issue #188 A, Plan
   ist **nicht** das normale PIN-geschuetzte Wiederherstellungsmenue weiter
   unten in diesem Dokument; im `STANDBY` bietet die Lauf-Recovery-Seite nichts
   Bedienbares.
-- Ohne Freigabe bleiben Service-Seite und geschuetzte Ziele gesperrt, auch ueber
-  `Status -> Diagnose -> Service`; dort fuehrt `PIN` zur PIN-Eingabe. Diagnose
-  zeigt bis zu ihrem Owner (#28) nur den Hinweis `zurueckgestellt`.
+- Ohne Freigabe bleiben geschuetzte Ziele gesperrt, auch ueber
+  `Status -> Diagnose -> Service`; dort fuehrt `PIN` zur PIN-Eingabe. Ausnahme
+  ist die **lesende** Zeile `Sensoren` der Service-Seite: sie ist ohne Freigabe
+  ueber diesen Diagnoseweg erreichbar (nur das Bearbeiten ist gesperrt); die
+  Zeile `Service` unter `Einstellungen` fuehrt ohne Freigabe weiter zur
+  PIN-Eingabe. Die
+  lesende Diagnose-Seite (D1) ist umgesetzt (siehe [Plan](tasks/issue-28-readonly-diagnostics-first-slice-plan.md)).
+
+### Lokale Sensorverwaltung (#28, mit #34)
+
+Umgesetzt in PR #239 (Plan [issue-28-local-sensor-service-integration-plan](tasks/issue-28-local-sensor-service-integration-plan.md)).
+Die Seite `Service -> Sensoren` ist die **lesende** Sicht auf den vorhandenen
+Sensor-Inbetriebnahmedatensatz der ServiceConfiguration (Schema 3: ROM und Offset
+je Rolle Schrankluft, Kuehlkoerper und bis zu vier Produktfuehler); sie braucht
+keine PIN. Je Eintrag fuehrt sie **drei getrennte Identitaetsebenen**: die
+gespeicherte Zuordnung, die letzte Busenumeration und die tatsaechlich
+verwendete Identitaet der Pipeline; weichen sie ab, wird das ausgewiesen
+(`weicht ab - wirkt nach Neustart`), nie still angeglichen, und Qualitaet wird
+nur angezeigt, wenn die verwendete Identitaet zur Zeile gehoert. Fehlende
+Konfiguration, nicht zugeordnet, ungueltiger Datensatz, Enumeration noch nicht
+verfuegbar, Bus nicht erreichbar, Buskonflikt/Overflow, ROM nicht erkannt und
+nicht angeschlossener Produktfuehler sind einzeln unterschieden; es werden keine
+simulierten Werte angezeigt. Hinweise auf der Seite: Offset gespeichert, Wirkung
+auf die Messung nicht belegt; nicht qualifiziert (Qualifikation durch #34).
+
+Der **Bearbeitungsablauf** (Kandidat -> ROM waehlen / Offset ueber das
+Tastenfeld -> Vorschau alt->neu -> Bestaetigen oder Abbrechen -> Ergebnis) laeuft
+ueber die vorhandene Service-Lease und die kanonische Validierung
+(`validateSensorCommissioning`), schreibt ueber den vorhandenen
+`ConfigurationService` und kennt kein zweites Schema. Der Kandidat ist an die
+lokale Servicesitzung, den Servicezustand und die Konfigurationsrevision
+gebunden; eine neue Anmeldung autorisiert keinen alten Kandidaten. Die
+Application erzwingt Lease, Standby, Sitzung und Schreibfreigabe zum
+Ausfuehrungszeitpunkt (auch ohne Workspace). Offsets gehoeren zur ROM-Identitaet:
+ein anderes ROM beginnt mit Offset 0. Produktfuehler koennen innerhalb der
+Kapazitaet vier hinzugefuegt und entfernt werden; ein Wiederhinzufuegen stellt
+den alten Offset nicht wieder her. **Im Geraetepfad bleibt das Schreiben
+gesperrt** (`sensorCommissioningWriteAuthorized=false`, sichtbarer Grund
+`Sensorschreiben nicht freigegeben`); der Schreibpfad ist nur in den
+Native-/Simulationstests ausgefuehrt. Eine ROM-Aenderung wirkt erst nach einem
+Neustart; die tatsaechliche Anwendung des Offsets auf die laufende Messung ist
+nicht Teil dieser Aenderung. Die Freigabe des Schreibens am Geraet ist eine
+eigene Ownerentscheidung.
 
 ## Waehrend eines Laufes
 

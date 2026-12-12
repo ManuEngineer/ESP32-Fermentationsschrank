@@ -93,6 +93,7 @@ bool operator==(const FermentationUiSensorSource& left,
 bool operator==(const FermentationUiSensorEntryRef& left,
                 const FermentationUiSensorEntryRef& right) noexcept {
     return left.kind == right.kind && left.added == right.added &&
+           left.bind == right.bind &&
            (left.kind != FermentationUiSensorEntryKind::Product ||
             left.productIndex == right.productIndex);
 }
@@ -279,8 +280,17 @@ std::size_t sensorEditRowCount(const FermentationUiSensorEntryRef&) noexcept {
     return 2U;
 }
 
+FermentationUiSensorEntryRef sensorEditRowTarget(
+    const FermentationUiSensorEntryRef& ref, std::size_t row) noexcept {
+    if (!ref.bind) return ref;
+    return {row == 0U ? FermentationUiSensorEntryKind::ChamberAir
+                      : FermentationUiSensorEntryKind::Heatsink,
+            0U, false, false};
+}
+
 FermentationUiSensorEditRow sensorEditRowAt(
     const FermentationUiSensorEntryRef& ref, std::size_t row) noexcept {
+    if (ref.bind) return FermentationUiSensorEditRow::Rom;
     if (ref.kind == FermentationUiSensorEntryKind::Product && !ref.added) {
         return row == 0U ? FermentationUiSensorEditRow::Offset
                          : FermentationUiSensorEditRow::Remove;
@@ -320,10 +330,18 @@ bool beginSensorCandidate(const FermentationUiSensorSource& source,
     candidate = source.stored;
     switch (ref.kind) {
         case FermentationUiSensorEntryKind::ChamberAir:
-            // Ohne Datensatz darf die feste Rolle erstmals zugeordnet werden.
-            candidate.hasChamberAir = true;
-            return true;
         case FermentationUiSensorEntryKind::Heatsink:
+            if (!source.recordPresent || !source.recordValid) {
+                // Erstzuordnung (oder Neuzuordnung eines ungueltigen
+                // Datensatzes): beide feste Rollen werden gemeinsam gesetzt,
+                // wie beim Bring-up-Bind; der Offset beginnt mit 0.
+                candidate = {};
+                candidate.hasChamberAir = true;
+                candidate.hasHeatsink = true;
+                ref.bind = true;
+                return true;
+            }
+            candidate.hasChamberAir = true;
             candidate.hasHeatsink = true;
             return true;
         case FermentationUiSensorEntryKind::Product:

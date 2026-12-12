@@ -1871,7 +1871,7 @@ void test_issue222_bottom_slot_labels_cover_the_versioned_list() {
     // Every other page with service locked/released, every factory reset stage
     // and a program selected or not.
     for (int page = static_cast<int>(FermentationUiPage::ProgramList);
-         page <= static_cast<int>(FermentationUiPage::FactoryReset); ++page) {
+         page <= static_cast<int>(FermentationUiPage::SensorPreview); ++page) {
         for (const bool service : {false, true}) {
             for (int stage = 0;
                  stage <=
@@ -2338,7 +2338,7 @@ void test_recovery_page_names_mode_and_unavailable_time_correction() {
     TEST_ASSERT_TRUE(hasText(safeBoot, "Time correction: not available (R1)"));
 }
 
-void test_deferred_pages_show_the_hint_in_all_locales_and_keep_owner_reason() {
+void test_service_page_offers_the_sensor_row_in_all_locales_and_keeps_owner_reason() {
     for (const auto* locale : {"en", "de", "es"}) {
         // #28: Diagnostics has real content and the Service page now offers
         // the sensor administration instead of the "deferred" hint (the hint
@@ -4097,9 +4097,9 @@ fermentation::FermentationUiSnapshot sensorSweepSnapshot(bool worst) {
     snapshot.home.mode = fermentation::FermentationHomeMode::Standby;
     snapshot.service.available = true;
     const device_platform::OneWireRom air = kSensorAir;
-    const double offset =
-        worst ? -device_platform::sensor_limits::kMaxAbsoluteOffsetCelsius
-              : 0.5;
+    // The widest offset text is "-9.999 C" (three decimals); the firmware limit
+    // itself is +-10 C.
+    const double offset = worst ? 9.999 : 0.5;
     auto& sensors = snapshot.sensors;
     sensors.configurationReadable = true;
     sensors.revision = fermentation::ServiceConfigurationRevision{7U};
@@ -4273,6 +4273,28 @@ void sweepSensorTexts(TextInventory& inventory, bool worst) {
             base,
             {device_platform::DeviceUiTargetKind::ContentCell, 0U, row, 0U});
     };
+    {
+        // First assignment of both fixed roles on an empty record: the edit
+        // page with a ROM row per role and the two-change preview.
+        auto unbound = base;
+        unbound.sensors.recordPresent = false;
+        unbound.sensors.stored = {};
+        fermentation::FermentationTouchWorkspace workspace;
+        workspace.setPage(FermentationUiPage::SensorList);
+        static_cast<void>(workspace.press(
+            unbound, {device_platform::DeviceUiTargetKind::BottomSlot, 3U}));
+        collectPage(unbound, workspace);
+        static_cast<void>(workspace.press(
+            unbound,
+            {device_platform::DeviceUiTargetKind::ContentCell, 0U, 0U, 0U}));
+        static_cast<void>(workspace.press(
+            unbound,
+            {device_platform::DeviceUiTargetKind::ContentCell, 0U, 1U, 0U}));
+        collectPage(unbound, workspace);
+        static_cast<void>(workspace.press(
+            unbound, {device_platform::DeviceUiTargetKind::BottomSlot, 2U}));
+        collectPage(unbound, workspace);
+    }
     const auto entryCount = fermentation::sensorEntryCount(base.sensors);
     for (std::size_t entry = 0U; entry < entryCount; ++entry) {
         fermentation::FermentationTouchWorkspace workspace;
@@ -5273,7 +5295,7 @@ int main() {
         test_control_fault_rows_are_visible_and_have_distinct_touch_targets);
     RUN_TEST(test_recovery_page_names_mode_and_unavailable_time_correction);
     RUN_TEST(
-        test_deferred_pages_show_the_hint_in_all_locales_and_keep_owner_reason);
+        test_service_page_offers_the_sensor_row_in_all_locales_and_keeps_owner_reason);
     RUN_TEST(test_messages_page_shows_an_empty_state_only_without_messages);
     RUN_TEST(test_diagnostics_fixed_rows_show_reset_cause_fault_and_state);
     RUN_TEST(test_diagnostics_state_row_shows_the_established_process_state);

@@ -886,6 +886,7 @@ void addSensorEditRow(
     std::vector<ScreenDrawCommand>& commands,
     const std::vector<device_platform::TextPackManifest>& packs,
     const device_platform::LocaleId& locale,
+    const FermentationUiSnapshot& snapshot,
     const FermentationUiSensorPageView& page, std::size_t row) {
     using device_platform::ThemeToken;
     constexpr auto kLine = RepresentativeScreen::kTextLineHeight;
@@ -897,7 +898,6 @@ void addSensorEditRow(
             {kContentRowLeft, top, kContentRowWidth,
              static_cast<std::uint16_t>(kContentRowHeight - 2U)},
             ThemeToken::Surface);
-    const auto* entry = sensorCandidateEntry(page.candidate, page.ref);
     std::string text;
     auto tone = ThemeToken::TextPrimary;
     if (row >= sensorEditRowCount(page.ref)) {
@@ -905,14 +905,24 @@ void addSensorEditRow(
         text = sensorRoleTitle(packs, locale, page.ref);
         tone = ThemeToken::TextSecondary;
     } else {
+        const auto target = sensorEditRowTarget(page.ref, row);
+        const auto* entry = sensorCandidateEntry(page.candidate, target);
         switch (sensorEditRowAt(page.ref, row)) {
-            case FermentationUiSensorEditRow::Rom:
-                text = sensorText(packs, locale, "sensor-edit-rom") +
+            case FermentationUiSensorEditRow::Rom: {
+                // First assignment: the role is named in front of the ROM.
+                text = (page.ref.bind
+                            ? sensorRoleTitle(packs, locale, target) + " "
+                            : std::string{}) +
+                       sensorText(packs, locale, "sensor-edit-rom") +
                        (entry != nullptr && entry->rom != 0U
                             ? sensorRomText(entry->rom)
                             : sensorText(packs, locale, "sensor-rom-none"));
-                if (page.choices.count == 0U) tone = ThemeToken::TextSecondary;
+                if (sensorRomChoices(snapshot.sensors, page.candidate, target)
+                        .count == 0U) {
+                    tone = ThemeToken::TextSecondary;
+                }
                 break;
+            }
             case FermentationUiSensorEditRow::Offset:
                 text =
                     sensorText(packs, locale, "sensor-offset") + ": " +
@@ -948,6 +958,24 @@ void addSensorPreview(
                            ThemeToken::TextSecondary};
     if (changes.count == 0U) {
         lines[0] = sensorText(packs, locale, "sensor-result-nochange");
+    } else if (changes.count > 1U) {
+        // Several entries change together (first assignment of both fixed
+        // roles): one line each, with the ROM that will be stored.
+        for (std::size_t index = 0U; index < 3U && index < changes.count;
+             ++index) {
+            const auto& change = changes.changes[index];
+            lines[index] = sensorRoleTitle(packs, locale, change.ref) + ": ";
+            if (change.kind == FermentationUiSensorChangeKind::ProductRemoved) {
+                lines[index] +=
+                    sensorText(packs, locale, "sensor-change-removed");
+            } else if (change.kind ==
+                       FermentationUiSensorChangeKind::OffsetChanged) {
+                lines[index] += sensorOffsetText(change.after.offsetCelsius);
+            } else {
+                lines[index] += sensorRomText(change.after.rom);
+            }
+            tones[index] = ThemeToken::TextPrimary;
+        }
     } else {
         const auto& change = changes.changes[0];
         lines[0] = sensorRoleTitle(packs, locale, change.ref);
@@ -967,9 +995,6 @@ void addSensorPreview(
                 break;
         }
         lines[0] += ": " + sensorText(packs, locale, kind);
-        if (changes.count > 1U) {
-            lines[0] += " +" + std::to_string(changes.count - 1U);
-        }
         // Old -> new. A new ROM starts at offset 0 (no transfer of an offset to
         // another identity); a removed probe loses its offset.
         if (change.kind == FermentationUiSensorChangeKind::OffsetChanged) {
@@ -2245,7 +2270,7 @@ RepresentativeScreen makeRepresentativeScreen(
                    screen.workspace.sensors.has_value()) {
             for (std::size_t row = 0U; row < kFermentationUiListVisibleRows;
                  ++row) {
-                addSensorEditRow(commands, textPacks, locale,
+                addSensorEditRow(commands, textPacks, locale, snapshot,
                                  *screen.workspace.sensors, row);
             }
         } else if (screen.workspace.page == FermentationUiPage::SensorPreview &&

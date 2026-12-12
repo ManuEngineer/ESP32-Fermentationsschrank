@@ -146,6 +146,20 @@ Referenzmessgerät, Referenztemperatur, Datum und Bedienquelle sind nicht Teil
 dieses Datensatzes; sie gehören zu #34/#28. Der Schreibpfad existiert vorerst nur
 im `esp32_bringup` (UART-Kommandos); die PIN-geschützte Bedienung folgt mit #28.
 
+Umsetzungsstand #28 (PR #239): Die lokale Touch-Oberfläche zeigt den Datensatz
+(`Service -> Sensoren`, lesend, mit getrennter Ausweisung von gespeicherter
+Zuordnung, letzter Busenumeration und verwendeter Identität) und bietet den
+PIN- und sitzungsgebundenen Bearbeitungsablauf für ROM-Zuordnung, Offset und die
+Verwaltung der Produktfühler (hinzufügen, entfernen, Kapazität vier). Der
+Bearbeitungsablauf ist im Gerätepfad **nicht freigegeben**
+(`sensorCommissioningWriteAuthorized=false`); er ist ausschließlich mit
+synthetischen Daten in Native-/Simulationstests nachgewiesen und erzeugt weder
+eine Sensorqualifikation noch eine Messwertkorrektur: Die Anwendung des
+gespeicherten Offsets auf die laufende Messung ist im Produktivpfad nicht
+belegt und bleibt mit #35/#34. Reale Kalibrier-/Referenzmessnachweise und die
+Metadaten (Referenzmessgerät, Referenztemperatur, Datum, Bedienquelle) bleiben
+#34; es wurde kein vorsorgliches Schema ergänzt.
+
 Release 1 verwendet zunächst eine Einpunkt-Offsetkorrektur im relevanten
 Temperaturbereich. Eine Zweipunktkorrektur ist nur nötig, wenn Vergleichsmessungen
 eine systematische Steigungsabweichung zeigen.

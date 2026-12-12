@@ -1,6 +1,6 @@
 # Issue #28 (mit #34) – Plan: lokale Sensor-/Serviceintegration (Rev. 2)
 
-**Status: Plan Rev. 2 (Plandelta zu Rev. 1 `f093c54`: Identitätssemantik, sitzungsgebundene Bearbeitung, E3-Variante) – wartet auf Planreview und Ownerfreigabe der exakten Plan-SHA. Keine Implementierung vor der Freigabe. Keine Geräte-/Flash-Aktion.**
+**Status: Plan Rev. 2 vom Owner freigegeben (`APPROVED_PLAN_SHA=92f28d1455ce084114b94c84ac5d537cfc09a977`; E1=YES, E2=A, E3=ERWEITERT; Plandelta zu Rev. 1 `f093c54`: Identitätssemantik, sitzungsgebundene Bearbeitung, E3-Variante). C1–C3 sind in diesem PR softwareseitig umgesetzt; Nachweise: [Evidence](../audits/ISSUE28_LOCAL_SENSOR_ADMIN_EVIDENCE.md). Keine Geräte-/Flash-Aktion.**
 Basis: `main` `43da45a966a704692553656a153ed5ad7ad5dbf4` (nach PR #238). Branch `agent/issue-28-local-sensor-service-integration`, ein Draft-PR (Planung, Umsetzung und Statusnachführung im selben PR).
 Auftrag: `Auftrag_R1_Lokale_Sensor_Serviceintegration.md`. `ACTUATOR_RELEASE=NO`, `C1=NOT_RUN`, `C2=BLOCKED`, `TARGET_IMAGE=UNBOUND_PENDING_SOFTWARE_WORK` unverändert.
 
@@ -84,9 +84,9 @@ Statusnachführung in C3 (§5). Unverändert: alle Gate-Status, Schutzanforderun
 
 ## 9. Kontextnachweis
 
-`CONTEXT_BASELINE_SHA=43da45a966a704692553656a153ed5ad7ad5dbf4` · `CONTEXT_PLAN_SHA=NONE_PENDING_OWNER_APPROVAL` (Rev. 1 `f093c54bb401567a12d600a7c863b8bf96bc07a2`, nie freigegeben) · Quellen: Auftrag, Issue #28 (Body), ROADMAP, SENSOR_TUNING_COMMISSIONING, DIAGNOSTICS_AND_MAINTENANCE, CONFIGURATION_PERSISTENCE, Code unter `lib/fermentation_app/src/` (`sensor_commissioning`, `fermentation_application`, `fermentation_touch_workspace`), `lib/device_platform/src/ds18b20_*`, `main/app_main.cpp`.
+`CONTEXT_BASELINE_SHA=43da45a966a704692553656a153ed5ad7ad5dbf4` · `CONTEXT_PLAN_SHA=92f28d1455ce084114b94c84ac5d537cfc09a977` (Rev. 2, freigegeben; Rev. 1 `f093c54bb401567a12d600a7c863b8bf96bc07a2` nie freigegeben) · Quellen: Auftrag, Issue #28 (Body), ROADMAP, SENSOR_TUNING_COMMISSIONING, DIAGNOSTICS_AND_MAINTENANCE, CONFIGURATION_PERSISTENCE, Code unter `lib/fermentation_app/src/` (`sensor_commissioning`, `fermentation_application`, `fermentation_touch_workspace`), `lib/device_platform/src/ds18b20_*`, `main/app_main.cpp`.
 
 ```text
-PLAN_REV2=PENDING_OWNER_APPROVAL   E1/E2/E3=OPEN   IMPLEMENTATION=NOT_STARTED
+PLAN_REV2=APPROVED(92f28d1)   E1=YES E2=A E3=ERWEITERT   IMPLEMENTATION=C1-C3_DONE_PENDING_INDEPENDENT_REVIEW
 ACTUATOR_RELEASE=NO   C1=NOT_RUN   C2=BLOCKED   FLASH=NO   DEVICE_ACTION=NONE
 ```

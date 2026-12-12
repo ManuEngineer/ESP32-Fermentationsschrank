@@ -1247,6 +1247,108 @@ void test_pin_and_released_service_pages_steady_state_allocate_nothing() {
     quiet();
 }
 
+// #28: the sensor pages (list, edit, preview) are steady states too: with a
+// stored record, a published enumeration and an open candidate, an unchanged
+// state draws nothing and allocates nothing, a changed one redraws once.
+void test_sensor_pages_steady_state_allocate_nothing() {
+    WebAccessFixture fixture;
+    TEST_ASSERT_TRUE(fixture.application.openWebProvisioningWindow());
+    TEST_ASSERT_TRUE(fixture.application.provisionWebAccess(
+                         WebProvisionMode::Disable, "", "1234") ==
+                     WebProvisionStatus::Provisioned);
+    fixture.application.setSensorCommissioningWriteAuthorized(true);
+    constexpr device_platform::OneWireRom kAir = 0x160100000000FF28ULL;
+    constexpr device_platform::OneWireRom kHeat = 0xF40200000000FF28ULL;
+    constexpr device_platform::OneWireRom kProbe = 0x8B1100000000FF28ULL;
+    constexpr device_platform::OneWireRom kSpare = 0xD100000000000A28ULL;
+    SensorCommissioningRecord record;
+    record.chamberAir = SensorRomOffset{
+        kAir, device_platform::SensorOffset::create(0.5).offset.value()};
+    record.heatsink = SensorRomOffset{
+        kHeat, device_platform::SensorOffset::create(-0.25).offset.value()};
+    record.productProbes.push_back(SensorRomOffset{
+        kProbe, device_platform::SensorOffset::create(0.0).offset.value()});
+    const auto before = fixture.application.sensorCommissioning();
+    TEST_ASSERT_TRUE(before.has_value());
+    TEST_ASSERT_TRUE(
+        fixture.application.applySensorCommissioning(record, before->revision)
+            .commit == ConfigurationCommitStatus::Activated);
+    device_platform::Ds18b20EnumerationReport report;
+    report.bindingValid = true;
+    report.expectedRomBus.presence = device_platform::Ds18b20DriverResult::Ok;
+    report.expectedRomBus.enumeration.result =
+        device_platform::Ds18b20DriverResult::Ok;
+    report.expectedRomBus.enumeration.roms = {kAir, kHeat, kSpare, 0U};
+    report.expectedRomBus.enumeration.count = 3U;
+    report.singleDeviceBus = report.expectedRomBus;
+    report.singleDeviceBus.enumeration.roms = {kProbe, 0U, 0U, 0U};
+    report.singleDeviceBus.enumeration.count = 1U;
+    fixture.application.publishSensorEnumeration(report);
+    TEST_ASSERT_TRUE(fixture.application.verifyLocalServicePin("1234").status ==
+                     LocalServicePinStatus::Authorized);
+
+    const auto quiet = [&fixture] {
+        startCounting();
+        bool redraw = false;
+        for (int loop = 0; loop < 100; ++loop) {
+            redraw = redraw || fixture.step();
+        }
+        const auto allocations = stopCounting();
+        TEST_ASSERT_FALSE(redraw);
+        TEST_ASSERT_EQUAL_UINT32(0U, static_cast<std::uint32_t>(allocations));
+    };
+    const auto press = [&fixture](device_platform::DeviceUiTarget target) {
+        static_cast<void>(
+            fixture.workspace.press(fixture.application.uiSnapshot(), target));
+    };
+    const device_platform::DeviceUiTarget slot2{
+        device_platform::DeviceUiTargetKind::BottomSlot, 2U, 0U, 0U};
+    const device_platform::DeviceUiTarget slot3{
+        device_platform::DeviceUiTargetKind::BottomSlot, 3U, 0U, 0U};
+    const device_platform::DeviceUiTarget row0{
+        device_platform::DeviceUiTargetKind::ContentCell, 0U, 0U, 0U};
+
+    fixture.workspace.setPage(FermentationUiPage::SensorList);
+    fixture.settle();
+    quiet();
+    // One pager line is exactly one redraw; the new window is quiet again.
+    press(slot2);
+    TEST_ASSERT_TRUE(fixture.step());
+    fixture.gate.markRendered();
+    TEST_ASSERT_FALSE(fixture.step());
+    quiet();
+    // Edit page of the chamber-air entry with a changed candidate.
+    fixture.workspace.setPage(FermentationUiPage::SensorList);
+    fixture.settle();
+    press(slot3);
+    TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                     FermentationUiPage::SensorEdit);
+    fixture.settle();
+    quiet();
+    press(row0);
+    TEST_ASSERT_TRUE(fixture.step());
+    fixture.gate.markRendered();
+    TEST_ASSERT_FALSE(fixture.step());
+    quiet();
+    // Preview page.
+    press(slot2);
+    TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                     FermentationUiPage::SensorPreview);
+    fixture.settle();
+    quiet();
+    // The used identity of a role (live pipeline data) is part of the key: a
+    // change would redraw, an unchanged one does not (covered by the 100 quiet
+    // loops above); the session ending drops the candidate.
+    fixture.application.endLocalServiceSession();
+    TEST_ASSERT_TRUE(fixture.step());
+    fixture.gate.markRendered();
+    TEST_ASSERT_FALSE(fixture.workspace.hasSensorCandidate());
+    TEST_ASSERT_TRUE(fixture.workspace.page() ==
+                     FermentationUiPage::SensorList);
+    fixture.settle();
+    quiet();
+}
+
 void test_active_fault_rows_are_allocation_free_between_changes() {
     AppFixture fixture;
     fixture.workspace.setPage(FermentationUiPage::Status);
@@ -1314,6 +1416,7 @@ void test_low_memory_skip_keeps_cache_and_resume_redraws_current_state() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_low_memory_skip_keeps_cache_and_resume_redraws_current_state);
+    RUN_TEST(test_sensor_pages_steady_state_allocate_nothing);
     RUN_TEST(test_active_fault_rows_are_allocation_free_between_changes);
     RUN_TEST(test_control_counter_detects_allocations_of_the_former_pipeline);
     RUN_TEST(test_unchanged_state_builds_no_render_and_allocates_nothing);

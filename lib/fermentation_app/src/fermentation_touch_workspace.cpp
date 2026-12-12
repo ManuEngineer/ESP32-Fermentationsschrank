@@ -1821,19 +1821,33 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::makePageView(
             view.pager.currentIndex = 0U;
             // Reasons shown on the edit page: no detected ROM to choose, or a
             // new ROM that does not inherit the offset of another identity.
-            if (sensorEditRowAt(sensorEditRef_, 0U) ==
-                    FermentationUiSensorEditRow::Rom &&
-                view.sensors->choices.count == 0U) {
-                view.blockedReason = key("sensor-edit-no-choice");
-            } else if (const auto* entry = sensorCandidateEntry(
-                           view.sensors->candidate, sensorEditRef_);
-                       entry != nullptr && entry->rom != 0U &&
-                       view.sensors->changed) {
-                const auto* before = sensorCandidateEntry(
-                    snapshot.sensors.stored, sensorEditRef_);
-                if (before == nullptr || before->rom != entry->rom) {
-                    view.blockedReason = key("sensor-offset-reset");
+            bool romRowWithoutChoice = false;
+            bool newRom = false;
+            for (std::size_t row = 0U; row < sensorEditRowCount(sensorEditRef_);
+                 ++row) {
+                if (sensorEditRowAt(sensorEditRef_, row) !=
+                    FermentationUiSensorEditRow::Rom) {
+                    continue;
                 }
+                const auto target = sensorEditRowTarget(sensorEditRef_, row);
+                if (sensorRomChoices(snapshot.sensors, view.sensors->candidate,
+                                     target)
+                        .count == 0U) {
+                    romRowWithoutChoice = true;
+                }
+                const auto* entry =
+                    sensorCandidateEntry(view.sensors->candidate, target);
+                const auto* before =
+                    sensorCandidateEntry(snapshot.sensors.stored, target);
+                if (entry != nullptr && entry->rom != 0U &&
+                    (before == nullptr || before->rom != entry->rom)) {
+                    newRom = true;
+                }
+            }
+            if (romRowWithoutChoice) {
+                view.blockedReason = key("sensor-edit-no-choice");
+            } else if (newRom) {
+                view.blockedReason = key("sensor-offset-reset");
             }
             setSlot(view, 0U, "cancel",
                     FermentationUiWorkspaceSlotAction::SensorEditDiscard);
@@ -2809,13 +2823,17 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressImpl(
             enabled = false;
             if (target.column == 0U &&
                 target.row < sensorEditRowCount(sensors.ref)) {
+                const auto rowTarget =
+                    sensorEditRowTarget(sensors.ref, target.row);
                 switch (sensorEditRowAt(sensors.ref, target.row)) {
                     case FermentationUiSensorEditRow::Rom:
-                        enabled = sensors.choices.count > 0U;
+                        enabled = sensorRomChoices(snapshot.sensors,
+                                                   sensors.candidate, rowTarget)
+                                      .count > 0U;
                         break;
                     case FermentationUiSensorEditRow::Offset: {
-                        const auto* entry = sensorCandidateEntry(
-                            sensors.candidate, sensors.ref);
+                        const auto* entry =
+                            sensorCandidateEntry(sensors.candidate, rowTarget);
                         enabled = entry != nullptr && entry->rom != 0U;
                         break;
                     }
@@ -3698,15 +3716,18 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressSensorEditRow(
     const FermentationUiSnapshot& snapshot, std::size_t row) {
     FermentationUiWorkspacePress result;
     if (!sensorCandidate_.has_value()) return result;
+    // The entry of the row: the edited one, or for the first assignment the
+    // fixed role the row stands for.
+    const auto rowTarget = sensorEditRowTarget(sensorEditRef_, row);
     switch (sensorEditRowAt(sensorEditRef_, row)) {
         case FermentationUiSensorEditRow::Rom: {
             // Cycle through the detected ROMs of the role's bus; the ROM of the
             // candidate is replaced, the offset follows the identity.
-            const auto choices = sensorRomChoices(
-                snapshot.sensors, *sensorCandidate_, sensorEditRef_);
+            const auto choices = sensorRomChoices(snapshot.sensors,
+                                                  *sensorCandidate_, rowTarget);
             if (choices.count == 0U) return result;
             const auto* entry =
-                sensorCandidateEntry(*sensorCandidate_, sensorEditRef_);
+                sensorCandidateEntry(*sensorCandidate_, rowTarget);
             std::size_t next = 0U;
             for (std::size_t i = 0U; entry != nullptr && i < choices.count;
                  ++i) {
@@ -3716,7 +3737,7 @@ FermentationUiWorkspacePress FermentationTouchWorkspace::pressSensorEditRow(
                 }
             }
             result.navigated =
-                setSensorCandidateRom(snapshot.sensors, sensorEditRef_,
+                setSensorCandidateRom(snapshot.sensors, rowTarget,
                                       *sensorCandidate_, choices.roms[next]);
             return result;
         }

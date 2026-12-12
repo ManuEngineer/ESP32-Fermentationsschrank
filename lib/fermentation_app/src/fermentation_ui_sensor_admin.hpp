@@ -143,6 +143,10 @@ struct FermentationUiSensorEntryRef {
     // yet): its ROM is chosen, an existing one only gets an offset or is
     // removed.
     bool added{false};
+    // First assignment of the two fixed roles (no valid record is stored): the
+    // edit page carries both roles, one ROM row each, like the bring-up bind;
+    // offsets start at 0 and are edited after the first commit.
+    bool bind{false};
 };
 
 [[nodiscard]] bool operator==(
@@ -238,6 +242,10 @@ enum class FermentationUiSensorEditRow : std::uint8_t {
     Remove,
 };
 [[nodiscard]] FermentationUiSensorEditRow sensorEditRowAt(
+    const FermentationUiSensorEntryRef& ref, std::size_t row) noexcept;
+// Eintrag, auf den sich die Zeile bezieht: der bearbeitete Eintrag, bei der
+// Erstzuordnung (`bind`) Zeile 0 = Schrankluft, Zeile 1 = Kuehlkoerper.
+[[nodiscard]] FermentationUiSensorEntryRef sensorEditRowTarget(
     const FermentationUiSensorEntryRef& ref, std::size_t row) noexcept;
 
 // Eintragszeiger im Kandidaten (nullptr, wenn der Eintrag fehlt).

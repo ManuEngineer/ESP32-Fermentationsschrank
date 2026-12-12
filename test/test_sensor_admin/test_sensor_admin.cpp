@@ -470,6 +470,50 @@ FermentationUiWorkspacePress beginEdit(FermentationTouchWorkspace& workspace,
     return workspace.press(snapshot, slot(3U));
 }
 
+void test_first_assignment_carries_both_fixed_roles_with_a_rom_row_each() {
+    auto source = baseSource();
+    source.recordPresent = false;
+    source.stored = {};
+    auto ref = kAirRef;
+    FermentationUiSensorCandidate candidate;
+    TEST_ASSERT_TRUE(beginSensorCandidate(source, ref, candidate));
+    TEST_ASSERT_TRUE(ref.bind);
+    TEST_ASSERT_TRUE(candidate.hasChamberAir && candidate.hasHeatsink);
+    TEST_ASSERT_EQUAL_UINT8(0U, candidate.productCount);
+    TEST_ASSERT_FALSE(sensorCandidateValid(candidate));
+    // Row 0 = chamber air, row 1 = heatsink, both ROM rows.
+    TEST_ASSERT_TRUE(sensorEditRowAt(ref, 0U) ==
+                     FermentationUiSensorEditRow::Rom);
+    TEST_ASSERT_TRUE(sensorEditRowAt(ref, 1U) ==
+                     FermentationUiSensorEditRow::Rom);
+    TEST_ASSERT_TRUE(sensorEditRowTarget(ref, 0U).kind == Kind::ChamberAir);
+    TEST_ASSERT_TRUE(sensorEditRowTarget(ref, 1U).kind == Kind::Heatsink);
+    TEST_ASSERT_TRUE(setSensorCandidateRom(source, sensorEditRowTarget(ref, 0U),
+                                           candidate, kAir));
+    TEST_ASSERT_FALSE(sensorCandidateValid(candidate));
+    // The air ROM is no longer offered to the heatsink.
+    const auto choices =
+        sensorRomChoices(source, candidate, sensorEditRowTarget(ref, 1U));
+    for (std::size_t i = 0U; i < choices.count; ++i)
+        TEST_ASSERT_TRUE(choices.roms[i] != kAir);
+    TEST_ASSERT_TRUE(setSensorCandidateRom(source, sensorEditRowTarget(ref, 1U),
+                                           candidate, kHeat));
+    TEST_ASSERT_TRUE(sensorCandidateValid(candidate));
+    TEST_ASSERT_EQUAL_DOUBLE(0.0, candidate.chamberAir.offsetCelsius);
+    TEST_ASSERT_EQUAL_DOUBLE(0.0, candidate.heatsink.offsetCelsius);
+    const auto diff = diffSensorCandidate(source.stored, candidate);
+    TEST_ASSERT_EQUAL_UINT8(2U, diff.count);
+    // An invalid stored record is repaired the same way, never extended.
+    auto invalid = baseSource();
+    invalid.recordValid = false;
+    auto repairRef = kHeatRef;
+    FermentationUiSensorCandidate repair;
+    TEST_ASSERT_TRUE(beginSensorCandidate(invalid, repairRef, repair));
+    TEST_ASSERT_TRUE(repairRef.bind);
+    TEST_ASSERT_EQUAL_UINT8(0U, repair.productCount);
+    TEST_ASSERT_EQUAL_UINT64(0U, repair.chamberAir.rom);
+}
+
 void test_service_page_opens_the_read_view_without_a_pin() {
     FermentationTouchWorkspace workspace;
     auto source = baseSource();
@@ -869,6 +913,8 @@ int main() {
     RUN_TEST(test_rom_choices_exclude_other_roles_and_unreliable_buses);
     RUN_TEST(test_diff_compares_by_identity_and_reports_each_kind);
     RUN_TEST(test_remove_product_probe_pure_function);
+    RUN_TEST(
+        test_first_assignment_carries_both_fixed_roles_with_a_rom_row_each);
     RUN_TEST(test_service_page_opens_the_read_view_without_a_pin);
     RUN_TEST(
         test_edit_is_blocked_with_a_named_reason_and_the_device_reason_first);
