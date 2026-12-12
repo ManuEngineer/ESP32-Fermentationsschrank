@@ -466,6 +466,8 @@ Payloadgrenzen ohne Envelope:
 - ProgramCatalog Schema 1: hoechstens 32.768 Bytes
 - UserConfiguration Schema 1: hoechstens 256 Bytes
 - ServiceConfiguration Schema 1: exakt 0 Bytes
+- ServiceConfiguration Schema 2: hoechstens 81 Bytes; Schema 3: hoechstens
+  179 Bytes; Schema 4: hoechstens 180 Bytes
 
 Jeder feste Record- oder Manifesttyp besitzt je Schema und Variante eine exakt
 definierte kanonische Payloadlaenge. Fehlende und zusaetzliche Bytes werden
@@ -504,34 +506,46 @@ der ersten Feldallokation und lehnt fehlende oder zusaetzliche Bytes ab.
 Die Payload enthaelt exakt null Bytes. Jedes Byte ist zusaetzlich und damit
 ungueltig.
 
-#### ServiceConfiguration Schema 2 und 3
+#### ServiceConfiguration Schema 2, 3 und 4
 
-Schema 2 (im Code seit dem Aktorplaner, hier nachgetragen) besteht aus einem
-Optionaltag (`uint8`) und, falls gesetzt, den Aktorplanerparametern (80 Byte);
-hoechstens 81 Byte. Schema 3 (Issue #30) haengt den **Sensorabschnitt** an und
-ist die aktuelle Schreibversion; Schema 1 und 2 bleiben lesbar (Sensorabschnitt
-leer) und werden beim naechsten Service-Commit als Schema 3 geschrieben.
+Schema 2 besteht aus einem Optionaltag (`uint8`) und, falls gesetzt, den
+Aktorplanerparametern (80 Byte), hoechstens 81 Byte. Schema 3 haengt den
+Sensorabschnitt an; Schema 4 haengt nach diesem Abschnitt den Modus als ein
+Byte an und ist die aktuelle Schreibversion.
 
 | Reihenfolge | Feld | Wirebreite | Teilgrenze |
 |---:|---|---|---:|
-| 1 | Aktorplaner (Schema 2) | Optionaltag + optionale Struktur | 1 oder 81 Byte |
-| 2 | Sensordatensatz vorhanden | Optionaltag `uint8` | 0 oder 1 |
+| 1 | Aktorplaner (ab Schema 2) | Optionaltag + optionale Struktur | 1 oder 81 Byte |
+| 2 | Sensordatensatz vorhanden (ab Schema 3) | Optionaltag `uint8` | 0 oder 1 |
 | 3 | Schrankluft | ROM `uint64` + Offset `binary64` | 16 Byte |
 | 4 | Kuehlkoerper | ROM `uint64` + Offset `binary64` | 16 Byte |
 | 5 | Anzahl bekannter Produktfuehler | `uint8` | 0..4 |
 | 6 | Produktfuehler 0..n-1 | ROM `uint64` + Offset `binary64` | je 16 Byte |
+| 7 | Innenlueftermodus (Schema 4) | `uint8` | `0` absent, `1` AlwaysOn, `2` AlwaysOff, `3` Automatic |
 
-Felder 3–6 stehen nur bei gesetztem Optionaltag. Der Datensatz ist nur gueltig,
-wenn beide festen Rollen gesetzt sind, alle ROMs != 0 und paarweise verschieden
-sind (auch gegen die Produktfuehler) und jeder Offset endlich und innerhalb der
-Firmwaregrenze liegt; ein leerer Datensatz bedeutet "ungebunden" (die Sensoren
-liefern fail-closed nie `Ok`). Die Sensorabschnitts-Payload hat hoechstens
-`1 + 16 + 16 + 1 + 4 * 16 = 98` Byte, die gesamte Payload damit hoechstens
-`81 + 98 = 179` Byte. Der Decoder lehnt Trailing Bytes, ungueltige Tags,
-Null-/Doppel-ROMs, mehr als vier Produktfuehler und nicht endliche oder
-ausser-Bereich-Offsets ab. Referenzmessgeraet, Referenztemperatur, Datum und
-Bedienquelle sind nicht Teil des Datensatzes (#34/#28); die Revision liefert die
-monotone Versionsinformation. Die Bindung wird nur beim Boot geladen.
+Felder 3–6 stehen nur bei gesetztem Sensor-Optionaltag. Der Datensatz ist nur
+gueltig, wenn beide festen Rollen gesetzt sind, alle ROMs != 0 und paarweise
+verschieden sind und jeder Offset endlich und innerhalb der Firmwaregrenze
+liegt. Der Sensorabschnitt ist hoechstens `1 + 16 + 16 + 1 + 4 * 16 = 98`
+Byte gross; Schema 3 hat maximal 179 Byte, Schema 4 maximal 180 Byte. Der
+Decoder lehnt fehlende/zusaetzliche Bytes, ungueltige Tags und Modi,
+Null-/Doppel-ROMs, mehr als vier Produktfuehler und ungueltige Offsets ab.
+Referenzmessgeraet, Referenztemperatur, Datum und Bedienquelle sind nicht Teil
+des Sensordatensatzes (#34/#28); die Bindung wird nur beim Boot geladen.
+
+Der Modus ist Konfigurationsmetadatum, keine wirksame Luefterpolicy. Er darf
+nur vorhanden sein, wenn der Plannerparametersatz vorhanden und strukturell
+gueltig ist. Die unabhaengig vom Modus erhaltene Auto-Nachlaufdauer ist das
+bestehende `innerFanPostRunMillis` im Plannerblock, kein zweites gespeichertes
+Feld. Wird der Plannerparametersatz geloescht, wird auch der Modus absent.
+Schema 1–3 bleiben lesbar: Ein nicht vorhandener Modus bleibt absent/Legacy und
+wird nicht automatisch als AlwaysOn oder 0 ms ausgegeben. Lesen allein
+migriert nicht; bei einem spaeteren Service-Commit wird Schema 4 geschrieben.
+Ein unbekanntes neueres Schema wird nicht als bekannt interpretiert. Aeltere
+Firmware, die Schema 4 nicht kennt, darf daraus keine gueltige Konfiguration
+oder Aktorfreigabe ableiten; vorhandene Recovery-/Fallbackregeln bleiben
+massgebend. Die Werte im getrennten Entwurf sind keine Schutzqualifikation.
+
 
 #### ProgramCatalog Schema 1
 
@@ -1072,8 +1086,10 @@ Bootstrap die aktuelle Epoche und den vollstaendigen Bootstrap-High-Water
 eindeutig bindet. Ein fehlender oder unbrauchbarer Konfigurationsgraph ist in
 diesem Fall kein Resetverbot. Bootstrapkorruption, ein unbekanntes neueres
 Bootstrap- oder Speicherformat sowie Read-/Capacity-Fehler der Bootstrapslots
-blockieren dagegen jeden Resetwrite. `Initializing` und `Resetting` werden
-wiederaufgenommen und starten keinen zweiten Reset.
+blockieren dagegen jeden Resetwrite. `Initializing` und `Resetting` verwenden
+den bestehenden Wiederaufnahmepfad und starten keinen zweiten Reset; fuer einen
+Versionswechsel waehrend einer Unterbrechung gilt die offene Evidenzgrenze in
+[Gatepaket C1 A.6](audits/R1_C1_GATE_PACKAGE.md#a6-getrennt-auszuweisen-offene-nachweise-aus-230).
 
 Der Dienst bildet diese Ausnahme als `ResetEligibleNoRuntime` ab. Der Zustand
 entsteht nur nach erneuter vollstaendiger persistenter Klassifikation eines

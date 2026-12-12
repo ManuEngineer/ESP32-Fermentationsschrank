@@ -467,6 +467,7 @@ Entschieden: O-9 = A (`DECIDED_NO_NEW_PATH`), keine zusätzliche Resetfunktion, 
 | F-U1, F-U2 | Wi-Fi-/Roaming-/Bootloader-Eignung am realen Aufbau; Bootloader-Kompatibilität beim App-only-Flash | offen, Fachperson/Owner |
 | F-U3 | Anmeldung/Credential-Prüfung am realen ESP32 (Hardwarepfade, die der Linux-Hosttest nicht abdeckt) | offen, Fachperson |
 | NVS | vollständige externe NVS-Qualifikation | offen |
+| Versionswechsel während unterbrochenem Reset | Initialisierungszielbytes und autorisierter Run-Epoch-Handoff hängen von den Schreibschemata ab. Die vorhandenen Native-Nachweise belegen keine erfolgreiche Wiederaufnahme über diesen Versionswechsel; bestehender Fail-closed-Pfad bleibt unverändert. | Upgrade-/Recovery-Evidenz offen; keine Migration in PR #242 |
 
 **Abgrenzung (offen, vertragsgebunden):** Diese Punkte sind weder bestanden noch erlassen und werden hier nicht zur Beurteilung für C1/C2 angefordert. Ob und wie sie sich auf die Bindung eines Zielimages auswirken, folgt aus dem Upgradevertrag und der künftigen Zielbindung durch den Owner (D-2, O-10); sie wird hier weder bejaht noch ausgeschlossen. Bis dahin gilt: kein Nachweis aus #230 wird für C1/C2 angerechnet, und kein C1/C2-Nachweis erfüllt ein Upgradegate.
 
