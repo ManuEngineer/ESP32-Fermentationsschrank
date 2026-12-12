@@ -87,6 +87,6 @@ Statusnachführung in C3 (§5). Unverändert: alle Gate-Status, Schutzanforderun
 `CONTEXT_BASELINE_SHA=43da45a966a704692553656a153ed5ad7ad5dbf4` · `CONTEXT_PLAN_SHA=92f28d1455ce084114b94c84ac5d537cfc09a977` (Rev. 2, freigegeben; Rev. 1 `f093c54bb401567a12d600a7c863b8bf96bc07a2` nie freigegeben) · Quellen: Auftrag, Issue #28 (Body), ROADMAP, SENSOR_TUNING_COMMISSIONING, DIAGNOSTICS_AND_MAINTENANCE, CONFIGURATION_PERSISTENCE, Code unter `lib/fermentation_app/src/` (`sensor_commissioning`, `fermentation_application`, `fermentation_touch_workspace`), `lib/device_platform/src/ds18b20_*`, `main/app_main.cpp`.
 
 ```text
-PLAN_REV2=APPROVED(92f28d1)   E1=YES E2=A E3=ERWEITERT   IMPLEMENTATION=C1-C3_DONE_PENDING_INDEPENDENT_REVIEW
+PLAN_REV2=APPROVED(92f28d1)   E1=YES E2=A E3=ERWEITERT   IMPLEMENTATION=C1-C3_DONE+B1-B3_CORRECTED_FIX_VERIFICATION_PENDING
 ACTUATOR_RELEASE=NO   C1=NOT_RUN   C2=BLOCKED   FLASH=NO   DEVICE_ACTION=NONE
 ```
