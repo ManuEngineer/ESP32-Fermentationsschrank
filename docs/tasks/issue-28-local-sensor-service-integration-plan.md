@@ -75,7 +75,7 @@ Auftrag: `Auftrag_R1_Lokale_Sensor_Serviceintegration.md`. `ACTUATOR_RELEASE=NO`
 - **R-1 Heap/Steady-State.** `SensorCommissioningRecord::productProbes` ist ein `std::vector`; ein Kandidat im Workspace darf im Betrieb nicht allokieren (`test_ui_steady_state_allocations`). Gegenmassnahme: fester Kapazitätstyp (≤ 4) im Workspace, Umwandlung erst im Commit-Pfad der Anwendung. Zeigt der Nachweis ein Budgetproblem, Stopp und Rückfrage.
 - **R-2 Slot-Platzierung.** Die Service-Seite hat drei belegte Slots. Die Platzierung (Zeile im Settings-/Service-Pager oder Zugang über die Diagnose) wird in C1 innerhalb der vorhandenen Geometrie gewählt und im PR begründet; erzwingt sie eine Änderung der Slot-Architektur, ist das eine materielle Abweichung (Stopp, Planrevision).
 - **R-3 Ressourcen/DRAM.** Die UI-Textkataloge und der Workspace wachsen. Gegenmassnahme: Ressourcenvergleich in C3; Überschreitung eines vorhandenen Budgets ist Blocker.
-- **R-5 Offset ohne Verbraucher.** Der Offset ist heute nur gespeichert und nicht angewendet (§2). Die Seite darf ihn nicht als wirksame Korrektur darstellen; ein Hinweistext ist Abnahmekriterium von C1.
+- **R-5 Offset ohne Verbraucher.** Der Offset ist heute gespeichert; eine Anwendung auf die laufende Messung ist nicht belegt (§2). Die Seite darf ihn nicht als wirksame Korrektur darstellen; ein Hinweistext ist Abnahmekriterium von C1.
 - **R-4 Erkannte ROMs.** Die Einspeisung aus dem Sampler berührt die Kompositionswurzel; sie bleibt wertübergebend, thread-sicher über den vorhandenen `report()`-Snapshot. Falls dafür ein neuer Port nötig wäre (ADR-013), Stopp und Rückfrage statt stiller Erweiterung.
 
 ## 8. Dokumentationswirkung und Gates
