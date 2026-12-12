@@ -11,6 +11,10 @@
 #include "fermentation_application.hpp"
 #include "fermentation_ui_commands.hpp"
 #include "mock_time_zone_resolver.hpp"
+#include "mock_network_lifecycle.hpp"
+#include "mock_secure_random_source.hpp"
+#include "network_configuration_service.hpp"
+#include "fermentation_ui_editing.hpp"
 #include "simulated_persistent_state_store.hpp"
 #include "virtual_time_source.hpp"
 
@@ -50,18 +54,43 @@ CrossRolePlausibilityContext validEvidence() {
     return evidence;
 }
 
+class TestHttpServer final : public device_platform::IHttpServerLifecycle {
+   public:
+    bool start(device_platform::IHttpRouteSink&) override {
+        running_ = true;
+        return true;
+    }
+    bool stop() override {
+        running_ = false;
+        return true;
+    }
+    bool running() const override { return running_; }
+
+   private:
+    bool running_{false};
+};
+
 struct Fixture {
     device_platform::DevicePlatform platform;
     device_platform_test_support::SimulatedPersistentStateStore store;
     device_platform_test_support::MockTimeZoneResolver timeZoneResolver;
     device_platform::VirtualTimeSource timeSource;
+    device_platform_test_support::MockNetworkLifecycle network;
+    device_platform_test_support::MockSecureRandomSource random;
+    TestHttpServer http;
     FermentationApplication application;
 
-    Fixture() {
+    explicit Fixture(bool withNetwork = false) {
         TEST_ASSERT_TRUE(platform.begin({true}));
         timeSource.setUnixTimeSeconds(1'700'000'000LL);
-        TEST_ASSERT_TRUE(
-            application.begin(platform, store, timeZoneResolver, timeSource));
+        if (withNetwork) {
+            TEST_ASSERT_TRUE(application.begin(platform, store,
+                                               timeZoneResolver, timeSource,
+                                               network, http, random));
+        } else {
+            TEST_ASSERT_TRUE(application.begin(platform, store,
+                                               timeZoneResolver, timeSource));
+        }
         application.publishOwningRuntimeEvidence(validEvidence());
     }
 
@@ -207,6 +236,51 @@ void test_same_name_is_no_change_and_missing_or_stale_revision_is_rejected() {
     assertActivated(fixture.rename("Dritter"));
 }
 
+void test_active_run_configuration_write_paths_are_characterized() {
+    Fixture fixture(true);
+    fixture.startRun();
+    const auto user =
+        fixture.application.applyUserSettings({"blocked"}, fixture.revision());
+    TEST_ASSERT_TRUE(user.preview == ConfigurationPreviewStatus::NotAllowed);
+    const auto web = fixture.application.applyWebConfigurationChange(
+        WebDeviceNameChange{"blocked-web"}, fixture.revision());
+    TEST_ASSERT_TRUE(web.preview == ConfigurationPreviewStatus::NotAllowed);
+    const auto sensor = fixture.application.sensorCommissioning();
+    TEST_ASSERT_TRUE(sensor.has_value());
+    TEST_ASSERT_TRUE(
+        fixture.application
+            .applySensorCommissioning(std::nullopt, sensor->revision)
+            .preview == ConfigurationPreviewStatus::NotAllowed);
+    const auto planner = fixture.application.actuatorPlannerParameters();
+    TEST_ASSERT_TRUE(planner.has_value());
+    TEST_ASSERT_TRUE(
+        fixture.application
+            .applyActuatorPlannerParameters(std::nullopt, planner->revision)
+            .preview == ConfigurationPreviewStatus::NotAllowed);
+    assertActivated(
+        fixture.application.applyDisplayLanguage("en", fixture.revision()));
+    TEST_ASSERT_TRUE(
+        fixture.application
+            .applyNetworkMode(device_platform::NetworkMode::AP_ONLY)
+            .status == NetworkConfigurationStatus::Applied);
+    const auto revisions = fixture.application.uiSnapshot().revisions;
+    const FermentationUiProgramEditRequest copy{
+        FermentationUiProgramEditOperation::Copy, "yogurt-mild", std::nullopt,
+        std::string{"Test copy"}, true};
+    assertActivated(fixture.application.applyProgramEdit(
+        copy, revisions.expectedProgramCatalogRevision,
+        revisions.expectedUserConfigurationRevision));
+    TEST_ASSERT_TRUE(
+        fixture.application
+            .applyNetworkMode(device_platform::NetworkMode::HOME_WIFI)
+            .status == NetworkConfigurationStatus::Applied);
+    // The existing setup entry is reachable during a run; this is not a policy
+    // approval.
+    TEST_ASSERT_TRUE(
+        fixture.application.beginHomeWifiReconfiguration().status ==
+        NetworkConfigurationStatus::Applied);
+}
+
 void test_a_missing_name_is_an_invalid_candidate() {
     Fixture fixture;
     const auto result = fixture.application.applyUserSettings(
@@ -335,6 +409,7 @@ int main(int, char**) {
     RUN_TEST(test_name_limits_are_the_configuration_text_rules);
     RUN_TEST(
         test_same_name_is_no_change_and_missing_or_stale_revision_is_rejected);
+    RUN_TEST(test_active_run_configuration_write_paths_are_characterized);
     RUN_TEST(test_a_missing_name_is_an_invalid_candidate);
     RUN_TEST(test_an_active_run_blocks_the_change_in_the_application);
     RUN_TEST(test_not_started_application_has_no_configuration_runtime);

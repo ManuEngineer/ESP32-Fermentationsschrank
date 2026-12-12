@@ -45,7 +45,7 @@ inline constexpr std::size_t kServiceConfigurationSensorSectionMaximumBytes =
     1U + 2U * 16U + 1U + 4U * 16U;
 inline constexpr std::size_t kMaximumServiceConfigurationPayloadBytes =
     kServiceConfigurationSchema2MaximumPayloadBytes +
-    kServiceConfigurationSensorSectionMaximumBytes;
+    kServiceConfigurationSensorSectionMaximumBytes + 1U;
 inline constexpr std::size_t kMaximumProgramCatalogPayloadBytes = 32768U;
 inline constexpr std::size_t kConfigurationReferenceBytes = 34U;
 inline constexpr std::size_t kConfigurationManifestPayloadBytes = 104U;

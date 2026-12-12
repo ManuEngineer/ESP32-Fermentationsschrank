@@ -32,6 +32,13 @@
 #include "touch_calibration.hpp"
 
 namespace fermentation {
+class ConfigurationGraphStoreTestAccess {
+   public:
+    static void setInitialFixture(ConfigurationGraphStore& store,
+                                  const ServiceConfiguration& fixture) {
+        store.initialServiceFixture_ = fixture;
+    }
+};
 class ConfigurationServiceTestAccess {
    public:
     static void setStateRevision(ConfigurationService& service,
@@ -690,6 +697,40 @@ void test_authorized_reset_recovers_indeterminate_handoff_and_corrupt_auth() {
     TEST_ASSERT_EQUAL_INT(
         static_cast<int>(fermentation::AuthBootstrapStatus::BootstrapAllowed),
         static_cast<int>(authentication.inspect(*resolved.context)));
+}
+
+void test_synthetic_factory_fixture_survives_boot_and_authorized_reset() {
+    using namespace fermentation;
+    Fixture fixture;
+    ServiceConfiguration config;
+    ActuatorPlannerParameters p;
+    p.switchingWindowMillis = 10000U;
+    p.minimumOnMillis = 2000U;
+    p.minimumOffMillis = 1000U;
+    p.polarityDeadTimeMillis = 3000U;
+    p.pulseAccumulatorCapMillis = 10000U;
+    p.counterDirectionConfirmationQuoteThreshold = 0.5;
+    p.counterDirectionConfirmationDurationMillis = 2000U;
+    p.requestWatchdogMillis = 60000U;
+    p.outerFanPostRunMillis = 5000U;
+    p.innerFanPostRunMillis = 0U;
+    config.actuatorPlannerParameters = p;
+    config.innerFanMode = InnerFanDraftMode::AlwaysOn;
+    ConfigurationGraphStoreTestAccess::setInitialFixture(fixture.graph, config);
+    TEST_ASSERT_TRUE(
+        fixture.recovery->boot().status ==
+        ConfigurationRecoveryStatus::FactoryInitializationCompleted);
+    {
+        const auto runtime = fixture.service.acquireRuntime();
+        TEST_ASSERT_TRUE(configurationContentEquals(
+            runtime.lease.get().serviceConfiguration(), config));
+    }
+    TEST_ASSERT_TRUE(fixture.recovery->beginAuthorizedFactoryReset().status ==
+                     ConfigurationRecoveryStatus::FactoryResetCompleted);
+    const auto runtime = fixture.service.acquireRuntime();
+    TEST_ASSERT_EQUAL_UINT64(2U, runtime.lease.get().storageEpoch().value());
+    TEST_ASSERT_TRUE(configurationContentEquals(
+        runtime.lease.get().serviceConfiguration(), config));
 }
 
 void test_factory_reset_advances_epoch_and_preserves_touch_key() {
@@ -2292,6 +2333,7 @@ int main() {
         test_authentication_handoff_waits_for_run_reset_and_rebinds_new_epoch);
     RUN_TEST(
         test_authorized_reset_recovers_indeterminate_handoff_and_corrupt_auth);
+    RUN_TEST(test_synthetic_factory_fixture_survives_boot_and_authorized_reset);
     RUN_TEST(test_factory_reset_advances_epoch_and_preserves_touch_key);
     RUN_TEST(test_factory_reset_preserves_real_touch_calibration_record);
     RUN_TEST(

@@ -34,13 +34,48 @@ struct CapDeltaDraftResult {
     std::optional<std::uint64_t> minimumOnMillis,
     std::optional<std::uint64_t> deltaMillis) noexcept;
 
-// Normal-mode design data only; never a command, persisted configuration or
-// safety decision. The explicit 0 ms default applies only to this draft.
+// Normal-mode configuration metadata only, never an output command or safety
+// decision. The explicit 0 ms default applies only to a new detached draft.
 enum class InnerFanDraftMode : std::uint8_t {
     AlwaysOn,
     AlwaysOff,
     Automatic,
 };
+
+// Stable wire values: 0 means absent/legacy, 1..3 are explicit modes.
+[[nodiscard]] constexpr std::optional<std::uint8_t> innerFanModeWire(
+    std::optional<InnerFanDraftMode> mode) noexcept {
+    if (!mode.has_value()) return 0U;
+    switch (*mode) {
+        case InnerFanDraftMode::AlwaysOn:
+            return 1U;
+        case InnerFanDraftMode::AlwaysOff:
+            return 2U;
+        case InnerFanDraftMode::Automatic:
+            return 3U;
+    }
+    return std::nullopt;
+}
+
+[[nodiscard]] constexpr bool innerFanModeFromWire(
+    std::uint8_t wire, std::optional<InnerFanDraftMode>& mode) noexcept {
+    switch (wire) {
+        case 0U:
+            mode.reset();
+            return true;
+        case 1U:
+            mode = InnerFanDraftMode::AlwaysOn;
+            return true;
+        case 2U:
+            mode = InnerFanDraftMode::AlwaysOff;
+            return true;
+        case 3U:
+            mode = InnerFanDraftMode::Automatic;
+            return true;
+        default:
+            return false;
+    }
+}
 
 class InnerFanConfigurationDraft {
    public:

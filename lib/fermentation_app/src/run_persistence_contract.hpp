@@ -35,6 +35,10 @@ class FreshStartSnapshotProvenance {
     [[nodiscard]] bool invalidSource() const noexcept {
         return status_ == FreshStartSnapshotProvenanceStatus::InvalidSource;
     }
+    [[nodiscard]] std::optional<InnerFanDraftMode> innerFanMode()
+        const noexcept {
+        return innerFanMode_;
+    }
     [[nodiscard]] const ActuatorPlannerParameters& snapshot() const noexcept {
         return snapshot_;
     }
@@ -42,13 +46,16 @@ class FreshStartSnapshotProvenance {
    private:
     FreshStartSnapshotProvenance(
         FreshStartSnapshotProvenanceStatus status,
-        std::optional<ActuatorPlannerParameters> snapshot)
+        std::optional<ActuatorPlannerParameters> snapshot,
+        std::optional<InnerFanDraftMode> innerFanMode = std::nullopt)
         : status_(status),
-          snapshot_(snapshot.value_or(ActuatorPlannerParameters{})) {}
+          snapshot_(snapshot.value_or(ActuatorPlannerParameters{})),
+          innerFanMode_(innerFanMode) {}
 
     FreshStartSnapshotProvenanceStatus status_{
         FreshStartSnapshotProvenanceStatus::Absent};
     ActuatorPlannerParameters snapshot_{};
+    std::optional<InnerFanDraftMode> innerFanMode_;
 };
 
 inline constexpr std::size_t kMaximumPersistedRunCommandIds = 32U;
@@ -73,7 +80,8 @@ inline constexpr std::uint16_t kMaximumRunCheckpointIntervalMinutes = 60U;
 // Schema 5 (#152): explicit ProgramRun source discrimination and the
 // truthful, catalog-independent ManualTimed source payload.
 // Schema 6 (#157/#106): immutable per-run actuator planner snapshot.
-inline constexpr std::uint32_t kCurrentRunPersistenceSchema = 6U;
+// Schema 7: optional configuration-only inner fan mode.
+inline constexpr std::uint32_t kCurrentRunPersistenceSchema = 7U;
 [[nodiscard]] bool knownRunPersistenceSchema(std::uint32_t schemaVersion);
 
 enum class RunCheckpointVariant : std::uint8_t {
@@ -253,6 +261,7 @@ struct RunPersistenceSnapshot {
     std::optional<ManualRunPlan> manual;
     std::optional<ProcessRunSnapshot> processRunSnapshot;
     std::optional<ActuatorPlannerParameters> actuatorPlannerParametersSnapshot;
+    std::optional<InnerFanDraftMode> innerFanModeSnapshot;
     ProcessRuntimeState processState;
     std::uint32_t runRevision{0U};
     std::array<CommandId, kMaximumPersistedRunCommandIds>

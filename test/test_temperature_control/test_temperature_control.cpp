@@ -5,6 +5,9 @@
 #include <limits>
 
 #include "target_qualification.hpp"
+#include "program_document_codec.hpp"
+#include "standard_program_catalog.hpp"
+#include "../../main/r1_control_trial_profile.hpp"
 #include "temperature_control.hpp"
 #include "temperature_control_orchestrator.hpp"
 
@@ -400,6 +403,49 @@ void test_lifecycle_boundary_resets_pi_and_qualification_ram() {
                               firstAfterReset.integralContributionQuote);
     TEST_ASSERT_TRUE(firstAfterReset.controlRequest->identity.sequence >
                      second.controlRequest->identity.sequence);
+}
+
+void test_yogurt_draft_exposes_existing_trial_air_limit_conflict() {
+    auto document = FactoryProgramCatalog::find("yogurt-mild");
+    TEST_ASSERT_TRUE(document.has_value());
+    TEST_ASSERT_FALSE(
+        validateProgram(*document, ValidationPurpose::Runnable).valid());
+    auto& p = document->program;
+    TEST_ASSERT_TRUE(p.sensorPreference ==
+                     SensorPreference::ProductIfAvailableElseAir);
+    TEST_ASSERT_TRUE(p.completion.mode ==
+                     CompletionMode::CoolAndHoldUntilManualStop);
+    p.fermentationStages.front().targetTemperatureCelsius = 43.0;
+    p.fermentationStages.front().durationMinutes = 300U;
+    // Synthetic host-only values for the remaining required fields.
+    p.productSensorFailure.fallbackDelaySeconds = 30U;
+    p.targetQualification.bandCelsius = 0.5;
+    p.targetQualification.durationMinutes = 10U;
+    p.maximumTargetReachMinutes = 180U;
+    p.maximumProductWaitMinutes = 60U;
+    p.completion.coolingTargetCelsius = 8.0;
+    TEST_ASSERT_TRUE(
+        validateProgram(*document, ValidationPurpose::Runnable).valid());
+    std::string encoded;
+    TEST_ASSERT_TRUE(encodeProgramDocumentPayload(*document, encoded) ==
+                     ConfigurationCodecStatus::Success);
+    const auto decoded = decodeProgramDocumentPayload(encoded);
+    TEST_ASSERT_TRUE(decoded.document.has_value());
+    TEST_ASSERT_DOUBLE_WITHIN(
+        0.001, 43.0,
+        *decoded.document->program.fermentationStages.front()
+             .targetTemperatureCelsius);
+    TEST_ASSERT_EQUAL_UINT32(
+        300U,
+        *decoded.document->program.fermentationStages.front().durationMinutes);
+    const auto trial = r1_trial::trialControlChainParameters();
+    TEST_ASSERT_TRUE(43.0 > trial.pi.airLimitUpperBlockCelsius);
+    TemperatureController controller(trial.pi, trial.policy);
+    const auto blocked = controller.evaluate(
+        productInput(100U, 43.0, 35.0, trial.pi.airLimitUpperBlockCelsius));
+    TEST_ASSERT_TRUE(blocked.reason ==
+                     TemperatureControlReason::AirLimitBlocked);
+    TEST_ASSERT_TRUE(blocked.status == TemperatureControlStatus::Off);
 }
 
 void test_product_air_limit_reduces_and_blocks_normal_demand() {
@@ -1083,6 +1129,7 @@ int main(int argc, char** argv) {
     RUN_TEST(
         test_integral_headroom_caps_exact_and_oversized_steps_and_reduces_existing_i);
     RUN_TEST(test_lifecycle_boundary_resets_pi_and_qualification_ram);
+    RUN_TEST(test_yogurt_draft_exposes_existing_trial_air_limit_conflict);
     RUN_TEST(test_product_air_limit_reduces_and_blocks_normal_demand);
     RUN_TEST(
         test_product_air_limit_blocking_returns_idle_for_both_pi_directions);

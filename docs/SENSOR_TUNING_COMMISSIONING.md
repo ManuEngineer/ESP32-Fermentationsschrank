@@ -331,6 +331,23 @@ Fachdokumenten, im Live-Issue beziehungsweise in `ROADMAP.md`.
   Abnahme in #36/#37. Je Kriterium gibt es genau eine Kampagne mit mehreren
   Konsumenten.
 
+### Messabhängige Parameter und Owneranforderungen (12.12.2026)
+
+Der Owner nennt 80 °C Schrankluft und 95 °C Kühlkörper als absolute
+Maximalanforderungen. Diese Vorgaben sind keine qualifizierten Geräte-Schutzwerte
+und erlauben keine Ableitung von Eingriffs- oder Notgrenzen, Trend- und
+Zeitbudgets. Trial-Luftbegrenzungen bleiben unverändert und nicht endgültig.
+Die fachliche Beurteilung und die tatsächlich fehlenden Eingaben stehen im
+[Gatepaket C1 §10 A.2–A.5](audits/R1_C1_GATE_PACKAGE.md#10-entscheidungsvorlage-für-die-fachperson-plan-234-anlage-a).
+
+C3 ist der Arbeitsname für die bestehende Systemidentifikation und PI-Optimierung
+in #34/#35, keine eigene Kampagne. Vorhandene PI-Testwerte sind ausschliesslich
+Ausgangspunkt für Host-/Simulationstests. Aus späteren qualifiziert erhobenen
+#34-Messreihen sind thermische Dynamik, Verzögerungen, Überschwingen und Modellgüte
+mit Quellen und Aussagegrenzen auszuwerten; die fachliche Schutzbeurteilung und
+Übernahme der Endparameter erfolgen separat. Ohne solche Messdaten gibt es keine
+messgestützte Endwertfestlegung.
+
 ### Parameterstände
 
 „G-P1-Stand“, „G-P2-Stand“ und „Endstand“ sind Etiketten der bestehenden Gates

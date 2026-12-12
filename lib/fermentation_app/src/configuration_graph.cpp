@@ -82,18 +82,25 @@ bool validServiceConfigurationReference(
         static_cast<std::uint32_t>(ServiceConfigurationSchema::Version2)) {
         return plannerLengthValid(reference.payloadLength);
     }
-    if (reference.schemaVersion == kCurrentServiceConfigurationSchemaVersion) {
+    if (reference.schemaVersion ==
+            static_cast<std::uint32_t>(ServiceConfigurationSchema::Version3) ||
+        reference.schemaVersion == kCurrentServiceConfigurationSchemaVersion) {
+        const std::size_t modeBytes =
+            reference.schemaVersion == kCurrentServiceConfigurationSchemaVersion
+                ? 1U
+                : 0U;
         // Planerabschnitt (1 oder 81 Byte) + Sensorabschnitt (Optionaltag 1,
         // mit Datensatz 1 + 32 + 1 + 16 * Produktfuehler).
         for (const std::size_t planner :
              {std::size_t{1U},
               configuration_limits::
                   kServiceConfigurationSchema2MaximumPayloadBytes}) {
-            if (reference.payloadLength == planner + 1U) return true;
+            if (reference.payloadLength == planner + 1U + modeBytes)
+                return true;
             for (std::size_t probes = 0U; probes <= kMaximumKnownProductProbes;
                  ++probes) {
                 if (reference.payloadLength ==
-                    planner + 1U + 32U + 1U + 16U * probes) {
+                    planner + 1U + 32U + 1U + 16U * probes + modeBytes) {
                     return true;
                 }
             }

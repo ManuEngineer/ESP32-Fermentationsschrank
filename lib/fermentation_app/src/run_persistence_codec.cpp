@@ -1245,6 +1245,10 @@ RunPersistenceCodecStatus encodeRunPersistenceSnapshot(
          (snapshot.variant == RunCheckpointVariant::NoActiveRun ||
           writeOptionalActuatorPlannerParameters(
               writer, snapshot.actuatorPlannerParametersSnapshot));
+    const auto fanWire = innerFanModeWire(snapshot.innerFanModeSnapshot);
+    ok = ok && fanWire.has_value() &&
+         (snapshot.variant == RunCheckpointVariant::NoActiveRun ||
+          be::writeUint8(writer, fanWire.value_or(0U)));
     if (!ok) return RunPersistenceCodecStatus::CapacityExceeded;
     auto encoded = writer.takeBytes();
     out.swap(encoded);
@@ -1262,6 +1266,7 @@ RunPersistenceCodecStatus decodeRunPersistenceSnapshotInto(
     destination.manual.reset();
     destination.processRunSnapshot.reset();
     destination.actuatorPlannerParametersSnapshot.reset();
+    destination.innerFanModeSnapshot.reset();
     destination.pendingRecoveryAnchor.reset();
     destination.recoveryBootAnchorMonotonicMillis.reset();
     destination.recoveryTemperatureEvidence.lastKnown = CrossRoleEvidence{};
@@ -1427,6 +1432,12 @@ RunPersistenceCodecStatus decodeRunPersistenceSnapshotInto(
         !readOptionalActuatorPlannerParameters(
             reader, s.actuatorPlannerParametersSnapshot)) {
         return RunPersistenceCodecStatus::InvalidWireValue;
+    }
+    if (schemaVersion >= 7U && s.variant != RunCheckpointVariant::NoActiveRun) {
+        std::uint8_t fanWire = 0U;
+        if (!be::readUint8(reader, fanWire) ||
+            !innerFanModeFromWire(fanWire, s.innerFanModeSnapshot))
+            return RunPersistenceCodecStatus::InvalidWireValue;
     }
     if (reader.remaining() != 0U)
         return RunPersistenceCodecStatus::TrailingBytes;

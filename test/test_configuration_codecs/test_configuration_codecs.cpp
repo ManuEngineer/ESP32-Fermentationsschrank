@@ -481,8 +481,8 @@ void test_service_configuration_schema_one_two_and_strict_payloads() {
     TEST_ASSERT_TRUE(fermentation::encodeServiceConfigurationPayload(
                          ServiceConfiguration{}, output) ==
                      ConfigurationCodecStatus::Success);
-    // Schema 3: Planer-Optionaltag + Sensor-Optionaltag, beide leer.
-    TEST_ASSERT_EQUAL_UINT32(2U, output.size());
+    // Schema 4: planner, sensor and legacy-mode tags.
+    TEST_ASSERT_EQUAL_UINT32(3U, output.size());
     TEST_ASSERT_EQUAL_UINT8(0U, static_cast<std::uint8_t>(output[0]));
     TEST_ASSERT_EQUAL_UINT8(0U, static_cast<std::uint8_t>(output[1]));
     TEST_ASSERT_TRUE(
@@ -515,7 +515,7 @@ void test_service_configuration_schema_one_two_and_strict_payloads() {
     TEST_ASSERT_EQUAL_UINT32(
         fermentation::configuration_limits::
                 kServiceConfigurationSchema2MaximumPayloadBytes +
-            1U,
+            2U,
         output.size());
     const auto decoded = fermentation::decodeServiceConfigurationPayload(
         fermentation::kCurrentServiceConfigurationSchemaVersion, output);
@@ -551,7 +551,7 @@ void test_service_configuration_schema_one_two_and_strict_payloads() {
     TEST_ASSERT_TRUE(
         fermentation::decodeServiceConfigurationPayload(
             fermentation::kCurrentServiceConfigurationSchemaVersion,
-            std::string("\0\0x", 3U))
+            std::string("\0\0\0x", 4U))
             .status == ConfigurationCodecStatus::TrailingBytes);
 
     configured.actuatorPlannerParameters->minimumOnMillis = 0U;
@@ -598,7 +598,7 @@ void test_service_configuration_schema_three_sensor_section_round_trips() {
                              configured, encoded) ==
                          ConfigurationCodecStatus::Success);
         // Planer leer (1 Byte) + Sensorabschnitt 1 + 32 + 1 + 16 n.
-        TEST_ASSERT_EQUAL_UINT32(1U + 34U + 16U * probes, encoded.size());
+        TEST_ASSERT_EQUAL_UINT32(1U + 34U + 16U * probes + 1U, encoded.size());
         const auto decoded = fermentation::decodeServiceConfigurationPayload(
             fermentation::kCurrentServiceConfigurationSchemaVersion, encoded);
         TEST_ASSERT_TRUE(decoded.status == ConfigurationCodecStatus::Success);
@@ -623,7 +623,7 @@ void test_service_configuration_schema_three_sensor_section_round_trips() {
     TEST_ASSERT_EQUAL_UINT32(fermentation::configuration_limits::
                                  kMaximumServiceConfigurationPayloadBytes,
                              encoded.size());
-    TEST_ASSERT_EQUAL_UINT32(179U, encoded.size());
+    TEST_ASSERT_EQUAL_UINT32(180U, encoded.size());
     TEST_ASSERT_TRUE(
         fermentation::decodeServiceConfigurationPayload(
             fermentation::kCurrentServiceConfigurationSchemaVersion, encoded)
@@ -690,7 +690,7 @@ void test_service_configuration_schema_three_sensor_section_is_strict() {
                      ConfigurationCodecStatus::InvalidWireValue);
     TEST_ASSERT_TRUE(decodeStatus(valid + std::string(1U, 'x')) ==
                      ConfigurationCodecStatus::TrailingBytes);
-    TEST_ASSERT_TRUE(decodeStatus(std::string(180U, '\0')) ==
+    TEST_ASSERT_TRUE(decodeStatus(std::string(181U, '\0')) ==
                      ConfigurationCodecStatus::CapacityExceeded);
 
     // Ungueltige Modelle werden nicht encodiert und lassen die Ausgabe
@@ -710,6 +710,51 @@ void test_service_configuration_schema_three_sensor_section_is_strict() {
         fermentation::encodeServiceConfigurationPayload(five, output) ==
         ConfigurationCodecStatus::InvalidDocument);
     TEST_ASSERT_EQUAL_STRING("old", output.c_str());
+}
+
+void test_service_fan_modes_legacy_and_invalid_wire() {
+    using namespace fermentation;
+    ServiceConfiguration config;
+    config.actuatorPlannerParameters = validPlannerParameters();
+    config.actuatorPlannerParameters->innerFanPostRunMillis = 1234U;
+    std::string legacy;
+    TEST_ASSERT_TRUE(encodeServiceConfigurationPayloadSchema3(config, legacy) ==
+                     ConfigurationCodecStatus::Success);
+    const auto old = decodeServiceConfigurationPayload(3U, legacy);
+    TEST_ASSERT_TRUE(old.document.has_value());
+    TEST_ASSERT_FALSE(old.document->innerFanMode.has_value());
+    TEST_ASSERT_EQUAL_UINT64(
+        1234U, old.document->actuatorPlannerParameters->innerFanPostRunMillis);
+    for (const auto mode :
+         {InnerFanDraftMode::AlwaysOn, InnerFanDraftMode::AlwaysOff,
+          InnerFanDraftMode::Automatic}) {
+        config.innerFanMode = mode;
+        std::string encoded;
+        TEST_ASSERT_TRUE(encodeServiceConfigurationPayload(config, encoded) ==
+                         ConfigurationCodecStatus::Success);
+        const auto decoded = decodeServiceConfigurationPayload(4U, encoded);
+        TEST_ASSERT_TRUE(decoded.document.has_value());
+        TEST_ASSERT_TRUE(decoded.document->innerFanMode == mode);
+        TEST_ASSERT_EQUAL_UINT64(
+            1234U,
+            decoded.document->actuatorPlannerParameters->innerFanPostRunMillis);
+        TEST_ASSERT_TRUE(
+            decodeServiceConfigurationPayload(3U, encoded).status ==
+            ConfigurationCodecStatus::TrailingBytes);
+        encoded.back() = static_cast<char>(255);
+        TEST_ASSERT_TRUE(
+            decodeServiceConfigurationPayload(4U, encoded).status ==
+            ConfigurationCodecStatus::InvalidWireValue);
+    }
+    config.innerFanMode = static_cast<InnerFanDraftMode>(99);
+    std::string output = "unchanged";
+    TEST_ASSERT_TRUE(encodeServiceConfigurationPayload(config, output) ==
+                     ConfigurationCodecStatus::InvalidDocument);
+    TEST_ASSERT_EQUAL_STRING("unchanged", output.c_str());
+    config.actuatorPlannerParameters.reset();
+    config.innerFanMode = InnerFanDraftMode::Automatic;
+    TEST_ASSERT_TRUE(encodeServiceConfigurationPayload(config, output) ==
+                     ConfigurationCodecStatus::InvalidDocument);
 }
 
 void test_service_configuration_schema_two_decodes_and_keeps_its_canonical_form() {
@@ -1335,6 +1380,7 @@ int main() {
         test_payload_capacity_boundaries_are_independent_from_field_validation);
     RUN_TEST(test_invalid_user_encode_leaves_output_unchanged);
     RUN_TEST(test_service_configuration_schema_one_two_and_strict_payloads);
+    RUN_TEST(test_service_fan_modes_legacy_and_invalid_wire);
     RUN_TEST(
         test_service_configuration_schema_three_sensor_section_round_trips);
     RUN_TEST(test_service_configuration_schema_three_sensor_section_is_strict);

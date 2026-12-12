@@ -166,8 +166,8 @@ void test_manifest_rejects_inconsistent_wire_metadata_and_reference_contracts() 
     // Schema 3: Planerabschnitt (1/81) + Sensorabschnitt (1 oder 34 + 16 n,
     // n = 0..4); 1 Byte allein ist nicht mehr gueltig.
     manifest = validManifest();
-    manifest.serviceConfiguration.schemaVersion =
-        fermentation::kCurrentServiceConfigurationSchemaVersion;
+    manifest.serviceConfiguration.schemaVersion = static_cast<std::uint32_t>(
+        fermentation::ServiceConfigurationSchema::Version3);
     manifest.serviceConfiguration.payloadLength = 1U;
     TEST_ASSERT_TRUE(
         fermentation::encodeConfigurationManifestPayload(manifest, output) ==
@@ -185,8 +185,16 @@ void test_manifest_rejects_inconsistent_wire_metadata_and_reference_contracts() 
                          expected);
     }
 
+    manifest.serviceConfiguration.schemaVersion =
+        fermentation::kCurrentServiceConfigurationSchemaVersion;
+    for (const auto length : validV3) {
+        manifest.serviceConfiguration.payloadLength = length + 1U;
+        TEST_ASSERT_TRUE(fermentation::encodeConfigurationManifestPayload(
+                             manifest, output) ==
+                         ConfigurationGraphCodecStatus::Success);
+    }
     output = "sentinel";
-    manifest.serviceConfiguration.payloadLength = 3U;
+    manifest.serviceConfiguration.payloadLength = 2U;
     TEST_ASSERT_TRUE(
         fermentation::encodeConfigurationManifestPayload(manifest, output) ==
         ConfigurationGraphCodecStatus::InvalidModel);
@@ -203,8 +211,16 @@ void test_manifest_rejects_inconsistent_wire_metadata_and_reference_contracts() 
     TEST_ASSERT_TRUE(
         fermentation::encodeConfigurationManifestPayload(manifest, output) ==
         ConfigurationGraphCodecStatus::Success);
+    manifest.serviceConfiguration.schemaVersion =
+        fermentation::kCurrentServiceConfigurationSchemaVersion;
+    for (const auto length : validV3) {
+        manifest.serviceConfiguration.payloadLength = length + 1U;
+        TEST_ASSERT_TRUE(fermentation::encodeConfigurationManifestPayload(
+                             manifest, output) ==
+                         ConfigurationGraphCodecStatus::Success);
+    }
     output = "sentinel";
-    manifest.serviceConfiguration.payloadLength = 3U;
+    manifest.serviceConfiguration.payloadLength = 2U;
     TEST_ASSERT_TRUE(
         fermentation::encodeConfigurationManifestPayload(manifest, output) ==
         ConfigurationGraphCodecStatus::InvalidModel);

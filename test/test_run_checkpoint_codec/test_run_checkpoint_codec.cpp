@@ -200,7 +200,7 @@ void test_program_checkpoint_round_trip_restores_active_run() {
         "01000201010000001e03010140430000000000000100000078013fe000000000"
         "0000010000000a01000000b400010000000100010000000a000000b400010000"
         "0078000600000000000000000000000000000000000000000000010000000000"
-        "00006300000002000200020000000000000001000000000000");
+        "0000630000000200020002000000000000000100000000000000");
     const auto decoded =
         decodeRunPersistenceSnapshot(encoded, kCurrentRunPersistenceSchema);
     TEST_ASSERT_EQUAL_INT(static_cast<int>(RunPersistenceCodecStatus::Success),
@@ -338,6 +338,36 @@ void test_schema_six_carries_immutable_planner_snapshot_and_legacy_is_actor_free
     TEST_ASSERT_TRUE(*restored->actuatorPlannerParametersSnapshot ==
                      parameters);
 
+    const auto schema6 = decodeRunPersistenceSnapshot(
+        encoded.substr(0U, encoded.size() - 1U), 6U);
+    TEST_ASSERT_TRUE(schema6.snapshot.has_value());
+    TEST_ASSERT_FALSE(schema6.snapshot->innerFanModeSnapshot.has_value());
+    TEST_ASSERT_EQUAL_UINT64(1'000U,
+                             schema6.snapshot->actuatorPlannerParametersSnapshot
+                                 ->innerFanPostRunMillis);
+    for (const auto mode :
+         {InnerFanDraftMode::AlwaysOn, InnerFanDraftMode::AlwaysOff,
+          InnerFanDraftMode::Automatic}) {
+        source.innerFanModeSnapshot = mode;
+        std::string v7;
+        TEST_ASSERT_TRUE(encodeRunPersistenceSnapshot(source, v7) ==
+                         RunPersistenceCodecStatus::Success);
+        const auto modeDecoded = decodeRunPersistenceSnapshot(v7, 7U);
+        TEST_ASSERT_TRUE(modeDecoded.snapshot.has_value());
+        TEST_ASSERT_TRUE(modeDecoded.snapshot->innerFanModeSnapshot == mode);
+        const auto modeRestored =
+            restoreRunPersistenceSnapshot(*modeDecoded.snapshot);
+        TEST_ASSERT_TRUE(modeRestored.has_value());
+        TEST_ASSERT_TRUE(modeRestored->innerFanModeSnapshot == mode);
+        TEST_ASSERT_EQUAL_UINT64(1'000U,
+                                 modeRestored->actuatorPlannerParametersSnapshot
+                                     ->innerFanPostRunMillis);
+        TEST_ASSERT_FALSE(
+            decodeRunPersistenceSnapshot(v7, 6U).snapshot.has_value());
+        v7.back() = static_cast<char>(255);
+        TEST_ASSERT_FALSE(
+            decodeRunPersistenceSnapshot(v7, 7U).snapshot.has_value());
+    }
     const auto legacy =
         decodeRunPersistenceSnapshot(schemaOneActivePayload(), 1U);
     TEST_ASSERT_TRUE(legacy.snapshot.has_value());
@@ -405,7 +435,7 @@ void test_checkpoint_decoder_rejects_structurally_invalid_planner_snapshot() {
     TEST_ASSERT_EQUAL_UINT64(
         encodedWithout.size() + kBlockBytes - kOptionalTagBytes,
         encodedWith.size());
-    const std::size_t blockStart = encodedWith.size() - kBlockBytes;
+    const std::size_t blockStart = encodedWith.size() - kBlockBytes - 1U;
     TEST_ASSERT_EQUAL_UINT8(0x01U,
                             static_cast<std::uint8_t>(encodedWith[blockStart]));
     // Positivkontrolle: unveraenderte Nutzlast wird dekodiert.
@@ -854,7 +884,7 @@ void test_manual_completed_round_trip_is_a_valid_run_projection() {
         "96e74020101020000000140280000000000000200003fe0000000000000000000"
         "0a000000b401000000000000000a020200010000000a000000b40000000c00000"
         "00000000064000000000000000000000000000000000000020002000200000000"
-        "00000001000000000000");
+        "0000000100000000000000");
     const auto decoded =
         decodeRunPersistenceSnapshot(bytes, kCurrentRunPersistenceSchema);
     TEST_ASSERT_TRUE(decoded.snapshot.has_value());
@@ -1412,11 +1442,11 @@ void test_prepared_head_binds_full_transaction_contract() {
     TEST_ASSERT_TRUE(encoded.has_value());
     assertGolden(
         *encoded,
-        "445052460001000800000006000000000000000900000000000000140000007800"
-        "23373565010100000000010000000000000009000000000000000a0000000b000"
-        "0000c0101010000000100000000000000090000000000000009000000080000000"
-        "70301000000010000000000000009000000000000000b0000000d0000000e030101"
-        "00000000000000580000000400000005000000060000000700");
+        "4450524600010008000000070000000000000009000000000000001400000078"
+        "0074a0e2f2010100000000010000000000000009000000000000000a0000000b"
+        "0000000c01010100000001000000000000000900000000000000090000000800"
+        "0000070301000000010000000000000009000000000000000b0000000d000000"
+        "0e03010100000000000000580000000400000005000000060000000700");
     const auto decoded =
         decodeRunPersistenceHead(*encoded, device_platform::StorageEpoch(9U));
     TEST_ASSERT_TRUE(decoded.has_value());
@@ -1613,10 +1643,10 @@ void test_head_reference_and_mutation_invariants_reject_invalid_contracts() {
     TEST_ASSERT_TRUE(committedGolden.has_value());
     assertGolden(
         *committedGolden,
-        "445052460001000800000006000000000000000900000000000000160000003f00"
-        "269042670200000000010000000000000009000000000000000a0000000b000000"
-        "0c0101010000000100000000000000090000000000000009000000080000000703"
-        "00");
+        "445052460001000800000007000000000000000900000000000000160000003f"
+        "002d119ee60200000000010000000000000009000000000000000a0000000b00"
+        "00000c0101010000000100000000000000090000000000000009000000080000"
+        "00070300");
 
     committed.fallback = current;
     TEST_ASSERT_FALSE(
@@ -1815,7 +1845,7 @@ void test_no_active_run_migration_from_schema_one_keeps_default_progress() {
 // independently checked by readReference/validReference).
 void test_head_reference_accepts_known_schemas_and_rejects_unknown_ones() {
     const auto epoch = device_platform::StorageEpoch(9U);
-    for (const std::uint32_t schema : {1U, 2U, 3U, 4U, 5U}) {
+    for (const std::uint32_t schema : {1U, 2U, 3U, 4U, 5U, 6U, 7U}) {
         RunPersistenceHead committed;
         committed.state = RunPersistenceHeadState::Committed;
         committed.revision = 5U;
@@ -1831,7 +1861,7 @@ void test_head_reference_accepts_known_schemas_and_rejects_unknown_ones() {
     unknownSchema.state = RunPersistenceHeadState::Committed;
     unknownSchema.revision = 5U;
     unknownSchema.current = RunCheckpointReference{
-        0U, 7U, 9U, 10U, 11U, 12U, RunCheckpointVariant::ProgramRun};
+        0U, 8U, 9U, 10U, 11U, 12U, RunCheckpointVariant::ProgramRun};
     TEST_ASSERT_FALSE(
         encodeRunPersistenceHead(unknownSchema, epoch).has_value());
 }
