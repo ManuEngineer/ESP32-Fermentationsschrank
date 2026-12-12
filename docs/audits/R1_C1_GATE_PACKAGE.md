@@ -84,6 +84,8 @@ Das ESP-IDF-Upgrade auf v6.1.1 erfolgt in einem separaten PR nach Abschluss von 
 
 Setzen der Zielbindung: Eintrag der Felder durch den Owner mit Journalzeile (§8); ein neuer Hash bedeutet neues `G-T`.
 
+**Zuordnung des Softwarestands nach PR #235 (Stand 2026-12-12, keine Bindung).** `main` `5202de563f9a88d12992eb447e4ad18f43d2d39c` (Merge von PR #235) hat denselben Git-Baum (`3a3795a27ebc900d4488223e348b480df1d45cfc`) wie der PR-HEAD `7ed73ce`; seit dem Quellstand der I8-Builds (`6d12ad2`) änderte sich ausserhalb von `docs/` nichts. Die Builder-Nachweise in [ISSUE234_R1_SOFTWARE_TARGET_STATE_EVIDENCE](ISSUE234_R1_SOFTWARE_TARGET_STATE_EVIDENCE.md) (beide ESP-IDF-v6.1.1-Profile, D-1-Bindung, Ressourcenvergleich) gelten daher unverändert für den gemergten Stand. Sie sind **keine** Zielbindung dieses Abschnitts: Es wurde kein Trial-Image (`build_r1_control_trial.py`) gebaut, die Binärdateien sind nicht archiviert (nur Hashes), und die Hashes sind wegen der eingebetteten Bauzeit nicht reproduzierbar. Ein Offline-Build ist jetzt nicht erforderlich: Produktive I3/I5 und die #35-Parameter stehen aus, ein heute gebautes Image würde mit der nächsten Quelländerung ungültig. Der Zielimage-Build gehört zur Zielbindung durch den Owner nach Abschluss der Softwarearbeiten (`UNBOUND` bleibt).
+
 ## 2. Durchführung und Evidence-Quellen (nur Verweise)
 
 Die Durchführung des C1-Nachweises ist eine externe Aufgabe und folgt den **bestehenden Fachverträgen**,
