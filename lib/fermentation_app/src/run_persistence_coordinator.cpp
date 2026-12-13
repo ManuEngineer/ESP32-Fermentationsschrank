@@ -920,9 +920,11 @@ void RunPersistenceCoordinator::loadAndInitializeInto(
             if (loadReference(*currentHead_->fallback,
                               fallbackConsistencyStatus) &&
                 sameRunIdentity(snap, workingSet_.record.snapshot) &&
-                snap.actuatorPlannerParametersSnapshot !=
-                    workingSet_.record.snapshot
-                        .actuatorPlannerParametersSnapshot) {
+                (snap.actuatorPlannerParametersSnapshot !=
+                     workingSet_.record.snapshot
+                         .actuatorPlannerParametersSnapshot ||
+                 snap.innerFanModeSnapshot !=
+                     workingSet_.record.snapshot.innerFanModeSnapshot)) {
                 enterBlockedIndeterminate();
                 destination.status =
                     RunPersistenceLoadStatus::NotReconstructible;
@@ -2756,7 +2758,10 @@ RunPersistenceResult RunPersistenceCoordinator::persistCommandInternal(
         applyLiveRecoveryEvidence(workingSet_.candidate, *liveSensorEvidence);
     if (freshProductiveStart) {
         workingSet_.candidate.actuatorPlannerParametersSnapshot.reset();
+        workingSet_.candidate.innerFanModeSnapshot.reset();
         if (freshStartProvenance->present()) {
+            workingSet_.candidate.innerFanModeSnapshot =
+                freshStartProvenance->innerFanMode();
             workingSet_.candidate.actuatorPlannerParametersSnapshot =
                 freshStartProvenance->snapshot();
         }
@@ -2819,7 +2824,9 @@ RunPersistenceResult RunPersistenceCoordinator::persistCommandInternal(
         current = decision.after;
     if (freshProductiveStart) {
         current.actuatorPlannerParametersSnapshot.reset();
+        current.innerFanModeSnapshot.reset();
         if (freshStartProvenance->present()) {
+            current.innerFanModeSnapshot = freshStartProvenance->innerFanMode();
             current.actuatorPlannerParametersSnapshot =
                 freshStartProvenance->snapshot();
         }
@@ -2861,8 +2868,9 @@ RunPersistenceResult RunPersistenceCoordinator::persistRecoveryCandidate(
                       RunPersistenceTechnicalReason::InvalidProjection);
     }
     if (sameLogicalActiveRun(current, candidate) &&
-        current.actuatorPlannerParametersSnapshot !=
-            candidate.actuatorPlannerParametersSnapshot) {
+        (current.actuatorPlannerParametersSnapshot !=
+             candidate.actuatorPlannerParametersSnapshot ||
+         current.innerFanModeSnapshot != candidate.innerFanModeSnapshot)) {
         return result(RunPersistenceResultStatus::InvalidDecision,
                       RunPersistenceStep::CandidateApply,
                       RunPersistenceTechnicalReason::InvalidProjection);

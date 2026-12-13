@@ -356,6 +356,10 @@ class ConfigurationGraphStore {
 
    private:
     friend class ConfigurationRecoveryService;
+#if defined(APP_PROFILE_NATIVE)
+    friend class ConfigurationGraphStoreTestAccess;
+    std::optional<ServiceConfiguration> initialServiceFixture_;
+#endif
     [[nodiscard]] const device_platform::IStateStore* storeIdentity() const {
         return &store_;
     }

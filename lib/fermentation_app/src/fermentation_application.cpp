@@ -1547,7 +1547,11 @@ FermentationApplication::applyActuatorPlannerParameters(
         {ChangeOriginKind::InternalSystem, 1U},
         {ChangeOperationKind::NormalEdit, 1U},
         [&parameters](ConfigurationPreviewBuildLease& lease) {
-            lease.serviceConfiguration().actuatorPlannerParameters = parameters;
+            auto& service = lease.serviceConfiguration();
+            service.actuatorPlannerParameters = parameters;
+            if (!parameters.has_value()) {
+                service.innerFanMode.reset();
+            }
         });
 }
 

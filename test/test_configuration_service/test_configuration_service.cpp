@@ -617,6 +617,8 @@ void test_fresh_start_snapshot_contract_binds_only_after_applied() {
     TEST_ASSERT_TRUE(build.status ==
                      fermentation::ConfigurationPreviewStatus::Success);
     build.lease.serviceConfiguration().actuatorPlannerParameters = expected;
+    build.lease.serviceConfiguration().innerFanMode =
+        fermentation::InnerFanDraftMode::AlwaysOff;
     auto installed = configuration.service.installPreview(
         std::move(build.lease), fermentation::decodeChangeOrigin(2U),
         fermentation::decodeChangeOperation(1U));
@@ -634,6 +636,8 @@ void test_fresh_start_snapshot_contract_binds_only_after_applied() {
             runtime.lease);
     TEST_ASSERT_TRUE(present.present());
     TEST_ASSERT_TRUE(present.snapshot() == expected);
+    TEST_ASSERT_TRUE(present.innerFanMode() ==
+                     fermentation::InnerFanDraftMode::AlwaysOff);
 
     fermentation::RunPersistenceCoordinator coordinator(
         configuration.store, device_platform::StorageEpoch(1U),
@@ -668,6 +672,31 @@ void test_fresh_start_snapshot_contract_binds_only_after_applied() {
     TEST_ASSERT_TRUE(current.actuatorPlannerParametersSnapshot.has_value());
     TEST_ASSERT_TRUE(*current.actuatorPlannerParametersSnapshot == expected);
     TEST_ASSERT_TRUE(planner.parameters() == expected);
+    TEST_ASSERT_TRUE(current.innerFanModeSnapshot ==
+                     fermentation::InnerFanDraftMode::AlwaysOff);
+    auto newBuild = configuration.service.beginPreview();
+    TEST_ASSERT_TRUE(newBuild.lease.valid());
+    newBuild.lease.serviceConfiguration().innerFanMode =
+        fermentation::InnerFanDraftMode::Automatic;
+    auto newPreview = configuration.service.installPreview(
+        std::move(newBuild.lease), fermentation::decodeChangeOrigin(2U),
+        fermentation::decodeChangeOperation(1U));
+    TEST_ASSERT_TRUE(newPreview.preview.has_value());
+    TEST_ASSERT_TRUE(
+        configuration.service.confirmPreview(newPreview.preview->handle)
+            .status == fermentation::ConfigurationCommitStatus::Activated);
+    TEST_ASSERT_TRUE(current.innerFanModeSnapshot ==
+                     fermentation::InnerFanDraftMode::AlwaysOff);
+    TEST_ASSERT_TRUE(*current.actuatorPlannerParametersSnapshot == expected);
+    fermentation::RunPersistenceCoordinator rebooted(
+        configuration.store, device_platform::StorageEpoch(1U),
+        fermentation::RunCheckpointSchedule{});
+    const auto loaded = rebooted.loadAndInitialize();
+    TEST_ASSERT_TRUE(loaded.snapshot.has_value());
+    TEST_ASSERT_TRUE(loaded.snapshot->innerFanModeSnapshot ==
+                     fermentation::InnerFanDraftMode::AlwaysOff);
+    TEST_ASSERT_TRUE(*loaded.snapshot->actuatorPlannerParametersSnapshot ==
+                     expected);
 
     device_platform_test_support::SimulatedPersistentStateStore failedStore;
     fermentation::RunPersistenceCoordinator failedCoordinator(
@@ -1110,8 +1139,8 @@ void test_detached_parameter_drafts_do_not_change_existing_runtime_producer() {
         existingParams);
 }
 
-// Read and validate at the real service boundary. No preview is confirmed;
-// draft fan modes are not part of the persisted service schema.
+// Read and validate the service candidate at the real boundary. This preview
+// is cancelled, so no candidate value changes the active configuration.
 void test_service_delta_view_and_native_candidate_validation() {
     using namespace fermentation;
     LocalStore store;
@@ -1169,13 +1198,14 @@ void test_service_delta_view_and_native_candidate_validation() {
         TEST_ASSERT_TRUE(fan.mode() == InnerFanDraftMode::Automatic);
         TEST_ASSERT_EQUAL_UINT64(original.innerFanPostRunMillis,
                                  *fan.autoRunOnMillis());
-        // Only the existing duration is transferred into this native-only
-        // preview; no fan mode is stored or connected to a runtime policy.
+        // Transfer mode and duration only into the native preview; it is
+        // cancelled and the mode is not connected to a runtime policy.
         TEST_ASSERT_TRUE(fan.setAutoRunOnMillis("750"));
         TEST_ASSERT_TRUE(fan.setMode(InnerFanDraftMode::AlwaysOff));
         TEST_ASSERT_TRUE(fan.setMode(InnerFanDraftMode::Automatic));
         candidate.actuatorPlannerParameters->innerFanPostRunMillis =
             *fan.autoRunOnMillis();
+        candidate.innerFanMode = fan.mode();
         const auto smaller =
             previewCapDelta(original, original.minimumOnMillis, *display - 1U);
         TEST_ASSERT_TRUE(smaller.status ==
@@ -1190,6 +1220,8 @@ void test_service_delta_view_and_native_candidate_validation() {
         const auto decoded = decodeServiceConfigurationPayload(
             kCurrentServiceConfigurationSchemaVersion, payload);
         TEST_ASSERT_TRUE(decoded.document.has_value());
+        TEST_ASSERT_TRUE(decoded.document->innerFanMode ==
+                         InnerFanDraftMode::Automatic);
         TEST_ASSERT_EQUAL_UINT64(*display - 1U,
                                  *decoded.document->actuatorCapDeltaMillis());
         TEST_ASSERT_TRUE(

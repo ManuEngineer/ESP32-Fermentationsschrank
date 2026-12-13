@@ -22,6 +22,16 @@
 #include "standard_program_catalog.hpp"
 #include "storage_envelope.hpp"
 
+namespace fermentation {
+class ConfigurationGraphStoreTestAccess {
+   public:
+    static void setInitialFixture(ConfigurationGraphStore& store,
+                                  const ServiceConfiguration& fixture) {
+        store.initialServiceFixture_ = fixture;
+    }
+};
+}  // namespace fermentation
+
 namespace {
 
 using device_platform::RecordTypeId;
@@ -225,6 +235,12 @@ SeededGraph seedGraph(
                static_cast<std::uint32_t>(
                    fermentation::ServiceConfigurationSchema::Version2)) {
         TEST_ASSERT_TRUE(fermentation::encodeServiceConfigurationPayloadSchema2(
+                             service, servicePayload) ==
+                         fermentation::ConfigurationCodecStatus::Success);
+    } else if (serviceSchema ==
+               static_cast<std::uint32_t>(
+                   fermentation::ServiceConfigurationSchema::Version3)) {
+        TEST_ASSERT_TRUE(fermentation::encodeServiceConfigurationPayloadSchema3(
                              service, servicePayload) ==
                          fermentation::ConfigurationCodecStatus::Success);
     } else {
@@ -663,6 +679,27 @@ void test_v1_service_record_survives_validation_and_changes_until_v2_write() {
     TEST_ASSERT_FALSE(v2Record.envelope->payload.empty());
     TEST_ASSERT_EQUAL_UINT8(
         1U, static_cast<std::uint8_t>(v2Record.envelope->payload.front()));
+}
+
+void test_v3_service_graph_reads_without_migration_or_mode_default() {
+    LocalStore store;
+    LocalTimeZoneResolver resolver;
+    const auto parameters = validPlannerParameters();
+    seedGraph(store, 1U, 1U, 0U, 0U, 3U, parameters);
+    const auto writes = store.writeCount();
+    fermentation::ConfigurationGraphStore graph(store, resolver);
+    const auto loaded = graph.loadCanonicalGraph(StorageEpoch{1U});
+    TEST_ASSERT_TRUE(loaded.graph.has_value());
+    TEST_ASSERT_TRUE(graph.validationScan(*loaded.graph).status ==
+                     fermentation::ConfigurationScanStatus::Success);
+    TEST_ASSERT_EQUAL_UINT32(
+        3U, loaded.graph->active.manifest.serviceConfiguration.schemaVersion);
+    TEST_ASSERT_FALSE(
+        loaded.graph->active.serviceConfiguration->innerFanMode.has_value());
+    TEST_ASSERT_TRUE(
+        *loaded.graph->active.serviceConfiguration->actuatorPlannerParameters ==
+        parameters);
+    TEST_ASSERT_EQUAL_UINT32(writes, store.writeCount());
 }
 
 void test_v2_service_record_survives_validation_and_changes_until_v3_write() {
@@ -1921,6 +1958,32 @@ void test_initial_graph_plan_uses_safe_slots_and_fixed_epoch_identities() {
         1U, reset.prepared->slotPlan.manifestGeneration.value());
 }
 
+void test_synthetic_factory_fixture_uses_existing_initial_graph_producer() {
+    using namespace fermentation;
+    LocalStore store;
+    LocalTimeZoneResolver resolver;
+    ConfigurationGraphStore graph(store, resolver);
+    ServiceConfiguration fixture;
+    fixture.actuatorPlannerParameters = validPlannerParameters();
+    fixture.innerFanMode = InnerFanDraftMode::AlwaysOn;
+    ConfigurationGraphStoreTestAccess::setInitialFixture(graph, fixture);
+    for (auto entry : {std::pair{1U, 2U}, std::pair{2U, 5U}}) {
+        const auto result = graph.prepareInitialGraph(
+            StorageEpoch{entry.first}, decodeChangeOperation(entry.second));
+        TEST_ASSERT_TRUE(result.prepared.has_value());
+        TEST_ASSERT_TRUE(configurationContentEquals(
+            *result.prepared->graph.active.serviceConfiguration, fixture));
+    }
+    fixture.actuatorPlannerParameters->minimumOnMillis = 0U;
+    ConfigurationGraphStoreTestAccess::setInitialFixture(graph, fixture);
+    const auto invalid =
+        graph.prepareInitialGraph(StorageEpoch{1U}, decodeChangeOperation(2U));
+    TEST_ASSERT_TRUE(invalid.status ==
+                     InitialConfigurationPrepareStatus::InvalidCandidate);
+    TEST_ASSERT_FALSE(invalid.prepared.has_value());
+    TEST_ASSERT_EQUAL_UINT32(0U, store.writeCount());
+}
+
 void test_initial_graph_plan_rejects_same_epoch_identity_collision() {
     LocalStore store;
     LocalTimeZoneResolver resolver;
@@ -1984,6 +2047,7 @@ void test_initial_graph_keeps_maximum_old_catalog_as_descriptor_only() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_loads_complete_active_graph);
+    RUN_TEST(test_v3_service_graph_reads_without_migration_or_mode_default);
     RUN_TEST(
         test_v1_service_record_survives_validation_and_changes_until_v2_write);
     RUN_TEST(
@@ -2038,6 +2102,8 @@ int main() {
     RUN_TEST(test_unknown_pre_root_readback_failures_never_reach_root_write);
     RUN_TEST(
         test_initial_graph_plan_uses_safe_slots_and_fixed_epoch_identities);
+    RUN_TEST(
+        test_synthetic_factory_fixture_uses_existing_initial_graph_producer);
     RUN_TEST(test_initial_graph_plan_rejects_same_epoch_identity_collision);
     RUN_TEST(test_initial_graph_keeps_maximum_old_catalog_as_descriptor_only);
     return UNITY_END();

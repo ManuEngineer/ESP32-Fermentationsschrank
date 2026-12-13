@@ -2,6 +2,7 @@
 #include <memory>
 #include <new>
 #include <optional>
+#include <variant>
 #include <string>
 #include <utility>
 
@@ -77,6 +78,35 @@
 namespace {
 
 constexpr char kTag[] = "app_main";
+
+// Diagnostic only: names why a typed press did not start anything. The
+// category and detail come from the existing bridge result; -1 = not set.
+void logTouchDispatch(
+    const fermentation::main_ui::WorkspacePressDispatchResult& dispatch) {
+    if (dispatch.outcome ==
+        fermentation::main_ui::WorkspacePressDispatchOutcome::NoTypedPayload) {
+        return;
+    }
+    const auto asInt = [](const auto& status) {
+        return status.has_value() ? static_cast<int>(*status) : -1;
+    };
+    int category = -1;
+    int detailKind = -1;
+    int detailValue = -1;
+    if (dispatch.commandResult.has_value()) {
+        const auto& result = *dispatch.commandResult;
+        category = static_cast<int>(result.category);
+        detailKind = static_cast<int>(result.detail.index());
+        detailValue = std::visit(
+            [](const auto& value) { return static_cast<int>(value); },
+            result.detail);
+    }
+    ESP_LOGI(kTag,
+             "touch press dispatch: outcome=%d prepare=%d confirm=%d "
+             "category=%d detail=%d/%d",
+             static_cast<int>(dispatch.outcome), asInt(dispatch.prepareStatus),
+             asInt(dispatch.confirmStatus), category, detailKind, detailValue);
+}
 
 const char* binaryOutputBeginResultName(
     device_platform_esp_idf::BinaryOutputBeginResult result) {
@@ -561,11 +591,7 @@ bool updateProductUi(
         logResources("network_page_press_after", application.networkMode(),
                      networkLifecycle.status().state, displayRenderer);
     }
-    if (touchTick.dispatch.outcome !=
-        fermentation::main_ui::WorkspacePressDispatchOutcome::NoTypedPayload) {
-        ESP_LOGI(kTag, "touch press dispatch: outcome=%d",
-                 static_cast<int>(touchTick.dispatch.outcome));
-    }
+    logTouchDispatch(touchTick.dispatch);
 
     const auto trustedUtc = timeSource.unixTimeSeconds();
     const bool redrawRequired = renderGate.renderRequired(

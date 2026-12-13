@@ -10,6 +10,7 @@
 
 #include "process_state_machine.hpp"
 #include "actuator_plan_types.hpp"
+#include "configuration_parameter_draft.hpp"
 #include "run_command_limits.hpp"
 #include "run_recovery_types.hpp"
 #include "run_snapshot.hpp"
@@ -315,6 +316,7 @@ struct RunCommandState {
     // Immutable Issue-106 per-run planner parameters. Absence is deliberate:
     // the run is actor-free and must not recover values from live config.
     std::optional<ActuatorPlannerParameters> actuatorPlannerParametersSnapshot;
+    std::optional<InnerFanDraftMode> innerFanModeSnapshot;
     std::string activeRunId;
     // Der Modus gehoert zum aktiven Laufvertrag und wird zusammen mit dem
     // Programmschnappschuss beziehungsweise dem manuellen Plan gesetzt. Er

@@ -185,19 +185,30 @@ Der feste Schrankluftfuehler besitzt zwei getrennte Aufgaben:
 Damit regelt der Produktfuehler den Prozess, waehrend der Luftfuehler verhindert,
 dass die traegere Produkttemperatur zu extremen Lufttemperaturen fuehrt.
 
-### Bekannter Konflikt mit den Rezeptreferenzen (nur erfasst)
+### Programm-Sollwert, produktgefuehrte Luftbegrenzung und Thermalschutz
 
-Die compile-time Trial-Luftbegrenzung (`main/r1_control_trial_profile.hpp`,
-`PROPOSAL_NOT_APPROVED`) reduziert die Leistung oben ab `airLimitUpperReduceStartCelsius` und sperrt sie bei
-`airLimitUpperBlockCelsius` (Stand `main` `964d3d3`: 38 °C beziehungsweise 42 °C
-Lufttemperatur; die Datei ist massgebend). Die Joghurt-Referenz der Rezeptmatrix (`PROGRAMS.md`,
-43 °C) liegt darueber. Die fruehe Luftbegrenzung wirkt nach `temperature_control.cpp`
-nur mit dem Produkt als Regelsensor; der Konflikt betrifft daher insbesondere den
-produktgefuehrten Betrieb. Aus dieser Erfassung wird keine Schutz- oder Luftgrenze
-numerisch abgeleitet oder geaendert. Die Trialwerte bleiben `PROPOSAL_NOT_APPROVED`;
-ihre Herkunft ist das Trial-Profil und die G-P1-Entscheidungsgrundlage, eine
-Messbegruendung fehlt. Eigentum (#35), Messnachweise (#34) und die Abloesung der
-Trialpfade stehen in `SENSOR_TUNING_COMMISSIONING.md`.
+- **Sollwert.** Programm, lokale Eingabe, Web und Laufvalidierung lassen
+  4–75 °C zu, auch bei Luftfuehrung. Das ist die Modellgrenze.
+- **Produktfuehrung.** Das Trial-Profil in `main/r1_control_trial_profile.hpp`
+  reduziert die Heizanforderung ab 72 °C Luft und sperrt sie bei 75 °C.
+  Die frueheren 38/42 °C blockierten die Joghurt-Referenz. Jetzt ergibt
+  der Host-Test bei 43 °C Soll, 35 °C Produkt und 43 °C Luft eine positive
+  Heizanforderung ohne Luftbegrenzung. 85 °C ist die Plausibilitaetsgrenze
+  der beiden Sensoren.
+- **Thermalschutz.** Im Trial auf `1511b71` war per `thermal set` fuer Luft
+  der Eingriff bei 76 °C und die Notgrenze bei 78 °C konfiguriert.
+  Diese Laufzeitparameter sind fachlich unqualifiziert. Sie erweitern
+  weder den Sollwertbereich noch die Betriebsfreigabe.
+
+**Ownerentscheid vom 13.12.2026.** Der waehlbare Sollwert endet bei
+75 °C. Die fruehere Angabe von 78 °C ist kein freigegebener Sollwert.
+Bei Produktfuehrung sperrt die Heizung bereits bei 75 °C Luft. Ob das
+Produkt 75 °C erreicht und haelt, ist daher offen. Die physische
+Regelbarkeit und die Schutzparameter sind nicht qualifiziert.
+Das Trial-Profil bleibt `PROPOSAL_NOT_APPROVED`.
+
+Eigentum (#35), Messnachweise (#34) und die Abloesung der Trialpfade stehen in
+`SENSOR_TUNING_COMMISSIONING.md`.
 
 ## Vorgemerkte spaetere Kaskadenregelung
 

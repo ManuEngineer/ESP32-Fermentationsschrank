@@ -912,9 +912,27 @@ ConfigurationCodecStatus encodeServiceConfigurationPayload(
              big_endian::writeUint64(writer, p.innerFanPostRunMillis);
     }
     ok = ok && writeSensorSection(writer, configuration.sensorCommissioning);
+    const auto fanWire = innerFanModeWire(configuration.innerFanMode);
+    ok = ok && fanWire.has_value() &&
+         (!configuration.innerFanMode.has_value() ||
+          configuration.actuatorPlannerParameters.has_value()) &&
+         big_endian::writeUint8(writer, fanWire.value_or(0U));
     if (!ok) return ConfigurationCodecStatus::InvalidDocument;
     auto encoded = writer.takeBytes();
     out.swap(encoded);
+    return ConfigurationCodecStatus::Success;
+}
+
+ConfigurationCodecStatus encodeServiceConfigurationPayloadSchema3(
+    const ServiceConfiguration& configuration, std::string& out) {
+    if (configuration.innerFanMode.has_value())
+        return ConfigurationCodecStatus::InvalidDocument;
+    std::string v4;
+    const auto status = encodeServiceConfigurationPayload(configuration, v4);
+    if (status != ConfigurationCodecStatus::Success || v4.empty())
+        return status;
+    v4.pop_back();
+    out.swap(v4);
     return ConfigurationCodecStatus::Success;
 }
 
@@ -925,7 +943,8 @@ ConfigurationCodecStatus encodeServiceConfigurationPayloadSchema2(
         return ConfigurationCodecStatus::InvalidDocument;
     }
     std::string v3;
-    const auto status = encodeServiceConfigurationPayload(configuration, v3);
+    const auto status =
+        encodeServiceConfigurationPayloadSchema3(configuration, v3);
     if (status != ConfigurationCodecStatus::Success || v3.empty()) {
         return status == ConfigurationCodecStatus::Success
                    ? ConfigurationCodecStatus::InvalidDocument
@@ -949,7 +968,10 @@ decodeServiceConfigurationPayload(std::uint32_t schemaVersion,
     const bool schema2 =
         schemaVersion ==
         static_cast<std::uint32_t>(ServiceConfigurationSchema::Version2);
-    if (!schema2 &&
+    const bool schema3 =
+        schemaVersion ==
+        static_cast<std::uint32_t>(ServiceConfigurationSchema::Version3);
+    if (!schema2 && !schema3 &&
         schemaVersion != kCurrentServiceConfigurationSchemaVersion) {
         return {ConfigurationCodecStatus::UnsupportedSchema, std::nullopt};
     }
@@ -988,6 +1010,15 @@ decodeServiceConfigurationPayload(std::uint32_t schemaVersion,
     }
     if (!schema2 && !readSensorSection(reader, candidate.sensorCommissioning)) {
         return {ConfigurationCodecStatus::InvalidWireValue, std::nullopt};
+    }
+    if (!schema2 && !schema3) {
+        std::uint8_t fanWire = 0U;
+        if (!big_endian::readUint8(reader, fanWire) ||
+            !innerFanModeFromWire(fanWire, candidate.innerFanMode) ||
+            (candidate.innerFanMode.has_value() &&
+             !candidate.actuatorPlannerParameters.has_value())) {
+            return {ConfigurationCodecStatus::InvalidWireValue, std::nullopt};
+        }
     }
     if (reader.remaining() != 0U) {
         return {ConfigurationCodecStatus::TrailingBytes, std::nullopt};

@@ -2734,6 +2734,50 @@ struct EditorFixture {
     }
 };
 
+// Crash on the device (LoadProhibited in the program-list renderer): the
+// pager index stayed behind the end of a program list that became shorter
+// (a program was removed or the list was left and re-entered with a smaller
+// catalog). The list window reads `programList[currentIndex + row]`.
+void test_program_list_pager_never_points_behind_a_shorter_list() {
+    const auto snapshot =
+        snapshotFor(ProcessState::Standby, FermentationHomeMode::Standby);
+    const auto longCatalog = catalogWithPrograms(4U);
+    const auto shortCatalog = catalogWithPrograms(1U);
+    FermentationTouchWorkspace workspace;
+    workspace.setPage(FermentationUiPage::ProgramList);
+    const auto longList = workspace.view(snapshot, &longCatalog);
+    TEST_ASSERT_TRUE(longList.programList.size() >= 6U);
+    while (workspace.view(snapshot, &longCatalog).pager.currentIndex + 1U <
+           longList.programList.size()) {
+        TEST_ASSERT_TRUE(
+            workspace.press(snapshot, bottom(2), &longCatalog).navigated);
+    }
+    FermentationUiWorkspaceView into;
+    const auto checkViews = [&](const ProgramCatalog& catalog,
+                                std::size_t index, bool up, bool down) {
+        const auto direct = workspace.view(snapshot, &catalog);
+        workspace.viewInto(snapshot, &catalog, into);
+        const auto check = [&](const FermentationUiWorkspaceView& list) {
+            TEST_ASSERT_EQUAL(catalog.programs.size(), list.programList.size());
+            TEST_ASSERT_EQUAL(index, list.pager.currentIndex);
+            TEST_ASSERT_EQUAL(up, list.bottomSlots[1].enabled);
+            TEST_ASSERT_EQUAL(down, list.bottomSlots[2].enabled);
+        };
+        check(direct);
+        check(into);
+    };
+    const auto last = shortCatalog.programs.size() - 1U;
+    TEST_ASSERT_TRUE(last > 1U && last + 1U < longList.programList.size());
+    checkViews(shortCatalog, last, true, false);
+    TEST_ASSERT_TRUE(
+        workspace.press(snapshot, bottom(1), &shortCatalog).navigated);
+    checkViews(shortCatalog, last - 1U, true, true);
+    TEST_ASSERT_TRUE(
+        workspace.press(snapshot, bottom(2), &shortCatalog).navigated);
+    checkViews(shortCatalog, last, true, false);
+    checkViews(ProgramCatalog{}, 0U, false, false);
+}
+
 void test_program_editor_lists_the_local_fields_in_a_fixed_order() {
     EditorFixture fixture;
     auto edit = *fixture.view().programEdit;
@@ -2836,6 +2880,13 @@ void test_program_editor_numeric_fields_use_the_program_validator() {
     TEST_ASSERT_FALSE(fixture.tap(3U, 0U).navigated);  // no decimal key
     TEST_ASSERT_TRUE(fixture.slot(0U).navigated);
 
+    fixture.setNumeric(Field::TargetTemperature, "75");
+    TEST_ASSERT_EQUAL_STRING(
+        "75.0 C",
+        fixture.view()
+            .programEdit->rows[fixture.indexOf(Field::TargetTemperature)]
+            .text.c_str());
+    TEST_ASSERT_TRUE(fixture.view().programEdit->valid);
     fixture.setNumeric(Field::TargetTemperature, "27.5");
     fixture.setNumeric(Field::Duration, "90");
     fixture.setNumeric(Field::MaxTargetReach, "120");
@@ -3344,6 +3395,7 @@ int main(int, char**) {
     RUN_TEST(test_device_name_editor_commits_through_the_owner_command);
     RUN_TEST(test_keyboard_follows_the_owning_text_rules_and_byte_limit);
     RUN_TEST(test_keyboard_backspace_keeps_a_multibyte_name_valid_utf8);
+    RUN_TEST(test_program_list_pager_never_points_behind_a_shorter_list);
     RUN_TEST(test_program_editor_lists_the_local_fields_in_a_fixed_order);
     RUN_TEST(
         test_program_editor_cycles_drop_values_the_setting_makes_unexpected);

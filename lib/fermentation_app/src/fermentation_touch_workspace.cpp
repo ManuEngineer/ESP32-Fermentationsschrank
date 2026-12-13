@@ -18,6 +18,10 @@ namespace fermentation {
 
 namespace {
 
+// A page whose pager index is carried over from another page (for example a
+// field index of the program editor) must never address an item behind the
+// end of the list the page shows: the list window and the touch rows read
+// `items[currentIndex + row]`.
 // The canonical decision-required message, exactly as the Application-owned
 // projection defines it for the Waiting home mode (fermentation_ui_projector):
 // an earlier active, unresolved message of another kind must not be taken for
@@ -1324,7 +1328,10 @@ void FermentationTouchWorkspace::makePageView(
                 view.programList = makeFermentationUiProgramList(*catalog);
                 view.pager.itemCount = view.programList.size();
             }
-            view.pager.currentIndex = pager_.currentIndex;
+            view.pager.currentIndex =
+                view.programList.empty()
+                    ? 0U
+                    : std::min(pager_.currentIndex, view.pager.itemCount - 1U);
             setSlot(view, 0U, "home",
                     FermentationUiWorkspaceSlotAction::NavigateBack);
             setSlot(view, 1U, "up",

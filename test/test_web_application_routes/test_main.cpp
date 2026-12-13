@@ -1378,7 +1378,10 @@ void test_mutation_codec_validates_static_field_ranges_and_completion() {
                program_limits::kMaximumQualificationBandCelsius),
         true);
     assertMutationDecodeStatus(manual(3.99, 1U, 0.5), false);
-    assertMutationDecodeStatus(manual(45.01, 1U, 0.5), false);
+    assertMutationDecodeStatus(
+        manual(program_limits::kMaximumFermentationTemperatureCelsius + 0.01,
+               1U, 0.5),
+        false);
     assertMutationDecodeStatus(manual(30.0, 0U, 0.5), false);
     assertMutationDecodeStatus(manual(30.0, 20161U, 0.5), false);
     assertMutationDecodeStatus(manual(30.0, 1U, 0.09), false);
@@ -1526,8 +1529,12 @@ void test_mutation_codec_rejects_invalid_manual_plans_and_variant_shapes() {
         true);
     assertMutationDecodeStatus(
         "{\"v\":1,\"r\":{\"s\":7},\"i\":{\"t\":\"adjust-run\","
-        "\"x\":45,\"d\":20160}}",
+        "\"x\":75,\"d\":20160}}",
         true);
+    assertMutationDecodeStatus(
+        "{\"v\":1,\"r\":{\"s\":7},\"i\":{\"t\":\"adjust-run\","
+        "\"x\":75.1,\"d\":20160}}",
+        false);
     assertMutationDecodeStatus(
         "{\"v\":1,\"r\":{\"s\":7},\"i\":{\"t\":\"adjust-run\","
         "\"x\":3.9,\"d\":1}}",

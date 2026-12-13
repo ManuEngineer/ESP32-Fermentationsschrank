@@ -687,6 +687,7 @@ void clearActiveRunState(RunCommandState& state) {
     state.activeManualRun.reset();
     state.processRunSnapshot.reset();
     state.actuatorPlannerParametersSnapshot.reset();
+    state.innerFanModeSnapshot.reset();
     state.activeRunId.clear();
     state.activeRunSensorMode.reset();
     state.sensorSelection.reset();

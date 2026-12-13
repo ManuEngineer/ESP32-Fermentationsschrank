@@ -177,6 +177,7 @@ bool configurationContentEquals(const UserConfiguration& left,
 bool configurationContentEquals(const ServiceConfiguration& left,
                                 const ServiceConfiguration& right) {
     return left.actuatorPlannerParameters == right.actuatorPlannerParameters &&
+           left.innerFanMode == right.innerFanMode &&
            left.sensorCommissioning == right.sensorCommissioning;
 }
 

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "actuator_plan_types.hpp"
+#include "configuration_parameter_draft.hpp"
 #include "network_mode.hpp"
 #include "program_model.hpp"
 #include "sensor_commissioning.hpp"
@@ -27,9 +28,10 @@ enum class ServiceConfigurationSchema : std::uint8_t {
     Version1 = 1U,
     Version2 = 2U,
     Version3 = 3U,
+    Version4 = 4U,
 };
 inline constexpr std::uint32_t kCurrentServiceConfigurationSchemaVersion =
-    static_cast<std::uint32_t>(ServiceConfigurationSchema::Version3);
+    static_cast<std::uint32_t>(ServiceConfigurationSchema::Version4);
 enum class ProgramCatalogSchema : std::uint8_t { Version1 = 1U };
 
 namespace detail {
@@ -77,6 +79,8 @@ struct ServiceConfiguration {
     [[nodiscard]] std::optional<std::uint64_t> actuatorCapDeltaMillis()
         const noexcept;
     std::optional<ActuatorPlannerParameters> actuatorPlannerParameters;
+    // Design metadata only. Absent means legacy; it does not drive outputs.
+    std::optional<InnerFanDraftMode> innerFanMode;
     // Schema 3 (Issue #30): Sensor-Inbetriebnahme (ROM, Rolle, Offset je ROM).
     // Leer = ungebunden (fail-closed).
     std::optional<SensorCommissioningRecord> sensorCommissioning;

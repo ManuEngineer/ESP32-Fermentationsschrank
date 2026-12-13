@@ -56,6 +56,7 @@ R2-Lieferzusage noch eine Implementierungsfreigabe, neue Schemas oder Reserven.
 | Zusaetzliche gefuehrte Service-UI / Mock-Aktor-Sequenz | R2-Kandidat bei konkretem Nutzen, #28; echte R1-Pruefungen bleiben Pflicht |
 | Vier gleichzeitig nutzbare Temperaturmesskanaele, flexible Bus-/ROM-Zuordnung mehrerer logisch unabhaengiger Kanaele auf einem 1-Wire-Bus | R2-Kandidat, [#163](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/163) (Owner 2026-12-12); R1 bleibt bei drei gleichzeitig genutzten Kanaelen (Schrankluft, Kuehlkoerper, Produkt) und bis zu vier registrierten, austauschbaren Produktfuehleridentitaeten; Rolle/Nutzen des vierten Kanals offen; keine Aenderung des R1-Samplers, keine Hardware-/Implementierungsfreigabe, bei Aktivierung gegen den aktuellen Stand planen |
 | Web-Favicon | Future bei Bedarf, #204; keine vorsorgliche LittleFS-/Branding-Infrastruktur |
+| Programmeditor: Qualifikationsband und -dauer am Display einstellbar (Pflichtfelder der Startbarkeit; derzeit nicht eingebbar) | R1-Folgearbeit, hohe Prioritaet, [#243](https://github.com/ManuEngineer/ESP32-Fermentationsschrank/issues/243) (Owner 2026-12-13); Interim nur im Trial-Image ueber die Konsole (`program new`) |
 
 Reale R1-Hardware-, Safety-, Commissioning-, Ressourcen- und Siebentagegates
 bleiben in ihren vorhandenen Vertraegen. Lizenz/Distribution #177 ist ein

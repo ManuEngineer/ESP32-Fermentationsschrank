@@ -294,12 +294,16 @@ FreshStartSnapshotProvenance FreshStartSnapshotProvenance::fromRuntimeLease(
         return {FreshStartSnapshotProvenanceStatus::InvalidSource,
                 std::nullopt};
     }
-    return {FreshStartSnapshotProvenanceStatus::Present, *candidate};
+    const auto mode = lease->serviceConfiguration().innerFanMode;
+    if (!innerFanModeWire(mode).has_value())
+        return {FreshStartSnapshotProvenanceStatus::InvalidSource,
+                std::nullopt};
+    return {FreshStartSnapshotProvenanceStatus::Present, *candidate, mode};
 }
 
 bool knownRunPersistenceSchema(std::uint32_t schemaVersion) {
     return schemaVersion == 1U || schemaVersion == 2U || schemaVersion == 3U ||
-           schemaVersion == 4U || schemaVersion == 5U ||
+           schemaVersion == 4U || schemaVersion == 5U || schemaVersion == 6U ||
            schemaVersion == kCurrentRunPersistenceSchema;
 }
 
@@ -338,6 +342,7 @@ bool validateRunPersistenceSnapshot(const RunPersistenceSnapshot& snapshot) {
                !snapshot.manual.has_value() &&
                !snapshot.processRunSnapshot.has_value() &&
                !snapshot.actuatorPlannerParametersSnapshot.has_value() &&
+               !snapshot.innerFanModeSnapshot.has_value() &&
                validRecoveryFieldsForSnapshot(snapshot) &&
                validateProcessRuntimeForCheckpoint(
                    snapshot.processState, nullptr,
@@ -357,6 +362,10 @@ bool validateRunPersistenceSnapshot(const RunPersistenceSnapshot& snapshot) {
         !validRecoveryFieldsForSnapshot(snapshot)) {
         return false;
     }
+    if (!innerFanModeWire(snapshot.innerFanModeSnapshot).has_value() ||
+        (snapshot.innerFanModeSnapshot.has_value() &&
+         !snapshot.actuatorPlannerParametersSnapshot.has_value()))
+        return false;
     if (snapshot.actuatorPlannerParametersSnapshot.has_value() &&
         classifyActuatorPlannerParameters(
             *snapshot.actuatorPlannerParametersSnapshot) !=
@@ -404,6 +413,8 @@ bool validateRunPersistenceSnapshot(const RunPersistenceSnapshot& snapshot) {
 bool validateRunPersistenceSnapshotForSchema(
     const RunPersistenceSnapshot& snapshot, std::uint32_t schemaVersion) {
     if (!knownRunPersistenceSchema(schemaVersion)) return false;
+    if (schemaVersion < 7U && snapshot.innerFanModeSnapshot.has_value())
+        return false;
     if (schemaVersion < 5U && snapshot.program.has_value() &&
         snapshot.program->sourceKind == ProgramSourceKind::ManualTimed) {
         return false;
@@ -427,6 +438,7 @@ void resetRunPersistenceSnapshotForMake(RunPersistenceSnapshot& destination) {
     destination.manual.reset();
     destination.processRunSnapshot.reset();
     destination.actuatorPlannerParametersSnapshot.reset();
+    destination.innerFanModeSnapshot.reset();
     destination.pendingRecoveryAnchor.reset();
     destination.recoveryBootAnchorMonotonicMillis.reset();
     destination.lastRecoveryEpisodeEvidence.reset();
@@ -496,6 +508,7 @@ bool makeRunPersistenceSnapshotInto(
         snapshot.processRunSnapshot = state.processRunSnapshot;
         snapshot.actuatorPlannerParametersSnapshot =
             state.actuatorPlannerParametersSnapshot;
+        snapshot.innerFanModeSnapshot = state.innerFanModeSnapshot;
         snapshot.pendingRecoveryAnchor = state.pendingRecoveryAnchor;
         snapshot.recoveryBootAnchorMonotonicMillis =
             state.recoveryBootAnchorMonotonicMillis;
@@ -513,6 +526,7 @@ bool makeRunPersistenceSnapshotInto(
         snapshot.processRunSnapshot = state.processRunSnapshot;
         snapshot.actuatorPlannerParametersSnapshot =
             state.actuatorPlannerParametersSnapshot;
+        snapshot.innerFanModeSnapshot = state.innerFanModeSnapshot;
         snapshot.pendingRecoveryAnchor = state.pendingRecoveryAnchor;
         snapshot.recoveryBootAnchorMonotonicMillis =
             state.recoveryBootAnchorMonotonicMillis;
@@ -552,6 +566,7 @@ bool restoreRunPersistenceSnapshotInto(const RunPersistenceSnapshot& snapshot,
     destination.sensorSelection.reset();
     destination.processRunSnapshot.reset();
     destination.actuatorPlannerParametersSnapshot.reset();
+    destination.innerFanModeSnapshot.reset();
     destination.pendingRecoveryAnchor.reset();
     destination.recoveryBootAnchorMonotonicMillis.reset();
     destination.lastRecoveryEpisodeEvidence.reset();
@@ -578,6 +593,7 @@ bool restoreRunPersistenceSnapshotInto(const RunPersistenceSnapshot& snapshot,
         destination.processRunSnapshot = snapshot.processRunSnapshot;
         destination.actuatorPlannerParametersSnapshot =
             snapshot.actuatorPlannerParametersSnapshot;
+        destination.innerFanModeSnapshot = snapshot.innerFanModeSnapshot;
         destination.pendingRecoveryAnchor = snapshot.pendingRecoveryAnchor;
         destination.recoveryBootAnchorMonotonicMillis =
             snapshot.recoveryBootAnchorMonotonicMillis;
@@ -606,6 +622,7 @@ bool restoreRunPersistenceSnapshotInto(const RunPersistenceSnapshot& snapshot,
         destination.processRunSnapshot = snapshot.processRunSnapshot;
         destination.actuatorPlannerParametersSnapshot =
             snapshot.actuatorPlannerParametersSnapshot;
+        destination.innerFanModeSnapshot = snapshot.innerFanModeSnapshot;
         destination.pendingRecoveryAnchor = snapshot.pendingRecoveryAnchor;
         destination.recoveryBootAnchorMonotonicMillis =
             snapshot.recoveryBootAnchorMonotonicMillis;

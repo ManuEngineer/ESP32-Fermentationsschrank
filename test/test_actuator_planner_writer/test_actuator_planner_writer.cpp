@@ -3,6 +3,8 @@
 #include <optional>
 
 #include "device_platform.hpp"
+#include "configuration_graph_store.hpp"
+#include "configuration_service.hpp"
 #include "fermentation_application.hpp"
 #include "fermentation_ui_commands.hpp"
 #include "mock_time_zone_resolver.hpp"
@@ -16,6 +18,19 @@ namespace fermentation {
 
 class FermentationApplicationTestAccess {
    public:
+    static bool seedFanMode(FermentationApplication& application,
+                            InnerFanDraftMode mode) {
+        auto& service = *application.configurationService_;
+        auto build = service.beginPreview();
+        if (!build.lease.valid()) return false;
+        build.lease.serviceConfiguration().innerFanMode = mode;
+        const auto installed = service.installPreview(
+            std::move(build.lease), decodeChangeOrigin(2U),
+            decodeChangeOperation(1U));
+        return installed.preview.has_value() &&
+               service.confirmPreview(installed.preview->handle).status ==
+                   ConfigurationCommitStatus::Activated;
+    }
     static FermentationApplicationRequestResult prepareStartManualTimedBody(
         FermentationApplication& application,
         const FermentationUiCommandContext& context,
@@ -181,6 +196,77 @@ void test_clear_returns_to_absent_with_an_advanced_revision() {
     TEST_ASSERT_TRUE(snapshot->revision != start);
 }
 
+void test_clear_also_removes_fan_mode_in_schema_four_and_persists() {
+    Fixture fixture;
+    assertActivated(fixture.apply(validParameters()));
+    TEST_ASSERT_TRUE(FermentationApplicationTestAccess::seedFanMode(
+        fixture.application, InnerFanDraftMode::AlwaysOff));
+    ConfigurationGraphStore graph(fixture.store, fixture.timeZoneResolver);
+    const auto before =
+        graph.loadCanonicalGraph(device_platform::StorageEpoch{1U});
+    TEST_ASSERT_TRUE(before.graph.has_value());
+    TEST_ASSERT_EQUAL_UINT32(
+        4U, before.graph->active.manifest.serviceConfiguration.schemaVersion);
+    TEST_ASSERT_TRUE(before.graph->active.serviceConfiguration->innerFanMode ==
+                     InnerFanDraftMode::AlwaysOff);
+    const auto oldRevision = fixture.revision();
+    auto updated = validParameters(4'000U);
+    assertActivated(fixture.apply(updated));
+    const auto changed =
+        graph.loadCanonicalGraph(device_platform::StorageEpoch{1U});
+    TEST_ASSERT_TRUE(changed.graph.has_value());
+    TEST_ASSERT_TRUE(changed.graph->active.serviceConfiguration->innerFanMode ==
+                     InnerFanDraftMode::AlwaysOff);
+    const auto stale = fixture.application.applyActuatorPlannerParameters(
+        std::nullopt, oldRevision);
+    TEST_ASSERT_TRUE(stale.preview == ConfigurationPreviewStatus::StateChanged);
+    assertActivated(fixture.apply(std::nullopt));
+    const auto after =
+        graph.loadCanonicalGraph(device_platform::StorageEpoch{1U});
+    TEST_ASSERT_TRUE(after.graph.has_value());
+    TEST_ASSERT_EQUAL_UINT32(
+        4U, after.graph->active.manifest.serviceConfiguration.schemaVersion);
+    TEST_ASSERT_FALSE(after.graph->active.serviceConfiguration
+                          ->actuatorPlannerParameters.has_value());
+    TEST_ASSERT_FALSE(
+        after.graph->active.serviceConfiguration->innerFanMode.has_value());
+    device_platform::DevicePlatform restartedPlatform;
+    device_platform::VirtualTimeSource restartedClock;
+    FermentationApplication restarted;
+    TEST_ASSERT_TRUE(restartedPlatform.begin({true}));
+    restartedClock.setUnixTimeSeconds(1'700'000'000LL);
+    TEST_ASSERT_TRUE(restarted.begin(restartedPlatform, fixture.store,
+                                     fixture.timeZoneResolver, restartedClock));
+    TEST_ASSERT_FALSE(
+        restarted.actuatorPlannerParameters()->parameters.has_value());
+    const auto readback =
+        graph.loadCanonicalGraph(device_platform::StorageEpoch{1U});
+    TEST_ASSERT_TRUE(readback.graph.has_value());
+    TEST_ASSERT_FALSE(
+        readback.graph->active.serviceConfiguration->innerFanMode.has_value());
+}
+
+void test_clear_with_fan_mode_remains_blocked_during_run() {
+    Fixture fixture;
+    assertActivated(fixture.apply(validParameters()));
+    TEST_ASSERT_TRUE(FermentationApplicationTestAccess::seedFanMode(
+        fixture.application, InnerFanDraftMode::Automatic));
+    fixture.startRun();
+    const auto before = fixture.revision();
+    const auto result = fixture.apply(std::nullopt);
+    TEST_ASSERT_TRUE(result.preview == ConfigurationPreviewStatus::NotAllowed);
+    TEST_ASSERT_TRUE(fixture.revision() == before);
+    ConfigurationGraphStore graph(fixture.store, fixture.timeZoneResolver);
+    const auto loaded =
+        graph.loadCanonicalGraph(device_platform::StorageEpoch{1U});
+    TEST_ASSERT_TRUE(loaded.graph.has_value());
+    TEST_ASSERT_TRUE(loaded.graph->active.serviceConfiguration->innerFanMode ==
+                     InnerFanDraftMode::Automatic);
+    TEST_ASSERT_TRUE(
+        *loaded.graph->active.serviceConfiguration->actuatorPlannerParameters ==
+        validParameters());
+}
+
 void test_changes_are_refused_while_a_run_is_active() {
     Fixture fixture;
     fixture.startRun();
@@ -281,6 +367,8 @@ int main(int, char**) {
         test_invalid_and_unconfigured_parameters_are_refused_without_a_slot);
     RUN_TEST(test_missing_and_stale_revisions_are_rejected);
     RUN_TEST(test_clear_returns_to_absent_with_an_advanced_revision);
+    RUN_TEST(test_clear_also_removes_fan_mode_in_schema_four_and_persists);
+    RUN_TEST(test_clear_with_fan_mode_remains_blocked_during_run);
     RUN_TEST(test_changes_are_refused_while_a_run_is_active);
     RUN_TEST(test_not_started_application_refuses_and_has_no_snapshot);
     RUN_TEST(test_parameters_persist_across_a_restart_and_clear_persists_too);

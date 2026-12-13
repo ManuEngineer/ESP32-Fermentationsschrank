@@ -152,7 +152,7 @@ Laufschnappschuss aus Zieltemperatur, Dauer, Vorheizen, Produktwartezeit,
 Zielqualifikation und Abschlussverhalten; seine Source-Revision ist absent.
 
 Die aktuelle Schema-5-Semantik wird nicht in Schema 4 hineingepresst. Neue
-Writes verwenden inzwischen Schema 6. Die bestehenden Schema-1-bis-5-Records bleiben
+Writes verwenden inzwischen Schema 7. Die bestehenden Schema-1-bis-5-Records bleiben
 lesbar und werden als gespeicherte ProgramRun-Quellen mit ihrer echten
 historischen Revision interpretiert. Ein unbekanntes neueres Schema bleibt
 fail-closed. Es gibt keine Migration alter Records nur fuer diesen Fachfall.
@@ -169,8 +169,30 @@ Service-Konfiguration ergaenzen. `NoActiveRun` traegt nie einen Snapshot.
 Current und Fallback mit derselben Run-Identitaet muessen denselben Snapshot
 byte-identisch tragen, auch wenn ihre `runRevision` verschieden ist. Ein
 anderer, aelterer Run traegt seinen eigenen Snapshot. Neue Writes verwenden
-Schema 6; Schema 1 bis 5 bleiben lesbar und aktive Altlaeufe bleiben bei
+Schema 7; Schema 1 bis 6 bleiben lesbar und aktive Altlaeufe bleiben bei
 fehlendem Block actor-free.
+
+### Schema 7: Innenlueftermodus im Run-Snapshot
+
+Bei `ProgramRun` und `ManualRun` folgt auf den optionalen Plannerblock genau
+ein Modusbyte: `0` absent/Legacy, `1` AlwaysOn, `2` AlwaysOff, `3` Automatic.
+Ein anderer Wert oder ein vorhandener Modus ohne gueltigen Plannerblock ist
+ungueltig. Die Auto-Nachlaufdauer bleibt das bestehende
+`innerFanPostRunMillis` im Plannerblock; es gibt keinen zweiten gespeicherten
+Dauerwert. Fresh Start bindet Modus und Plannerdaten aus derselben Runtime-Lease.
+Fuer dieselbe Run-Identitaet muessen Current und Fallback sowohl Plannerblock
+als auch Modus uebereinstimmend tragen. Spaetere Serviceaenderungen ersetzen
+weder aktive noch wiederhergestellte Snapshots.
+
+`NoActiveRun` traegt weder Plannerblock noch Modusbyte und darf keine der beiden
+Angaben im Modell enthalten. Schema 1–6 bleiben lesbar; der nicht vorhandene
+Modus bleibt absent, bestehende Plannerdaten und deren Dauer bleiben erhalten.
+Ein unbekanntes neueres Schema bleibt fail-closed; aeltere Firmware darf Schema
+7 nicht als gueltigen aelteren Datensatz interpretieren. Ein nicht vorhandener
+oder ungueltiger Plannerblock wird nicht aus der aktuellen Servicekonfiguration
+ergänzt. Der Modus selbst veraendert keine Luefteransteuerung oder
+Aktorsicherheitsfreigabe. Die Payloadgrenze bleibt 8.192 Byte, das bestehende
+Checkpoint-Recordlimit 8.240 Byte und das Head-Recordlimit 256 Byte.
 
 Nach dem Decode wird derselbe bestehende ProgramRun-/Timed-
 Recoveryvertrag verwendet. `PREHEATING`, `WAITING_FOR_PRODUCT`,

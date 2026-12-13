@@ -103,7 +103,7 @@ void Harness::start() noexcept {
     ESP_LOGI(kTag,
              "R1_TRIAL_READY commands=\"trial status|planner show|planner "
              "set <10 values>|planner clear|thermal show|thermal set <12 "
-             "values>|thermal clear\"");
+             "values>|thermal clear|program new <8 values>\"");
 }
 
 void Harness::showPlanner() noexcept {
@@ -231,6 +231,28 @@ void Harness::processLine() noexcept {
             logResult("thermal_set",
                       result == ThermalSafetyConfigureResult::Accepted,
                       static_cast<int>(result), 0);
+            return;
+        }
+        case R1TrialCommandKind::ProgramNew: {
+            const auto candidate = makeR1TrialProgramCandidate(command.program);
+            if (!candidate.has_value()) {
+                logResult("program_new", false, -1, -1);
+                return;
+            }
+            const auto snapshot = application_.uiSnapshot();
+            FermentationUiProgramEditRequest request;
+            request.operation = FermentationUiProgramEditOperation::New;
+            request.candidate = *candidate;
+            request.name = "Joghurt Test";
+            request.confirmed = true;
+            const auto result = application_.applyProgramEdit(
+                request, snapshot.revisions.expectedProgramCatalogRevision,
+                snapshot.revisions.expectedUserConfigurationRevision);
+            const bool pass =
+                result.commit == ConfigurationCommitStatus::Activated ||
+                result.commit == ConfigurationCommitStatus::NoChange;
+            logResult("program_new", pass, static_cast<int>(result.preview),
+                      static_cast<int>(result.commit));
             return;
         }
         case R1TrialCommandKind::PlannerSet:

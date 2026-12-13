@@ -676,7 +676,9 @@ void test_load_empty_then_commit_and_restore_run_projection() {
         static_cast<int>(loaded.status));
     RunCommandState state;
     state.processState.state = ProcessState::Standby;
-    const auto decision = startDecision(state, 42U);
+    auto program = runnableProgram();
+    program.program.fermentationStages.front().targetTemperatureCelsius = 75.0;
+    const auto decision = startDecision(state, 42U, 100U, program);
     TEST_ASSERT_TRUE(decision.proposed());
     const auto result = coordinator.persistCommand(state, decision,
                                                    trustedCheckpointTime(100U));
@@ -696,6 +698,16 @@ void test_load_empty_then_commit_and_restore_run_projection() {
     TEST_ASSERT_TRUE(runtime.has_value());
     TEST_ASSERT_EQUAL_STRING("persisted-run", runtime->activeRunId.c_str());
     TEST_ASSERT_TRUE(runtime->activeProgramRun.has_value());
+    const auto* source =
+        storedProgram(runtime->activeProgramRun->snapshot().source);
+    TEST_ASSERT_NOT_NULL(source);
+    const auto target =
+        source->program.fermentationStages.front().targetTemperatureCelsius;
+    TEST_ASSERT_TRUE(target.has_value());
+    TEST_ASSERT_EQUAL_DOUBLE(75.0, *target);
+    TEST_ASSERT_EQUAL_DOUBLE(
+        75.0,
+        runtime->activeProgramRun->effectiveValues().targetTemperatureCelsius);
     // #21, 6.12: die persistierte Auswahl (sensorSelection) wird
     // uebernommen, der RAM-only-Laufzeitzustand (sensorSelectionRuntime)
     // dagegen fail-closed neu gesetzt - kein Wireformat traegt ihn, und
@@ -10657,18 +10669,18 @@ void test_issue192_handoff_target_bytes_are_stable() {
     // Golden bytes of the empty-run handoff target for epoch 61; the wire
     // format must not change when the target construction is refactored.
     const std::string expectedSlot0 =
-        "445052460001000700000006000000000000003d00000000000000010000003f"
-        "006dc6cae4030100000000000000000005000000000000030000000000000000"
+        "445052460001000700000007000000000000003d00000000000000010000003f"
+        "0066471665030100000000000000000005000000000000030000000000000000"
         "0000000000000000000000000001000000000200020002000000000000000100"
         "00000000";
     const std::string expectedSlot1 =
-        "445052460001000700000006000000000000003d00000000000000020000003f"
-        "00c9b84821030100000000000000000005000000000000030000000000000000"
+        "445052460001000700000007000000000000003d00000000000000020000003f"
+        "00c23994a0030100000000000000000005000000000000030000000000000000"
         "0000000000000000000000000001000000000200020002000000000000000100"
         "00000000";
     const std::string expectedHead =
-        "445052460001000800000006000000000000003d000000000000000100000029"
-        "00bb73bcee020000000006000000000000003d00000000000000010000003fb6"
+        "445052460001000800000007000000000000003d000000000000000100000029"
+        "007eb002a7020000000007000000000000003d00000000000000010000003fb6"
         "1442210300010000000000000000";
     TEST_ASSERT_EQUAL_STRING(expectedSlot0.c_str(),
                              toHexForTest(slot0.value).c_str());

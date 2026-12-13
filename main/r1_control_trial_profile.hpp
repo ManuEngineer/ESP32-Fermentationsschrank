@@ -42,8 +42,8 @@ inline ControlChainParameters trialControlChainParameters() {
     parameters.pi.maximumIntegrationStepMillis = 10'000U;
     parameters.pi.airLimitLowerBlockCelsius = 5.0;
     parameters.pi.airLimitLowerReduceStartCelsius = 8.0;
-    parameters.pi.airLimitUpperReduceStartCelsius = 38.0;
-    parameters.pi.airLimitUpperBlockCelsius = 42.0;
+    parameters.pi.airLimitUpperReduceStartCelsius = 72.0;
+    parameters.pi.airLimitUpperBlockCelsius = 75.0;
     parameters.policy = {IntegratorTransitionAction::Reset,
                          IntegratorTransitionAction::Reset,
                          IntegratorTransitionAction::Reset, 0.2};
@@ -60,8 +60,8 @@ inline ControlSensorQualityConfigs trialSensorQualityConfigs() {
             .config;
     };
     ControlSensorQualityConfigs configs;
-    configs.air = create(-20.0, 60.0);
-    configs.product = create(-20.0, 60.0);
+    configs.air = create(-20.0, 85.0);
+    configs.product = create(-20.0, 85.0);
     configs.cooling = create(-20.0, 100.0);
     return configs;
 }

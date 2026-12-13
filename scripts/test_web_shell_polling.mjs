@@ -765,7 +765,8 @@ for(const language of ['de','en','es'])test('C5 uncertain settings outcome locks
 test('C5 rendered input constraints block invalid overrides',async()=>{
  const h=await fixture();await h.finish(snapshot('standby'));
  h.run("pf.x.value='';pf.x.onchange()");assert.equal(h.run('ps.disabled'),true);
- h.run("pf.x.value='46';pf.x.onchange()");assert.equal(h.run('ps.disabled'),true);
+ h.run("pf.x.value='75.1';pf.x.onchange()");assert.equal(h.run('ps.disabled'),true);
+ h.run("pf.x.value='75';pf.x.onchange()");assert.equal(h.run('ps.disabled'),false);
  h.run("pf.x.value='43';pf.c.value='cool-hold-duration';pf.c.onchange()");assert.equal(h.run('ps.disabled'),true);
  h.run("pf.k.value='5';pf.l.value='90';pf.l.onchange()");assert.equal(h.run('ps.disabled'),false);
  h.run('ps.onclick();ps.onclick()');const intent=JSON.parse(h.posts[0].options.body).i;

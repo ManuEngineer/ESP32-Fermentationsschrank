@@ -117,6 +117,50 @@ void test_thermal_set_parses_all_twelve_fields() {
     TEST_ASSERT_TRUE(validateThermalSafetyLimits(l));
 }
 
+void test_program_new_parses_eight_values_and_builds_a_runnable_candidate() {
+    const auto command =
+        parseR1TrialCommand("program new 43 300 0.5 10 180 30 60 8");
+    TEST_ASSERT_TRUE(command.kind == R1TrialCommandKind::ProgramNew);
+    TEST_ASSERT_EQUAL_DOUBLE(43.0, command.program.targetCelsius);
+    TEST_ASSERT_EQUAL_UINT32(300U, command.program.durationMinutes);
+    TEST_ASSERT_EQUAL_DOUBLE(0.5, command.program.qualificationBandCelsius);
+    TEST_ASSERT_EQUAL_UINT32(60U, command.program.productWaitMinutes);
+    const auto candidate = makeR1TrialProgramCandidate(command.program);
+    TEST_ASSERT_TRUE(candidate.has_value());
+    TEST_ASSERT_TRUE(
+        validateProgram(*candidate, ValidationPurpose::Runnable).valid());
+    TEST_ASSERT_TRUE(candidate->program.preheat);
+    // Preheat off: no product wait may be present.
+    const auto off =
+        parseR1TrialCommand("program new 43 300 0.5 10 180 30 0 8");
+    TEST_ASSERT_TRUE(off.kind == R1TrialCommandKind::ProgramNew);
+    const auto offCandidate = makeR1TrialProgramCandidate(off.program);
+    TEST_ASSERT_TRUE(offCandidate.has_value());
+    TEST_ASSERT_FALSE(offCandidate->program.preheat);
+    TEST_ASSERT_FALSE(
+        offCandidate->program.maximumProductWaitMinutes.has_value());
+}
+
+void test_program_new_rejects_malformed_and_out_of_model_values() {
+    TEST_ASSERT_TRUE(parseR1TrialCommand("program new 43 300").kind ==
+                     R1TrialCommandKind::Rejected);
+    TEST_ASSERT_TRUE(
+        parseR1TrialCommand("program new 43 x 0.5 10 180 30 60 8").kind ==
+        R1TrialCommandKind::Rejected);
+    TEST_ASSERT_TRUE(
+        parseR1TrialCommand("program new 43 300 0.5 10 180 30 60 8 9").kind ==
+        R1TrialCommandKind::Rejected);
+    // Parses, but the model refuses it (target above the model maximum).
+    const auto high =
+        parseR1TrialCommand("program new 90 300 0.5 10 180 30 60 8");
+    TEST_ASSERT_TRUE(high.kind == R1TrialCommandKind::ProgramNew);
+    TEST_ASSERT_FALSE(makeR1TrialProgramCandidate(high.program).has_value());
+    // Band outside the model range.
+    const auto band =
+        parseR1TrialCommand("program new 43 300 5 10 180 30 60 8");
+    TEST_ASSERT_FALSE(makeR1TrialProgramCandidate(band.program).has_value());
+}
+
 void test_thermal_set_rejects_malformed_numbers() {
     for (const char* bad :
          {"thermal set -10 0 40 50 -20 -10 60 70 6 60000 5000",
@@ -742,6 +786,9 @@ int main(int, char**) {
     RUN_TEST(test_planner_set_rejects_malformed_numbers);
     RUN_TEST(test_thermal_set_parses_all_twelve_fields);
     RUN_TEST(test_thermal_set_rejects_malformed_numbers);
+    RUN_TEST(
+        test_program_new_parses_eight_values_and_builds_a_runnable_candidate);
+    RUN_TEST(test_program_new_rejects_malformed_and_out_of_model_values);
     RUN_TEST(test_t32_chain_lines_without_observation_are_none);
     RUN_TEST(test_t32_chain_lines_content_counts_and_age);
     RUN_TEST(

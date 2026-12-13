@@ -588,6 +588,70 @@ void test_names_are_stable() {
         thermalSafetyReasonName(ThermalSafetyReason::TrendObservationPending));
 }
 
+// Measured cadence model (PR #242 integration evidence, UART logs of the real
+// cabinet): sensor sample period 2000 ms, timestamp jitter up to about 220 ms
+// (standard deviation 25 ms), DS18B20 quantisation 0.0625 K with +-1 LSB
+// noise at constant temperature, main-loop stall up to 3978 ms observed (local
+// PIN verification in Standby). All numbers here are TEST fixtures built from
+// those statistics, not protection values.
+void test_measured_cadence_noise_and_stalls_never_trip_and_recover() {
+    ThermalSafetyLimits limits = testLimits();
+    limits.coolingMaxRiseCelsiusPerMinute = 1.0;  // tight on purpose
+    ThermalSafetySupervisor supervisor;
+    TEST_ASSERT_TRUE(supervisor.configure(limits) ==
+                     ThermalSafetyConfigureResult::Accepted);
+    const std::int64_t jitter[] = {0, 25, -25, 220, -60, 10, -150, 40};
+    const double noise[] = {0.0,    0.0625, 0.0, -0.0625,
+                            0.0625, 0.0,    0.0, -0.0625};
+    std::uint64_t sampleIndex = 0U;
+    std::uint64_t okAt = 0U;
+    bool ok = false;
+    for (std::uint64_t now = 10'000U; now < 910'000U; now += 1'000U) {
+        // Newest sample: nominal 2 s grid plus measured jitter.
+        const std::uint64_t nominal =
+            10'000U + (now - 10'000U) / 2'000U * 2'000U;
+        sampleIndex = (now - 10'000U) / 2'000U;
+        const auto j = jitter[sampleIndex % 8U];
+        const std::uint64_t stamp =
+            static_cast<std::uint64_t>(static_cast<std::int64_t>(nominal) + j);
+        const double n = noise[sampleIndex % 8U];
+        const auto result = supervisor.evaluate(
+            samples(stamp <= now ? stamp : nominal, 22.0 + n, 21.75 + n), now);
+        TEST_ASSERT_TRUE(result.status != ThermalSafetyStatus::Tripped);
+        if (result.status == ThermalSafetyStatus::Ok && !ok) {
+            ok = true;
+            okAt = now;
+        }
+        if (ok) TEST_ASSERT_TRUE(result.status == ThermalSafetyStatus::Ok);
+    }
+    TEST_ASSERT_TRUE(ok);
+    TEST_ASSERT_TRUE(okAt - 10'000U <= 40'000U);
+}
+
+void test_main_loop_stalls_degrade_to_blocked_never_to_a_false_ok_or_trip() {
+    ThermalSafetySupervisor supervisor;
+    TEST_ASSERT_TRUE(supervisor.configure(testLimits()) ==
+                     ThermalSafetyConfigureResult::Accepted);
+    std::uint64_t now = primeToOk(supervisor, 10'000U);
+    // Observed worst stall 3978 ms (below the 5 s sample-age limit of the
+    // fixture): the next evaluation with a fresh sample is judged normally.
+    now += 3'978U;
+    auto result = supervisor.evaluate(samples(now, 25.0, 30.0), now);
+    TEST_ASSERT_TRUE(result.status != ThermalSafetyStatus::Tripped);
+    // A longer stall (above the fixture sample-age limit) must not yield Ok
+    // from stale history and must not trip on steady readings; it recovers.
+    now += 12'000U;
+    result = supervisor.evaluate(samples(now, 25.0, 30.0), now);
+    TEST_ASSERT_TRUE(result.status == ThermalSafetyStatus::Blocked);
+    TEST_ASSERT_TRUE(result.status != ThermalSafetyStatus::Tripped);
+    for (int i = 0; i < 40; ++i) {
+        now += 2'000U;
+        result = supervisor.evaluate(samples(now, 25.0, 30.0), now);
+        TEST_ASSERT_TRUE(result.status != ThermalSafetyStatus::Tripped);
+    }
+    TEST_ASSERT_TRUE(result.status == ThermalSafetyStatus::Ok);
+}
+
 }  // namespace
 
 void setUp() {}
@@ -619,6 +683,9 @@ int main(int, char**) {
     RUN_TEST(test_evaluation_is_idempotent_for_identical_input);
     RUN_TEST(test_latch_refuses_configuration_and_survives_clearing);
     RUN_TEST(test_clearing_the_configuration_returns_to_unconfigured);
+    RUN_TEST(test_measured_cadence_noise_and_stalls_never_trip_and_recover);
+    RUN_TEST(
+        test_main_loop_stalls_degrade_to_blocked_never_to_a_false_ok_or_trip);
     RUN_TEST(test_names_are_stable);
     return UNITY_END();
 }

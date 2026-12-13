@@ -293,6 +293,8 @@ ConfigurationScanStatus validateServiceReferenceSemantically(
             // Service schema 1 is the pre-planner record: its payload is
             // exactly empty.  Do not reinterpret it with the V2 absent tag.
             if (expected->actuatorPlannerParameters.has_value() ||
+                expected->innerFanMode.has_value() ||
+                expected->sensorCommissioning.has_value() ||
                 !loaded.record->envelope.payload.empty()) {
                 return ConfigurationScanStatus::
                     ConfigurationGraphReferenceFailure;
@@ -303,6 +305,16 @@ ConfigurationScanStatus validateServiceReferenceSemantically(
             // Schema 2 (vor dem Sensorabschnitt): kanonischer Vergleich ohne
             // Sensorabschnitt; ein Sensordatensatz ist hier nicht darstellbar.
             if (encodeServiceConfigurationPayloadSchema2(*expected,
+                                                         canonical) !=
+                    ConfigurationCodecStatus::Success ||
+                canonical != loaded.record->envelope.payload) {
+                return ConfigurationScanStatus::
+                    ConfigurationGraphReferenceFailure;
+            }
+        } else if (referenceSchema ==
+                   static_cast<std::uint32_t>(
+                       ServiceConfigurationSchema::Version3)) {
+            if (encodeServiceConfigurationPayloadSchema3(*expected,
                                                          canonical) !=
                     ConfigurationCodecStatus::Success ||
                 canonical != loaded.record->envelope.payload) {
@@ -1902,7 +1914,14 @@ InitialConfigurationPrepareResult ConfigurationGraphStore::prepareInitialGraph(
             store_, *mutationLease, serviceStateRevision, recoveryGeneration);
     auto user = std::make_shared<const UserConfiguration>(
         UserConfiguration{"de", "Europe/Zurich", "Fermentationsschrank"});
+#if defined(APP_PROFILE_NATIVE)
+    // Test-only seam at the existing producer. No fixture is compiled into a
+    // device build.
+    auto service = std::make_shared<const ServiceConfiguration>(
+        initialServiceFixture_.value_or(ServiceConfiguration{}));
+#else
     auto service = std::make_shared<const ServiceConfiguration>();
+#endif
     auto catalog =
         std::make_shared<const ProgramCatalog>(makeFactoryProgramCatalog());
     if (validateUserConfiguration(*user, timeZoneResolver_).status !=
