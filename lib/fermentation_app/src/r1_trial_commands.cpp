@@ -5,6 +5,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <utility>
+
+#include "standard_program_catalog.hpp"
 
 namespace fermentation {
 
@@ -146,7 +149,64 @@ R1TrialCommand parseR1TrialCommand(std::string_view line) {
         }
         return command;
     }
+    if (is(t[0], "program")) {
+        if (tokens.count == 10U && is(t[1], "new")) {
+            auto& v = command.program;
+            std::uint64_t duration = 0U;
+            std::uint64_t qualification = 0U;
+            std::uint64_t reach = 0U;
+            std::uint64_t fallback = 0U;
+            std::uint64_t wait = 0U;
+            if (parseDouble(t[2], v.targetCelsius) &&
+                parseUnsigned(t[3], duration) &&
+                parseDouble(t[4], v.qualificationBandCelsius) &&
+                parseUnsigned(t[5], qualification) &&
+                parseUnsigned(t[6], reach) && parseUnsigned(t[7], fallback) &&
+                parseUnsigned(t[8], wait) &&
+                parseDouble(t[9], v.coolingTargetCelsius) &&
+                duration <= 0xFFFFFFFFULL && qualification <= 0xFFFFFFFFULL &&
+                reach <= 0xFFFFFFFFULL && fallback <= 0xFFFFFFFFULL &&
+                wait <= 0xFFFFFFFFULL) {
+                v.durationMinutes = static_cast<std::uint32_t>(duration);
+                v.qualificationMinutes =
+                    static_cast<std::uint32_t>(qualification);
+                v.maximumTargetReachMinutes = static_cast<std::uint32_t>(reach);
+                v.fallbackDelaySeconds = static_cast<std::uint32_t>(fallback);
+                v.productWaitMinutes = static_cast<std::uint32_t>(wait);
+                command.kind = R1TrialCommandKind::ProgramNew;
+            } else {
+                command.program = R1TrialProgramValues{};
+            }
+        }
+        return command;
+    }
     return command;
+}
+
+std::optional<ProgramDocument> makeR1TrialProgramCandidate(
+    const R1TrialProgramValues& values) {
+    auto document = FactoryProgramCatalog::find("yogurt-mild");
+    if (!document.has_value()) return std::nullopt;
+    auto& program = document->program;
+    program.fermentationStages.front().targetTemperatureCelsius =
+        values.targetCelsius;
+    program.fermentationStages.front().durationMinutes = values.durationMinutes;
+    program.targetQualification.bandCelsius = values.qualificationBandCelsius;
+    program.targetQualification.durationMinutes = values.qualificationMinutes;
+    program.maximumTargetReachMinutes = values.maximumTargetReachMinutes;
+    program.productSensorFailure.fallbackDelaySeconds =
+        values.fallbackDelaySeconds;
+    program.preheat = values.productWaitMinutes > 0U;
+    if (program.preheat) {
+        program.maximumProductWaitMinutes = values.productWaitMinutes;
+    } else {
+        program.maximumProductWaitMinutes.reset();
+    }
+    program.completion.coolingTargetCelsius = values.coolingTargetCelsius;
+    if (!validateProgram(*document, ValidationPurpose::Runnable).valid()) {
+        return std::nullopt;
+    }
+    return document;
 }
 
 }  // namespace fermentation
