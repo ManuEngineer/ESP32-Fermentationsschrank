@@ -1614,7 +1614,11 @@ RepresentativeScreen makeRepresentativeScreen(
     } else {
         if (!screen.workspace.programList.empty()) {
             // Window over the list: row r shows entry currentIndex + r.
-            const auto first = screen.workspace.pager.currentIndex;
+            // Defence in depth: the workspace clamps the pager; a stale index
+            // must still never read behind the end of the list.
+            const auto first =
+                std::min<std::size_t>(screen.workspace.pager.currentIndex,
+                                      screen.workspace.programList.size() - 1U);
             const auto rowCount = std::min<std::size_t>(
                 screen.workspace.programList.size() - first,
                 kFermentationUiListVisibleRows);

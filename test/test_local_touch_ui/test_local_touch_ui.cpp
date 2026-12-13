@@ -2734,6 +2734,32 @@ struct EditorFixture {
     }
 };
 
+// Crash on the device (LoadProhibited in the program-list renderer): the
+// pager index stayed behind the end of a program list that became shorter
+// (a program was removed or the list was left and re-entered with a smaller
+// catalog). The list window reads `programList[currentIndex + row]`.
+void test_program_list_pager_never_points_behind_a_shorter_list() {
+    const auto snapshot =
+        snapshotFor(ProcessState::Standby, FermentationHomeMode::Standby);
+    const auto longCatalog = catalogWithPrograms(4U);
+    const auto shortCatalog = catalogWithPrograms(1U);
+    FermentationTouchWorkspace workspace;
+    workspace.setPage(FermentationUiPage::ProgramList);
+    const auto longList = workspace.view(snapshot, &longCatalog);
+    TEST_ASSERT_TRUE(longList.programList.size() >= 6U);
+    while (workspace.view(snapshot, &longCatalog).pager.currentIndex + 1U <
+           longList.programList.size()) {
+        TEST_ASSERT_TRUE(
+            workspace.press(snapshot, bottom(2), &longCatalog).navigated);
+    }
+    const auto shortList = workspace.view(snapshot, &shortCatalog);
+    TEST_ASSERT_FALSE(shortList.programList.empty());
+    TEST_ASSERT_TRUE(shortList.programList.size() <
+                     longList.programList.size());
+    TEST_ASSERT_TRUE(shortList.pager.currentIndex <
+                     shortList.programList.size());
+}
+
 void test_program_editor_lists_the_local_fields_in_a_fixed_order() {
     EditorFixture fixture;
     auto edit = *fixture.view().programEdit;
@@ -3344,6 +3370,7 @@ int main(int, char**) {
     RUN_TEST(test_device_name_editor_commits_through_the_owner_command);
     RUN_TEST(test_keyboard_follows_the_owning_text_rules_and_byte_limit);
     RUN_TEST(test_keyboard_backspace_keeps_a_multibyte_name_valid_utf8);
+    RUN_TEST(test_program_list_pager_never_points_behind_a_shorter_list);
     RUN_TEST(test_program_editor_lists_the_local_fields_in_a_fixed_order);
     RUN_TEST(
         test_program_editor_cycles_drop_values_the_setting_makes_unexpected);

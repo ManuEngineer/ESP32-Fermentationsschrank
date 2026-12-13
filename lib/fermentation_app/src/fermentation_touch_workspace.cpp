@@ -18,6 +18,22 @@ namespace fermentation {
 
 namespace {
 
+// A page whose pager index is carried over from another page (for example a
+// field index of the program editor) must never address an item behind the
+// end of the list the page shows: the list window and the touch rows read
+// `items[currentIndex + row]`.
+void clampPagerToItems(FermentationUiWorkspaceView& view) noexcept {
+    // Only the program list owns `programList` and sets `itemCount` from it;
+    // other pages (manual values, editors) use the index without an item count.
+    if (view.page != FermentationUiPage::ProgramList) return;
+    const auto count = view.pager.itemCount;
+    if (count == 0U) {
+        view.pager.currentIndex = 0U;
+    } else if (view.pager.currentIndex >= count) {
+        view.pager.currentIndex = count - 1U;
+    }
+}
+
 // The canonical decision-required message, exactly as the Application-owned
 // projection defines it for the Waiting home mode (fermentation_ui_projector):
 // an earlier active, unresolved message of another kind must not be taken for
@@ -2089,6 +2105,7 @@ FermentationUiWorkspaceView FermentationTouchWorkspace::view(
     const ProgramCatalog* catalog) const {
     FermentationUiWorkspaceView result;
     makePageView(snapshot, catalog, result);
+    clampPagerToItems(result);
     return result;
 }
 
@@ -2096,6 +2113,7 @@ void FermentationTouchWorkspace::viewInto(
     const FermentationUiSnapshot& snapshot, const ProgramCatalog* catalog,
     FermentationUiWorkspaceView& result) const {
     makePageView(snapshot, catalog, result);
+    clampPagerToItems(result);
 }
 
 void FermentationTouchWorkspace::setManualHoldingValues(
