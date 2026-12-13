@@ -92,6 +92,13 @@ void test_documented_boundaries_are_accepted() {
 }
 
 void test_values_outside_documented_boundaries_are_rejected() {
+    auto aboveMaximum = makeRunnableProgram();
+    aboveMaximum.program.fermentationStages.front().targetTemperatureCelsius =
+        program_limits::kMaximumFermentationTemperatureCelsius + 0.1;
+    TEST_ASSERT_TRUE(containsError(validateProgram(aboveMaximum),
+                                   ValidationErrorCode::ValueOutOfRange,
+                                   "defaults.fermentation_temperature_c"));
+
     static_assert(program_limits::kMinimumFermentationDurationMinutes > 0U);
     static_assert(program_limits::kMinimumQualificationDurationMinutes > 0U);
     static_assert(program_limits::kMinimumTargetReachMinutes > 0U);

@@ -445,7 +445,12 @@ void test_yogurt_draft_is_not_blocked_by_the_widened_trial_air_limit() {
     TEST_ASSERT_TRUE(43.0 < trial.pi.airLimitUpperReduceStartCelsius);
     TemperatureController controller(trial.pi, trial.policy);
     const auto free = controller.evaluate(productInput(100U, 43.0, 35.0, 43.0));
-    TEST_ASSERT_TRUE(free.reason != TemperatureControlReason::AirLimitBlocked);
+    TEST_ASSERT_TRUE(free.status == TemperatureControlStatus::Demand);
+    TEST_ASSERT_TRUE(free.airLimitState == AirLimitState::Unrestricted);
+    TEST_ASSERT_TRUE(free.controlRequest.has_value());
+    TEST_ASSERT_TRUE(free.controlRequest->timeQuote > 0.0);
+    TEST_ASSERT_TRUE(free.controlRequest->direction ==
+                     AbstractControlDirection::Heating);
     const auto blocked = controller.evaluate(
         productInput(200U, 43.0, 35.0, trial.pi.airLimitUpperBlockCelsius));
     TEST_ASSERT_TRUE(blocked.reason ==

@@ -185,18 +185,29 @@ Der feste Schrankluftfuehler besitzt zwei getrennte Aufgaben:
 Damit regelt der Produktfuehler den Prozess, waehrend der Luftfuehler verhindert,
 dass die traegere Produkttemperatur zu extremen Lufttemperaturen fuehrt.
 
-### Trial-Luftbegrenzung und Rezeptreferenzen (aufgeloest per Ownerentscheid 2026-12-13)
+### Programm-Sollwert, produktgefuehrte Luftbegrenzung und Thermalschutz
 
-Der fruehere Konflikt (Trial-Luftbegrenzung 38 °C Reduktion / 42 °C Sperre gegen die
-Joghurt-Referenz 43 °C) ist durch Ownerentscheid aufgeloest: Die Luft muss bis
-78 °C geregelt werden koennen; 80 °C Schrankluft sind das absolute Maximum, die
-Sicherheitsmarge betraegt 2 K. Die Trialwerte (`main/r1_control_trial_profile.hpp`,
-weiterhin `PROPOSAL_NOT_APPROVED`, nur Trial-/Bring-up-Image) sind
-`airLimitUpperReduceStartCelsius` 72 °C und `airLimitUpperBlockCelsius` 75 °C; die
-Plausibilitaetsgrenze der Luft- und Produktsensoren ist 85 °C, das Programmmaximum
-`kMaximumFermentationTemperatureCelsius` 72 °C. Der Thermalschutz (`thermal set`)
-bleibt eine Laufzeitparametrierung der Fachperson (Messlauf: Luft Eingriff 76 °C,
-Notgrenze 78 °C). Alle Werte sind weder qualifiziert noch eine Schutzfreigabe.
+- **Sollwert.** Programm, lokale Eingabe, Web und Laufvalidierung lassen
+  4–72 °C zu, auch bei Luftfuehrung. Das ist die Modellgrenze.
+- **Produktfuehrung.** Das Trial-Profil in `main/r1_control_trial_profile.hpp`
+  reduziert die Heizanforderung ab 72 °C Luft und sperrt sie bei 75 °C.
+  Die frueheren 38/42 °C blockierten die Joghurt-Referenz. Jetzt ergibt
+  der Host-Test bei 43 °C Soll, 35 °C Produkt und 43 °C Luft eine positive
+  Heizanforderung ohne Luftbegrenzung. 85 °C ist die Plausibilitaetsgrenze
+  der beiden Sensoren.
+- **Thermalschutz.** Im Trial auf `1511b71` war per `thermal set` fuer Luft
+  der Eingriff bei 76 °C und die Notgrenze bei 78 °C konfiguriert.
+  Diese Laufzeitparameter sind fachlich unqualifiziert. Sie erweitern
+  weder den Sollwertbereich noch die Betriebsfreigabe.
+
+**Offene Ownerentscheidung (2026-12-13).** Die Anforderung „Luft bis 78 °C
+regelbar“ bei 80 °C absolutem Maximum und 2 K Marge ist als waehlbarer
+Luftsollwert nicht erfuellt. 78 °C liegt 6 K ueber dem Modellmaximum und
+entspricht der Trial-Notgrenze. Ist ein eigener Luftsollwertbereich bis
+78 °C gefordert oder bezeichnet die Angabe den erforderlichen Arbeitsbereich
+der Anlage? Auch die physische Regelbarkeit ist nicht nachgewiesen.
+Das Trial-Profil bleibt `PROPOSAL_NOT_APPROVED`.
+
 Eigentum (#35), Messnachweise (#34) und die Abloesung der Trialpfade stehen in
 `SENSOR_TUNING_COMMISSIONING.md`.
 

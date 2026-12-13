@@ -396,11 +396,11 @@ Genauigkeit stehen als Vorschlag in `SENSOR_TUNING_COMMISSIONING.md`
 | Joghurt stichfest | Q2: gleicher Temperatur- und Zeitbereich; „Original“ ist nicht gleichbedeutend mit garantiert stichfest. Ergaenzend (UAF, eigener Abruf): Inkubation 4–7 h bei 110 °F ±5 °F (rund 43 °C); laengere Inkubation nach dem Festwerden erhoeht die Saeure und kann Molkenabscheidung verursachen; Milchfeststoffgehalt und Vorbehandlung (Erhitzen, Gelatine) beeinflussen die Festigkeit | 43 °C, 300 min als Referenz; 5 h sind Referenz, kein Endpunktnachweis; die zuvor erwogenen 6 h sind nicht als notwendige Bedingung fuer Stichfestigkeit belegt. Konsistenz haengt auch von Milch, Kultur und Vorbehandlung ab | R1 |
 | Milchkefir | Q3: traditioneller Milchkefir bei 20–25 °C fuer 18–24 h; im selben Review weitere Angaben: Kefir aus Kulturmilch bei 19–28 °C fuer 24 h, Kornreaktivierung bei 20–25 °C fuer 24–48 h, Fermentation oberhalb 37 °C veraendert die Kornmorphologie. Keine Aussage ueber garantierte Alkoholfreiheit. Q4 belegt eine breitere Zeitspanne nicht (Abstract ohne diese Angabe) | 22 °C, 1440 min als aus der Quellenspanne abgeleiteter Referenzvorschlag, nicht von der Quelle festgelegter Default | R1 |
 | Wasserkefir | keine Quelle; kulturabhaengig, Alkoholbildung moeglich | keine pauschale Zeit-/Temperaturvorgabe, keine Ableitung eines Herstellungsprofils; fachlich validierte Lebensmittelgrundlage erforderlich, keine Zusicherung eines alkoholfreien Ergebnisses | bestehender R1-Katalogeintrag, Werte offen |
-| Sauerteig | Q5: 70–78 °F (21,1–25,6 °C) fuer die Starterentwicklung, nicht fuer jede Teigfuehrung | Arbeitsbereich im Modell (4–45 °C) abgedeckt; Dauer abhaengig von Starter, Rezept und Reifestadium | Referenzanwendung |
+| Sauerteig | Q5: 70–78 °F (21,1–25,6 °C) fuer die Starterentwicklung, nicht fuer jede Teigfuehrung | Arbeitsbereich im Modell (4–72 °C) abgedeckt; Dauer abhaengig von Starter, Rezept und Reifestadium | Referenzanwendung |
 | Sauerkraut/Gemuese | Q6 (Ersatzquelle UAF, Method 2, eigener Abruf): 70–75 °F (21,1–23,9 °C), etwa 3–4 Wochen, bei niedrigerer Temperatur laengere Dauer; auf Sauerkraut begrenzt, nicht auf alle Gemuese uebertragbar | Die heutige Modellgrenze von 20 160 min (14 Tage) reicht fuer diese Anwendung nicht aus | Referenzanwendung |
 | Reis-Koji | Q7/Q8: nur Abstracts gelesen; Temperaturfuehrung, Feuchte, Belueftung und Eigenerwaermung sind dort nicht ausdruecklich belegt und bleiben offen. Ergaenzend (Aspergillus oryzae in Festphasen- und Submersfermentation): Sauerstoffbedarf, Feuchte- und Temperaturgradienten, metabolische Waerme und Waermeabfuhr; Untersuchung an Weizen, kein validiertes Reis-Koji-Rezept | Der Temperaturbereich allein genuegt nicht zur Eignungsbehauptung; keine neue Automatik | Referenzanwendung |
 | Tempeh | Q9 (Abschnitt 4): „endogenous heat production begins through the developing mycelium, which requires temperature control of the process“ (nach etwa 12–15 h); typisch 30–35 °C bei 85–90 % relativer Luftfeuchte, 24–48 h unter aeroben Bedingungen. Belueftung als Prozessgroesse und Substrateinfluss sind im gelesenen Text nicht beschrieben und bleiben offen | Thermische Produktlast (Eigenerwaermung) bei der Anforderungsbewertung beruecksichtigen; keine neue Automatik | Referenzanwendung |
-| Reis-Koji-Amazake (ohne Sake-Trester) | Q10 (Abstract): Saccharifizierungstemperatur empirisch 45–60 °C; Glucosegehalt am hoechsten bei 50 °C, acht der zwoelf untersuchten Oligosaccharide bei 50–60 °C, Sophorose bei 70 °C. Versuchsabhaengig, kein pauschales Optimum fuer alle Qualitaetsmerkmale | die ueblichen Saccharifizierungsbedingungen ueberschreiten R1 teilweise; Hochtemperatur-Saccharifizierung ausserhalb 45 °C, Future-Release-Anforderung, keine R1-Freischaltung | ausserhalb R1 |
+| Reis-Koji-Amazake (ohne Sake-Trester) | Q10 (Abstract): Saccharifizierungstemperatur empirisch 45–60 °C; Glucosegehalt am hoechsten bei 50 °C, acht der zwoelf untersuchten Oligosaccharide bei 50–60 °C, Sophorose bei 70 °C. Versuchsabhaengig, kein pauschales Optimum fuer alle Qualitaetsmerkmale | die genannten Temperaturen liegen im Modellbereich. Die Anwendung bleibt ohne Prozessqualifikation ausserhalb R1 | ausserhalb R1 |
 | Schwarzer Knoblauch | Q11: thermische Reifung (Maillard-Reaktion) statt klassischer mikrobieller Fermentation; Waerme-, Feuchte- und Langzeitanforderungen; Botulismusrisiko sowie Anforderungen an Ueberwachung und Lagerfaehigkeit | Hochtemperatur-/Langzeitanforderung, Feuchte, Material- und Dauerbetriebseignung, Lebensmittelsicherheit und Unterbrechungsbewertung separat qualifizieren; nur Future-Anforderung, kein Prozessprofil, kein Betriebsversuch und keine Betriebsanleitung fuer den aktuellen Aufbau | ausserhalb R1 |
 
 ### Quellenpruefung
@@ -487,10 +487,13 @@ Hardware- noch eine Lebensmittelqualifikation. Fuer R1 gelten 72 °C und eine Ph
   insbesondere Recovery und Dauerbetrieb zu beurteilen.
 - Werte des Wasserkefir-Eintrags.
 - Umgang mit Referenzanwendungen ausserhalb des R1-Modells (Sauerkraut ueber 14
-  Tage; Temperaturen ueber 45 °C wie Amazake und Schwarzer Knoblauch).
+  Tage; Prozessqualifikation fuer Amazake und Schwarzen Knoblauch).
 
-Der Konflikt der Trial-Luftbegrenzung mit den Joghurt-Referenzen ist in
-`TEMPERATURE_CONTROL.md` erfasst.
+Der Trial-Regler fordert fuer den Joghurtentwurf bei 43 °C Soll, 35 °C
+Produkt und 43 °C Luft Waerme an (siehe `TEMPERATURE_CONTROL.md`).
+Qualifikationsband und -dauer fehlen weiterhin in der lokalen Eingabe.
+#243 ist dafuer zwingende R1-Folgearbeit. `program new` hilft vorlaeufig
+nur an der Trial-Konsole.
 
 ## Implementiertes Release-1-Programmmodell
 

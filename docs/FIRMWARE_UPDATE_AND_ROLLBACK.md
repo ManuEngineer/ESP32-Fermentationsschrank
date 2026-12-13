@@ -112,6 +112,27 @@ Ein Firmware-Downgrade darf keine neueren Konfigurations- oder Laufdaten still
 mit einem inkompatiblen Schema verwenden. Nicht verstandene Daten werden nicht
 teilweise geraten.
 
+### Sollwerterweiterung in PR #242
+
+Auch bei bekanntem Schema muss der Leser die Werte verstehen. Ein
+Programmdokument (Schema 6) mit mehr als 45 bis einschliesslich 72 °C
+kann im Katalog und als Quelle eines Laufsnapshots (Schema 7) vorliegen.
+Ein Leser mit der frueheren 45-°C-Grenze darf diese Daten weder begrenzen
+noch teilweise uebernehmen. Es gelten die Fehlerpfade in
+[Konfigurationspersistenz](CONFIGURATION_PERSISTENCE.md) und
+[Laufpersistenz](RUN_PERSISTENCE.md). Kein automatischer Ersatzkatalog,
+keine Fortsetzung aus einem verworfenen Snapshot und keine Umdeutung in
+`NoActiveRun`. Eine verlustfreie Rueckkehr ist nicht zugesichert.
+
+Gezielte Native-Probe mit den Codecs von `1511b71` und 60 °C im ersten
+Katalogeintrag sowie in der Programmquelle der Fixture `programSnapshot()`
+aus `test_run_checkpoint_codec`: Beide Payloads waren aktuell lesbar.
+Mit `program_model.cpp`, `run_snapshot.cpp`, `run_commands.cpp` und
+`program_limits.hpp` aus `2f9b053` ergaben dieselben Bytes im Katalog
+`InvalidDocument` und im Lauf `InvalidWireValue` ohne Snapshot.
+Die Probe betrifft die Dekodierung. Ein Geraete-Downgrade wurde nicht
+ausgefuehrt. Schema und Migration bleiben unveraendert.
+
 ## Architekturvorbereitung fuer spaeteres Web-OTA
 
 Auch ohne implementiertes OTA werden Modulgrenzen vorgesehen fuer:

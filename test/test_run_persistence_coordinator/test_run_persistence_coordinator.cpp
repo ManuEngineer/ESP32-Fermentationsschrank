@@ -676,7 +676,9 @@ void test_load_empty_then_commit_and_restore_run_projection() {
         static_cast<int>(loaded.status));
     RunCommandState state;
     state.processState.state = ProcessState::Standby;
-    const auto decision = startDecision(state, 42U);
+    auto program = runnableProgram();
+    program.program.fermentationStages.front().targetTemperatureCelsius = 60.0;
+    const auto decision = startDecision(state, 42U, 100U, program);
     TEST_ASSERT_TRUE(decision.proposed());
     const auto result = coordinator.persistCommand(state, decision,
                                                    trustedCheckpointTime(100U));
@@ -696,6 +698,16 @@ void test_load_empty_then_commit_and_restore_run_projection() {
     TEST_ASSERT_TRUE(runtime.has_value());
     TEST_ASSERT_EQUAL_STRING("persisted-run", runtime->activeRunId.c_str());
     TEST_ASSERT_TRUE(runtime->activeProgramRun.has_value());
+    const auto* source =
+        storedProgram(runtime->activeProgramRun->snapshot().source);
+    TEST_ASSERT_NOT_NULL(source);
+    const auto target =
+        source->program.fermentationStages.front().targetTemperatureCelsius;
+    TEST_ASSERT_TRUE(target.has_value());
+    TEST_ASSERT_EQUAL_DOUBLE(60.0, *target);
+    TEST_ASSERT_EQUAL_DOUBLE(
+        60.0,
+        runtime->activeProgramRun->effectiveValues().targetTemperatureCelsius);
     // #21, 6.12: die persistierte Auswahl (sensorSelection) wird
     // uebernommen, der RAM-only-Laufzeitzustand (sensorSelectionRuntime)
     // dagegen fail-closed neu gesetzt - kein Wireformat traegt ihn, und

@@ -2752,12 +2752,30 @@ void test_program_list_pager_never_points_behind_a_shorter_list() {
         TEST_ASSERT_TRUE(
             workspace.press(snapshot, bottom(2), &longCatalog).navigated);
     }
-    const auto shortList = workspace.view(snapshot, &shortCatalog);
-    TEST_ASSERT_FALSE(shortList.programList.empty());
-    TEST_ASSERT_TRUE(shortList.programList.size() <
-                     longList.programList.size());
-    TEST_ASSERT_TRUE(shortList.pager.currentIndex <
-                     shortList.programList.size());
+    FermentationUiWorkspaceView into;
+    const auto checkViews = [&](const ProgramCatalog& catalog,
+                                std::size_t index, bool up, bool down) {
+        const auto direct = workspace.view(snapshot, &catalog);
+        workspace.viewInto(snapshot, &catalog, into);
+        const auto check = [&](const FermentationUiWorkspaceView& list) {
+            TEST_ASSERT_EQUAL(catalog.programs.size(), list.programList.size());
+            TEST_ASSERT_EQUAL(index, list.pager.currentIndex);
+            TEST_ASSERT_EQUAL(up, list.bottomSlots[1].enabled);
+            TEST_ASSERT_EQUAL(down, list.bottomSlots[2].enabled);
+        };
+        check(direct);
+        check(into);
+    };
+    const auto last = shortCatalog.programs.size() - 1U;
+    TEST_ASSERT_TRUE(last > 1U && last + 1U < longList.programList.size());
+    checkViews(shortCatalog, last, true, false);
+    TEST_ASSERT_TRUE(
+        workspace.press(snapshot, bottom(1), &shortCatalog).navigated);
+    checkViews(shortCatalog, last - 1U, true, true);
+    TEST_ASSERT_TRUE(
+        workspace.press(snapshot, bottom(2), &shortCatalog).navigated);
+    checkViews(shortCatalog, last, true, false);
+    checkViews(ProgramCatalog{}, 0U, false, false);
 }
 
 void test_program_editor_lists_the_local_fields_in_a_fixed_order() {
@@ -2862,6 +2880,13 @@ void test_program_editor_numeric_fields_use_the_program_validator() {
     TEST_ASSERT_FALSE(fixture.tap(3U, 0U).navigated);  // no decimal key
     TEST_ASSERT_TRUE(fixture.slot(0U).navigated);
 
+    fixture.setNumeric(Field::TargetTemperature, "72");
+    TEST_ASSERT_EQUAL_STRING(
+        "72.0 C",
+        fixture.view()
+            .programEdit->rows[fixture.indexOf(Field::TargetTemperature)]
+            .text.c_str());
+    TEST_ASSERT_TRUE(fixture.view().programEdit->valid);
     fixture.setNumeric(Field::TargetTemperature, "27.5");
     fixture.setNumeric(Field::Duration, "90");
     fixture.setNumeric(Field::MaxTargetReach, "120");
