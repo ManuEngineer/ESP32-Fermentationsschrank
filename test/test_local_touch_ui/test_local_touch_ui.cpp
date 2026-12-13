@@ -2880,9 +2880,9 @@ void test_program_editor_numeric_fields_use_the_program_validator() {
     TEST_ASSERT_FALSE(fixture.tap(3U, 0U).navigated);  // no decimal key
     TEST_ASSERT_TRUE(fixture.slot(0U).navigated);
 
-    fixture.setNumeric(Field::TargetTemperature, "72");
+    fixture.setNumeric(Field::TargetTemperature, "75");
     TEST_ASSERT_EQUAL_STRING(
-        "72.0 C",
+        "75.0 C",
         fixture.view()
             .programEdit->rows[fixture.indexOf(Field::TargetTemperature)]
             .text.c_str());

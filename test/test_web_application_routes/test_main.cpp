@@ -1529,8 +1529,12 @@ void test_mutation_codec_rejects_invalid_manual_plans_and_variant_shapes() {
         true);
     assertMutationDecodeStatus(
         "{\"v\":1,\"r\":{\"s\":7},\"i\":{\"t\":\"adjust-run\","
-        "\"x\":45,\"d\":20160}}",
+        "\"x\":75,\"d\":20160}}",
         true);
+    assertMutationDecodeStatus(
+        "{\"v\":1,\"r\":{\"s\":7},\"i\":{\"t\":\"adjust-run\","
+        "\"x\":75.1,\"d\":20160}}",
+        false);
     assertMutationDecodeStatus(
         "{\"v\":1,\"r\":{\"s\":7},\"i\":{\"t\":\"adjust-run\","
         "\"x\":3.9,\"d\":1}}",

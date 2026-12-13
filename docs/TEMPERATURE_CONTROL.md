@@ -188,7 +188,7 @@ dass die traegere Produkttemperatur zu extremen Lufttemperaturen fuehrt.
 ### Programm-Sollwert, produktgefuehrte Luftbegrenzung und Thermalschutz
 
 - **Sollwert.** Programm, lokale Eingabe, Web und Laufvalidierung lassen
-  4–72 °C zu, auch bei Luftfuehrung. Das ist die Modellgrenze.
+  4–75 °C zu, auch bei Luftfuehrung. Das ist die Modellgrenze.
 - **Produktfuehrung.** Das Trial-Profil in `main/r1_control_trial_profile.hpp`
   reduziert die Heizanforderung ab 72 °C Luft und sperrt sie bei 75 °C.
   Die frueheren 38/42 °C blockierten die Joghurt-Referenz. Jetzt ergibt
@@ -200,12 +200,11 @@ dass die traegere Produkttemperatur zu extremen Lufttemperaturen fuehrt.
   Diese Laufzeitparameter sind fachlich unqualifiziert. Sie erweitern
   weder den Sollwertbereich noch die Betriebsfreigabe.
 
-**Offene Ownerentscheidung (2026-12-13).** Die Anforderung „Luft bis 78 °C
-regelbar“ bei 80 °C absolutem Maximum und 2 K Marge ist als waehlbarer
-Luftsollwert nicht erfuellt. 78 °C liegt 6 K ueber dem Modellmaximum und
-entspricht der Trial-Notgrenze. Ist ein eigener Luftsollwertbereich bis
-78 °C gefordert oder bezeichnet die Angabe den erforderlichen Arbeitsbereich
-der Anlage? Auch die physische Regelbarkeit ist nicht nachgewiesen.
+**Ownerentscheid vom 13.12.2026.** Der waehlbare Sollwert endet bei
+75 °C. Die fruehere Angabe von 78 °C ist kein freigegebener Sollwert.
+Bei Produktfuehrung sperrt die Heizung bereits bei 75 °C Luft. Ob das
+Produkt 75 °C erreicht und haelt, ist daher offen. Die physische
+Regelbarkeit und die Schutzparameter sind nicht qualifiziert.
 Das Trial-Profil bleibt `PROPOSAL_NOT_APPROVED`.
 
 Eigentum (#35), Messnachweise (#34) und die Abloesung der Trialpfade stehen in

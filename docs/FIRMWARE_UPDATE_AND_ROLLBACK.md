@@ -115,7 +115,7 @@ teilweise geraten.
 ### Sollwerterweiterung in PR #242
 
 Auch bei bekanntem Schema muss der Leser die Werte verstehen. Ein
-Programmdokument (Schema 6) mit mehr als 45 bis einschliesslich 72 °C
+Programmdokument (Schema 6) mit mehr als 45 bis einschliesslich 75 °C
 kann im Katalog und als Quelle eines Laufsnapshots (Schema 7) vorliegen.
 Ein Leser mit der frueheren 45-°C-Grenze darf diese Daten weder begrenzen
 noch teilweise uebernehmen. Es gelten die Fehlerpfade in
@@ -132,6 +132,12 @@ Mit `program_model.cpp`, `run_snapshot.cpp`, `run_commands.cpp` und
 `InvalidDocument` und im Lauf `InvalidWireValue` ohne Snapshot.
 Die Probe betrifft die Dekodierung. Ein Geraete-Downgrade wurde nicht
 ausgefuehrt. Schema und Migration bleiben unveraendert.
+
+Nach Anhebung des Sollwertmaximums auf 75 °C wurde dieselbe Probe mit
+75 °C wiederholt. Der neue Leser akzeptierte beide Payloads. Die
+72-°C-Validierung aus `1511b71` lieferte `InvalidDocument` fuer den
+Katalog und `InvalidWireValue` ohne Snapshot fuer den Lauf. Damit sind
+auch Werte ueber 72 °C beim Rueckweg auf diesen Stand inkompatibel.
 
 ## Architekturvorbereitung fuer spaeteres Web-OTA
 

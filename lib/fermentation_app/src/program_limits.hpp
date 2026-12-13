@@ -9,7 +9,7 @@ namespace fermentation::program_limits {
 inline constexpr std::size_t kMinimumFermentationStageCount = 1U;
 inline constexpr std::size_t kMaximumFermentationStageCount = 1U;
 inline constexpr double kMinimumFermentationTemperatureCelsius = 4.0;
-inline constexpr double kMaximumFermentationTemperatureCelsius = 72.0;
+inline constexpr double kMaximumFermentationTemperatureCelsius = 75.0;
 inline constexpr std::uint32_t kMinimumFermentationDurationMinutes = 1U;
 inline constexpr std::uint32_t kMaximumFermentationDurationMinutes = 20160U;
 inline constexpr double kMinimumQualificationBandCelsius = 0.1;
